@@ -60,7 +60,7 @@ Closed or measured: `fieldnotes/2026-12-24-baseline-headroom.md` (words alone le
 
 Open:
 
-- **Hamming-weight phasing of the many equal-size terms** (Kivlichan et al., arXiv:1902.10673). May fail: the 2-ancilla cell's cap of 730 dense ops is below the 1,406 to 1,446 that the general layered baselines need, so a second ancilla may be out of reach (`fieldnotes/2026-12-24-baseline-headroom.md`).
+- **Hamming-weight phasing of the many equal-size terms** (Kivlichan et al., arXiv:1902.10673). May fail: the 2-ancilla cell's cap of 680 dense ops (730 before suite 0.13.0) is below the 1,406 to 1,446 that the general layered baselines need, so a second ancilla may be out of reach (`fieldnotes/2026-12-24-baseline-headroom.md`).
 - **A composite formula for the over 100 small terms** (Hagan and Wiebe, arXiv:2206.06409). May fail: the baselines are already two-rate, and only one fixed sample can be filed.
 - **A product formula chosen from a catalogue** (Morales et al., arXiv:2210.15817). May fail: at 2 steps, rounding the step count decides more than the formula's order (`fieldnotes/2026-12-22-v02-size-scaling.md`).
 
