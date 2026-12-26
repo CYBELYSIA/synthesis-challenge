@@ -21,6 +21,7 @@ _MEMBER_FILE_RE = re.compile(r"circuit\.(" + LABEL_RE.pattern + r")\.txt")
 # The lines of a Clifford+T circuit file. verify.py parses with the same patterns.
 CIRCUIT_MAGIC = "synthesis-circuit 2"
 MAX_CIRCUIT_BYTES = 8 * 1024 * 1024  # a circuit at the 400k gate cap takes about 4.5 MB
+MAX_READ_BYTES = 16 * 1024 * 1024  # a block-encoding recipe's cap (verify/be_recipe.py), the most a circuit.txt holds
 INDEX = r"(0|[1-9][0-9]{0,2})"
 # A run may hold mixtures, {count:word,...}, which only the tasks with "mixtures": true accept (verify/mixtures.py).
 RUN_RE = re.compile(INDEX + r" ((?:[HSsXYZTt]|\{[0-9:,HSsXYZTt-]{1,1000000}\})+)")

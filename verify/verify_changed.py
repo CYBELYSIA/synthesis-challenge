@@ -103,7 +103,7 @@ def deferred_baselines(root, ids):
 
 def known_task_circuit(directory):
     """(circuit, sha256) of a submission whose task this checkout knows, or None if it cannot tell."""
-    raw = verify._read_regular(pathlib.Path(directory) / verify.CIRCUIT_FILE, verify.MAX_CIRCUIT_BYTES,
+    raw = verify._read_regular(pathlib.Path(directory) / verify.CIRCUIT_FILE, verify.MAX_RECIPE_BYTES,
                                verify.CIRCUIT_FILE)
     if isinstance(raw, str):
         return None

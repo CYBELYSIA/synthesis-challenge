@@ -41,6 +41,9 @@ import mixtures  # noqa: E402
 CIRCUIT_MAGIC = "synthesis-circuit 2"
 RZ_MAGIC = "synthesis-circuit-rz 1"
 MAX_CIRCUIT_BYTES = 8 * 1024 * 1024
+# A block-encoding entry: a gate list, or a recipe of up to 16 MiB (verify/block_encoding.py, verify/be_recipe.py).
+BLOCK_MAGIC, RECIPE_MAGIC = "synthesis-block-encoding 1", "synthesis-block-encoding-recipe 1"
+MAX_RECIPE_BYTES = 16 * 1024 * 1024
 MAX_PARSED_GATES = 1_000_000
 TASK_ID_RE = re.compile(r"[a-z0-9][a-z0-9.-]{0,199}")
 _INDEX = r"(0|[1-9][0-9]{0,2})"
@@ -150,8 +153,9 @@ def _dumps_canonical(magic, task_id, n_qubits, gates):
 
 def check_circuit_bytes(raw: bytes):
     """Return None if `raw` is a canonical file in either circuit format, else a reason string."""
-    if len(raw) > MAX_CIRCUIT_BYTES:
-        return f"the file is {len(raw)} bytes, over the {MAX_CIRCUIT_BYTES}-byte cap"
+    cap = MAX_RECIPE_BYTES if raw.startswith(RECIPE_MAGIC.encode() + b"\n") else MAX_CIRCUIT_BYTES
+    if len(raw) > cap:
+        return f"the file is {len(raw)} bytes, over the {cap}-byte cap"
     if not raw.isascii():
         return "the file must be ASCII"
     if b"\r" in raw:
@@ -162,6 +166,17 @@ def check_circuit_bytes(raw: bytes):
     lines = text[:-1].split("\n")
     if len(lines) < 3:
         return "the file needs the three header lines"
+    if lines[0] in (BLOCK_MAGIC, RECIPE_MAGIC):  # a block encoding: its grammar, where its parser can load
+        try:
+            import be_recipe
+            import block_encoding
+        except ImportError:  # numpy or mpmath missing: the pull-request checks parse it
+            return None
+        try:
+            (block_encoding.parse if lines[0] == BLOCK_MAGIC else be_recipe.parse)(text)
+        except block_encoding.Refused as e:
+            return str(e)
+        return None
     if lines[0] == certified.MAGIC:  # a formula, for a task that is checked by a bound
         try:
             certified.parse(text, "the file")

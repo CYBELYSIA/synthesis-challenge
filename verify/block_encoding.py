@@ -646,16 +646,48 @@ def adder_block_structural(gates, q, pg, bits, k, where, cache):
     dd, d = cache[key]
     values, group = _groups([bits.get(c) for c in controls], k)
     b = len(pg)
+    cols = np.array(values, dtype=np.uint8).reshape(len(values), len(controls))
     s = np.zeros((len(values), 2), dtype=np.int64)
-    for j, value in enumerate(values):
-        at = {var[role[c]]: v for c, v in zip(controls, value)}
-        for qv in (0, 1):
-            at[var[("q",)]] = qv
-            s[j, qv] = sum(dd.evaluate(bit, at) << i for i, bit in enumerate(d)) % (1 << b)
+    for qv in (0, 1):
+        at = {var[role[c]]: cols[:, i] for i, c in enumerate(controls)}
+        at[var[("q",)]] = np.full(len(values), qv, dtype=np.uint8)
+        s[:, qv] = sum(evaluate_many(dd, bit, at, len(values)).astype(np.int64) << i for i, bit in enumerate(d)) % (1 << b)
     return (s[:, 0] - s[:, 1])[group], (s[:, 0] + s[:, 1])[group]
 
 
+def evaluate_many(dd, f, at, size):
+    """dd.evaluate(f, .) on many assignments at once: `at` maps each variable to an array of 0/1 values."""
+    memo = {0: np.zeros(size, dtype=bool), 1: np.ones(size, dtype=bool)}
+
+    def go(x):
+        got = memo.get(x)
+        if got is None:
+            v, lo, hi = dd.node[x]
+            need(v in at, "a diagram reads a variable with no value")
+            got = memo[x] = np.where(at[v].astype(bool), go(hi), go(lo))
+        return got
+    return go(f)
+
+
 # --- 4 to 6. from rotations and Paulis to an operator ---
+
+def step_error(t, merges):
+    """The Frobenius error one plane rotation by the computed angle t adds (`Rotations.matrix`). t may be an array."""
+    dt = 4 * UNIT * (2 * np.abs(t) + 4 * math.pi) * (1 + merges)
+    return 2 * (dt + 2 * UNIT) + 2 * gamma(2)
+
+
+_ZEROS = {}
+
+
+def zeros(size):
+    """A shared, read-only array of `size` zeros: a stack entry with no float angle holds this one."""
+    got = _ZEROS.get(size)
+    if got is None:
+        got = _ZEROS[size] = np.zeros(size)
+        got.flags.writeable = False
+    return got
+
 
 class Rotations:
     """The basis rotation in force, as a list of plane rotations whose neighbours have been cancelled."""
@@ -704,6 +736,8 @@ class Rotations:
         self.phase = self.phase + math.pi * turns * drop
         self.dist = self.dist + np.abs(rest) / 2 * drop
         theta = np.where(drop, 0.0, theta)
+        if not theta.any():
+            theta = zeros(len(theta))
         keep = [(a, b, r, theta)] if r.any() or theta.any() else []
         self.stack[at:at + 1] = keep
 
@@ -718,18 +752,20 @@ class Rotations:
 
         Its error: each angle t = theta - 2 pi r / unit is off by at most 4 u (2 |t| + 4 pi) (1 + m), as
         |theta| <= |t| + 4 pi, a word's angle from np.angle is within 8 pi u, and each of the m sums of
-        float angles in this scope rounds once more; cos and sin are within 2 u of the exact values (libm within one ulp); a step on
-        two rows of norm sqrt(2) adds at most sqrt(2) (|dt| + 4 u + gamma_2 sqrt(2)) in Frobenius norm,
-        since the exact steps are orthogonal and keep earlier errors as they are. The sum, raised by 2%
-        for the second-order terms, bounds ||O - O_exact||_F while it stays below 0.01.
+        float angles in this scope rounds once more; cos and sin are within |dt| + 2 u of the exact values
+        (libm within one ulp). The computed 2x2 step differs from the exact one by [[dc, ds], [-ds, dc]], of
+        spectral norm sqrt(dc^2 + ds^2) <= sqrt(2) (|dt| + 2 u), and acts on two rows of Frobenius norm
+        sqrt(2); its products round by gamma_2 against |G| |X|, again at most 2 gamma_2 in Frobenius norm. So a
+        step adds at most 2 (|dt| + 2 u) + 2 gamma_2, since the exact steps are orthogonal and keep earlier
+        errors as they are. The sum, raised by 2% for the second-order terms, bounds ||O - O_exact||_F while
+        it stays below 0.01. Any one row of O, computed by the same steps in any order, is within the same bound.
         """
         O = np.eye(2 * self.n)
         err = 0.0
         for (a, b, _, _), t in zip(self.stack, angles):
             c, s = math.cos(t), math.sin(t)
             O[[a, b]] = np.array([[c, s], [-s, c]]) @ O[[a, b]]
-            dt = 4 * UNIT * (2 * abs(t) + 4 * math.pi) * (1 + self.float_merges)
-            err += math.sqrt(2) * (dt + 4 * UNIT + math.sqrt(2) * gamma(2))
+            err += step_error(t, self.float_merges)
         err *= 1.02
         need(err < 0.01, "a basis rotation too long for the error analysis")
         return Basis(O, err)
@@ -1205,9 +1241,97 @@ class FloatSums:
 
     @staticmethod
     def raise_(x, k):
+        if isinstance(x, np.ndarray):
+            return x * (1 + gamma(k + 2))
         return up(x, k)
 
     sqrt = staticmethod(math.sqrt)
+
+    # Batched: one bound per row of a 2-D array, by numpy sums in any order: a sum of m nonnegative
+    # roundings is within gamma_m of the exact sum (Higham, 4.2), squares and moduli add a few u.
+    @staticmethod
+    def abs_sums(a):
+        a = np.asarray(a)
+        return np.abs(a).sum(axis=1) * (1 + gamma(a.shape[1] + 4))
+
+    @staticmethod
+    def fros(a):
+        a = np.asarray(a)
+        return np.sqrt((np.abs(a) ** 2).sum(axis=1)) * (1 + gamma(a.shape[1] + 8))
+
+    @staticmethod
+    def dots(s, x, y):
+        """sum_i s_i x_i y_i per row, of nonnegative numbers."""
+        return (s * x * y).sum(axis=1) * (1 + gamma(s.shape[1] + 6))
+
+
+def exact_sum(a, squared=False):
+    """The exact sum of the doubles in a, or of their squares, as (integer M, exponent E): the sum is M 2^E.
+
+    Each double is m 2^e with m an integer of at most 53 bits (np.frexp). The m are split into 14-bit limbs
+    so that numpy's int64 sums cannot overflow, summed per exponent, and the per-exponent sums joined as
+    Python integers: no rounding anywhere.
+    """
+    a = np.asarray(a, dtype=float).ravel()
+    a = a[a != 0]
+    if not a.size:
+        return 0, 0
+    need(np.isfinite(a).all(), "a sum of numbers that are not finite")
+    m, e = np.frexp(np.abs(a))
+    M = (m * 2.0 ** 53).astype(np.int64)
+    e = e.astype(np.int64) - 53
+    sign = np.where(a < 0, -1, 1)
+    limbs = [(M >> (14 * i)) & ((1 << 14) - 1) for i in range(4)]
+    if squared:
+        terms = [(i + j, (1 if i == j else 2) * limbs[i] * limbs[j]) for i in range(4) for j in range(i, 4)]
+        e = 2 * e
+    else:
+        terms = [(i, sign * limbs[i]) for i in range(4)]
+    order = np.argsort(e, kind="stable")
+    es = e[order]
+    starts = np.flatnonzero(np.r_[True, es[1:] != es[:-1]])
+    exps = es[starts].tolist()
+    total, low = 0, exps[0]
+    sums = [(shift, np.add.reduceat(v[order], starts).tolist()) for shift, v in terms]
+    for g, ex in enumerate(exps):
+        part = sum(int(vals[g]) << (14 * shift) for shift, vals in sums)
+        total += part << (ex - low)
+    return total, low
+
+
+def _two_sum(a, b):
+    """Knuth's TwoSum: s + e == a + b exactly, s = fl(a + b), for arrays of doubles (IEEE operations only)."""
+    s = a + b
+    bb = s - a
+    return s, (a - (s - bb)) + (b - bb)
+
+
+def _two_square(a):
+    """p + q == a * a exactly (Dekker's product with Veltkamp's split), for arrays of doubles below 2^500."""
+    p = a * a
+    c = 134217729.0 * a
+    hi = c - (c - a)
+    lo = a - hi
+    return p, ((hi * hi - p) + 2 * hi * lo) + lo * lo
+
+
+def sums_rows(x):
+    """Per row of x (K, m): (hi, lo, depth) with |hi + lo - exact row sum| <= 2 depth^2 u^2 sum |x| (depth = levels).
+
+    A pairwise cascade of TwoSums: the hi parts are transformed without error, and only the errors e,
+    with sum |e| <= depth u sum |x|, are summed in plain doubles, within gamma_(2 depth) of their sum.
+    """
+    hi = np.asarray(x, dtype=float)
+    lo = np.zeros_like(hi)
+    depth = 0
+    while hi.shape[1] > 1:
+        if hi.shape[1] % 2:
+            hi = np.concatenate([hi, np.zeros((len(hi), 1))], axis=1)
+            lo = np.concatenate([lo, np.zeros((len(lo), 1))], axis=1)
+        s, e = _two_sum(hi[:, 0::2], hi[:, 1::2])
+        hi, lo = s, (lo[:, 0::2] + lo[:, 1::2]) + e
+        depth += 1
+    return hi[:, 0], lo[:, 0], max(depth, 1)
 
 
 class MpSums:
@@ -1222,17 +1346,46 @@ class MpSums:
     def lift(self, x):
         return self.m.mpf(float(x))
 
+    def exact(self, a, squared=False):
+        """The exact sum (`exact_sum`) as an mpf at 128 bits."""
+        M, E = exact_sum(a, squared)
+        return self.m.ldexp(self.m.mpf(M), E)
+
     def abs_sum(self, a):
         a = np.asarray(a).ravel()
         if np.iscomplexobj(a):  # |z| in doubles is within 2 u of the exact modulus, so raise it by 4 u
-            return self.m.fsum(np.abs(a).tolist()) * (1 + self.m.mpf(2) ** -50)
-        return self.m.fsum(a.tolist(), absolute=True)
+            return self.exact(np.abs(a)) * (1 + self.m.mpf(2) ** -50)
+        return self.exact(np.abs(a))
 
     def fro(self, a):
         a = np.asarray(a).ravel()
         if np.iscomplexobj(a):
-            return self.m.sqrt(self.m.fsum(a.real.tolist(), squared=True) + self.m.fsum(a.imag.tolist(), squared=True))
-        return self.m.sqrt(self.m.fsum(a.tolist(), squared=True))
+            return self.m.sqrt(self.exact(a.real, True) + self.exact(a.imag, True))
+        return self.m.sqrt(self.exact(a, True))
+
+    # Batched, as for FloatSums: object arrays of mpf, one per row, from `sums_rows`: hi + lo is within
+    # 2 depth^2 u^2 (1 + 2 u) of the exact sum of nonnegative terms (the q of a square is at most u p).
+    def _rows(self, terms):
+        hi, lo, depth = sums_rows(terms)
+        lift = 1 + self.m.mpf(2 * depth * depth + 1) * self.m.mpf(2) ** -104
+        return np.array([(self.m.mpf(h) + self.m.mpf(l)) * lift for h, l in zip(hi.tolist(), lo.tolist())] + [None],
+                        dtype=object)[:-1]
+
+    def abs_sums(self, a):
+        a = np.asarray(a)
+        out = self._rows(np.abs(a))
+        return out * (1 + self.m.mpf(2) ** -50) if np.iscomplexobj(a) else out
+
+    def fros(self, a):
+        a = np.asarray(a)
+        parts = [a.real, a.imag] if np.iscomplexobj(a) else [a]
+        terms = np.concatenate([t for x in parts for t in _two_square(np.abs(x))], axis=1)
+        tiny = self.m.mpf(terms.shape[1]) * self.m.mpf(2) ** -1000  # squares that underflow
+        return np.array([self.m.sqrt(v + tiny) for v in self._rows(terms)] + [None], dtype=object)[:-1]
+
+    def dots(self, s, x, y):
+        return np.array([self.m.fsum(self.lift(si) * xi * yi for si, xi, yi in zip(sr.tolist(), xr, yr))
+                         for sr, xr, yr in zip(np.asarray(s), x, y)] + [None], dtype=object)[:-1]
 
     def sum(self, xs):
         return self.m.fsum(xs)
@@ -1299,21 +1452,71 @@ def centred_ub(u, R=FloatSums):
     return R.raise_((trace_norm_ub(h, R) + trace_norm_ub(k, R)) / 2 + form, 4)
 
 
-def product_ub(Mx, n, R=FloatSums):
+def trace_norm_ubs(Ms, R=FloatSums):
+    """`trace_norm_ub` of every matrix of a stack (K, a, b) at once: an array of K bounds, by the same argument."""
+    Ms = np.asarray(Ms)
+    K, a, b = Ms.shape
+    U, s, Vh = np.linalg.svd(Ms)
+    k = s.shape[1]
+    U, Vh = U[:, :, :k], Vh[:, :k, :]
+    res = Ms - (U * s[:, None, :]) @ Vh
+    shadow = np.abs(Ms) + (np.abs(U) * s[:, None, :]) @ np.abs(Vh)
+    fu = R.fros(np.swapaxes(U, 1, 2).reshape(K * k, a)).reshape(K, k)
+    fv = R.fros(Vh.reshape(K * k, b)).reshape(K, k)
+    factored = R.dots(s, fu, fv)
+    g = R.lift(gamma(k + 2))
+    rest = R.fros(res.reshape(K, -1)) + g * R.fros(shadow.reshape(K, -1)) * R.lift(1 + gamma(k + 2))
+    return R.raise_(factored + R.sqrt(R.lift(min(a, b))) * rest, 8)
+
+
+def centred_ubs(us, R=FloatSums):
+    """`centred_ub` of every matrix of a stack (K, n, n) at once."""
+    us = np.asarray(us)
+    K, n, _ = us.shape
+    uh = np.conj(np.swapaxes(us, 1, 2))
+    h, k = (us + uh) / 2, (us - uh) / 2j
+    form = R.lift(UNIT) * R.sqrt(R.lift(n)) * R.fros((np.abs(us) + np.abs(uh)).reshape(K, -1))
+    return R.raise_((trace_norm_ubs(h, R) + trace_norm_ubs(k, R)) / 2 + form, 4)
+
+
+_SVD = {}
+
+
+def _svd(Mx):
+    """np.linalg.svd(Mx), kept for the mpmath recheck, which bounds from the same factors (`release_svds`)."""
+    import hashlib
+    key = (Mx.shape, Mx.dtype.str, hashlib.sha256(np.ascontiguousarray(Mx).tobytes()).hexdigest())
+    got = _SVD.get(key)
+    if got is None:
+        got = _SVD[key] = np.linalg.svd(Mx)
+    return got
+
+
+def release_svds():
+    _SVD.clear()
+
+
+def product_ub(Mx, n, R=FloatSums, chunk=512):
     """A bound on ||sum M[(a, b), (c, d)] A_ab B_cd|| for centred one-body A and B, whatever the SVD's accuracy.
 
     With the computed singular triples of the large singular values, M = sum_k s_k u_k v_k^T + Res exactly. Each
     term is bounded by s_k `centred_ub`(u_k) `centred_ub`(v_k); each A_ab B_cd has norm at most 1, so the
-    residual adds at most sum |Res|, computed with the error of `_residual`.
+    residual adds at most sum |Res|, computed with the error of `_residual`. The singular vectors are bounded
+    `chunk` at a time (`centred_ubs`).
     """
     if not Mx.any():
         return R.lift(0)
-    U, sv, Vt = np.linalg.svd(Mx)
+    U, sv, Vt = _svd(Mx)
     big = np.flatnonzero(sv > sv[0] * 1e-13)
     Ub, sb, Vb = U[:, big], sv[big], Vt[big]
     res, shadow = _residual(Mx, Ub, sb, Vb)
-    factored = R.sum(R.lift(s) * centred_ub(Ub[:, i].reshape(n, n), R) * centred_ub(Vb[i].reshape(n, n), R)
-                     for i, s in enumerate(sb.tolist()))
+    terms = []
+    for i in range(0, len(big), chunk):
+        cu = centred_ubs(Ub[:, i:i + chunk].T.reshape(-1, n, n), R)
+        cv = centred_ubs(Vb[i:i + chunk].reshape(-1, n, n), R)
+        terms += list(sb[i:i + chunk] * cu * cv if R is FloatSums else
+                      [R.lift(s) * x * y for s, x, y in zip(sb[i:i + chunk].tolist(), cu, cv)])
+    factored = R.sum(terms)
     rest = R.abs_sum(res) + R.lift(gamma(len(big) + 2)) * R.abs_sum(shadow) * R.lift(1 + gamma(len(big) + 2))
     return R.raise_(factored + rest, 4)
 
@@ -1970,6 +2173,7 @@ def certify(circuit, terms, alpha, eps=None, dense_up_to=10, *, shift=None, labe
         mbound = mparts["operator"] + a_ * (mp.lift(E_D) + mp.lift(E_w)) + a_ * (mp.lift(dist_ub) + mp.lift(pg_error))
         recheck = {"bound": float(mbound), "passed": bool(mbound <= mp.lift(eps))}
         passed = recheck["passed"]
+    release_svds()
     return {"bound": bound, "operator_error": parts["operator"], "operator_plain": parts["plain"],
             "word_error": alpha * dist_ub, "word_error_worst_label": alpha * worst,
             "pg_error": alpha * pg_error, "leakage": leak, "rounding": allowance + parts["rounding"],
@@ -2309,35 +2513,88 @@ def resources(circuit):
     return f.result(circuit["n"])
 
 
-def check_entry(text, task, target, **kw):
+def task_shift(dec, task):
+    """The declared shift as `certify` takes it, refused where the task does not allow its kind of term."""
+    s = dec.get("shift")
+    if s is None:
+        return None
+    allow = task.get("shift", {"polynomial": True, "one_body": True})
+    need(allow.get("polynomial", True) or not any(s["f"][1:]), "the task allows no f1 N + f2 N^2 shift")
+    o = s.get("o")
+    need(o is None or allow.get("one_body", True), "the task allows no O (N - N0) shift")
+    if o is not None:
+        need(len(o["one_body"]) == task["system_qubits"] // 2, "shift.o.one_body must have one row per orbital")
+    return {"f": tuple(s["f"]), "electrons": task["electrons"], "value": s["f_at_electrons"],
+            "o": None if o is None else (o["one_body"], o["constant"])}
+
+
+def qpe_uses(alpha, task):
+    """About pi alpha / (2 eps_QPE) uses of U for phase estimation to the task's target accuracy (Babbush et
+    al., arXiv:1805.03662): shown next to alpha x T, never ranked. None if the task states no accuracy."""
+    eps = (task.get("qpe") or {}).get("target_accuracy")
+    return None if not eps else math.ceil(math.pi * alpha / (2 * eps))
+
+
+def check_entry(text, task, target, *, staged=True, log=None, **kw):
     """The verdict on one entry's circuit.txt for a block-encoding task, as a dict. Never raises Refused.
 
-    The file is a gate list (`parse`) or a recipe (`be_recipe`), which the verifier builds into a gate list
-    first. task: {"id", "system_qubits", "max_qubits", "electrons", "delta"}; target: the task's Hamiltonian
-    as `Integrals` or Pauli strings. Every ranked figure comes from the circuit, never from the envelope.
+    The file is a gate list (`parse`) or a recipe (`be_recipe`). A recipe is built and checked by the staged
+    check (`verify/be_staged.py`), or with staged=False built into a gate list and checked by `certify` as one.
+    A gate list is checked in the Majorana form where its tensors fit and in the fermion form where the target
+    is integrals and its rotations allow it; both bounds are proven, and the smaller is the verdict's.
+    task: {"id", "system_qubits", "max_qubits", "electrons", "delta"}, and optionally "max_operations",
+    "max_label_bits", "shift" and "qpe"; target: the task's Hamiltonian as `Integrals` or Pauli strings.
+    Every ranked figure comes from the circuit, never from the envelope.
     """
     import be_recipe
     try:
         if isinstance(text, str) and text.startswith(be_recipe.MAGIC + "\n"):
             kind = "recipe"
-            tid, dec, c = be_recipe.circuit(text, task["system_qubits"])
+            recipe = be_recipe.parse(text)
+            tid, dec = recipe["task"], recipe["declaration"]
+            need(tid == task["id"], f"the file is for {tid}, not {task['id']}")
+            layout, data = be_recipe.read_data(recipe, task["system_qubits"])
+            shift = task_shift(dec, task)
+            if staged:
+                import be_staged
+                res, fig, sha, roles = be_staged.certify_recipe(
+                    layout, data, target, dec["alpha"], task["delta"], task_id=tid, declaration=dec, shift=shift,
+                    log=log, max_operations=task.get("max_operations"), max_label_bits=task.get("max_label_bits"))
+                n = roles["n"]
+            else:
+                ops = []
+                roles = be_recipe.build(layout, data, ops.append)
+                c = {**roles, "ops": ops}
+                res = certify(c, target, dec["alpha"], task["delta"], shift=shift, **kw)
+                fig, sha, n = resources(c), built_sha256(tid, c, dec), c["n"]
         else:
             kind = "gates"
             c = parse(text)
             tid, dec = c["task"], c["declaration"]
-        need(tid == task["id"], f"the file is for {tid}, not {task['id']}")
-        need(c["n"] <= task["max_qubits"], f"{c['n']} qubits, more than the task's {task['max_qubits']}")
-        need(len(c["system"]) == task["system_qubits"], f"{len(c['system'])} system qubits, not {task['system_qubits']}")
-        shift = None
-        if dec.get("shift") is not None:
-            s = dec["shift"]
-            o = s.get("o")
-            shift = {"f": tuple(s["f"]), "electrons": task["electrons"], "value": s["f_at_electrons"],
-                     "o": None if o is None else (o["one_body"], o["constant"])}
-        res = certify(c, target, dec["alpha"], task["delta"], shift=shift, **kw)
+            need(tid == task["id"], f"the file is for {tid}, not {task['id']}")
+            need(len(c["system"]) == task["system_qubits"], f"{len(c['system'])} system qubits, not {task['system_qubits']}")
+            need(len(c["ops"]) <= task.get("max_operations", len(c["ops"])), "more operations than the task's cap")
+            shift = task_shift(dec, task)
+            res = None
+            for form in kw.pop("forms", ("majorana", "fermion")):
+                if form == "fermion" and not isinstance(target, Integrals):
+                    continue
+                try:
+                    r = certify(c, target, dec["alpha"], task["delta"], shift=shift, form=form, **kw)
+                except Refused as e:
+                    if res is None and form == "fermion":
+                        raise
+                    last = e
+                    continue
+                if res is None or (r["passed"], -r["bound"]) > (res["passed"], -res["bound"]):
+                    res = r
+            if res is None:
+                raise last
+            fig, sha, n = resources(c), built_sha256(tid, c, dec), c["n"]
+        need(n <= task["max_qubits"], f"{n} qubits, more than the task's {task['max_qubits']}")
+        need(res["label_bits"] <= task.get("max_label_bits", MAX_LABELS), "more label bits than the task's cap")
     except Refused as e:
         return {"passed": False, "reason": str(e)}
-    fig = resources(c)
     alpha = dec["alpha"]
     passed = bool(res["passed"])
     recheck = res["mpmath_recheck"]
@@ -2349,12 +2606,13 @@ def check_entry(text, task, target, **kw):
         "passed": passed,
         "reason": reason,
         "entry_form": kind,
-        "built_sha256": built_sha256(tid, c, dec),
+        "check": res.get("check", "walk"),
+        "built_sha256": sha,
         "error": {"delta_target": task["delta"], "bound": res["bound"], "leakage": res["leakage"],
                   "operator_error": res["operator_error"], "word_error": res["word_error"],
                   "pg_error": res["pg_error"], "rounding": res["rounding"], "form": res["form"],
                   "mpmath_recheck": recheck, "certified": True},
         "declared": {"alpha": alpha, "family": dec["family"], "shift_at_electrons": res["shift_value"]},
-        "resources": {**fig, "alpha": alpha, "alpha_x_t": alpha * fig["t_per_use"]},
+        "resources": {**fig, "alpha": alpha, "alpha_x_t": alpha * fig["t_per_use"], "qpe_uses": qpe_uses(alpha, task)},
         "structure": {k: res[k] for k in ("blocks", "rotations", "labels", "label_bits", "flags", "reflection")},
     }

@@ -1,5 +1,5 @@
 {
- "suite_version": "0.11.0",
+ "suite_version": "0.12.0",
  "tasks": {
   "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3": {
    "sha256": "f92fff0ac1f98ac5977e61c97326c73f247dda60f65e82baf2e62d47a9d9ec5f",
@@ -339,6 +339,42 @@
    "num_terms": 540,
    "t": 0.38,
    "epsilon": 0.001
+  },
+  "block-encoding.h4-chain-sto3g-8q-delta1e-2": {
+   "sha256": "6260ab0e35160701cc9721d6d4f37866be8b27ea39c6225c5cf65b69e0229783",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 8,
+   "electrons": 4,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "max_label_bits": 24
+  },
+  "block-encoding.h8-chain-sto3g-16q-delta1e-2": {
+   "sha256": "b8fd244febed808e8e0d073848476d98992c1630dbe5d5ecb004fdda17bf03c2",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 16,
+   "electrons": 8,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "max_label_bits": 24
   },
   "lattice-evolution.heisenberg-chain-4q-t0.4-eps1e-3": {
    "sha256": "83c343ffcf073bf0b7849d9389ea7ac2d50605e248e2b456ad1ff0445c1788e2",

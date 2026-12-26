@@ -318,7 +318,7 @@ def _member_paths(family, given):
 
 def _axes(task):
     """The ranked axes of a task: T gates, or rotations over Clifford+Rz."""
-    return frontier.AXES[verify.task_gate_set(task)]
+    return frontier.AXES["block-encoding" if task.get("track") == verify.BLOCK_ENCODING_TRACK else verify.task_gate_set(task)]
 
 
 def _figures(e):
@@ -1103,10 +1103,14 @@ def cmd_new(args):
         artifact = verify.family_artifact({n: verify.sha256_bytes(t.encode("ascii")) for n, t in texts.items()})
     else:
         task, _ = _load_task_or_exit(args.task_id)
+        if (task["track"] == verify.BLOCK_ENCODING_TRACK) != bool(args.block_encoding):
+            sys.exit(f"{args.task_id} is " + ("a block-encoding task: give its entry with --block-encoding"
+                                              if not args.block_encoding else "not a block-encoding task"))
         if (task.get("check") == "bound") != bool(args.formula):
             sys.exit(f"{args.task_id} is " + ("checked by a bound: give its formula with --formula"
                                               if not args.formula else "not checked by a bound: give a circuit"))
-        text = (_formula_text(task, args.formula) if args.formula else
+        text = (pathlib.Path(args.block_encoding).read_text(encoding="ascii") if args.block_encoding else
+                _formula_text(task, args.formula) if args.formula else
                 _circuit_text(task, *_load_gates(args.qasm or args.gates, qasm=bool(args.qasm))))
         texts = {verify.CIRCUIT_FILE: text}
         track, task_ids = task["track"], [task["id"]]
@@ -1576,6 +1580,9 @@ def main(argv=None):
     src.add_argument("--qasm", help="OpenQASM 2.0 file using the Clifford+T gate set")
     src.add_argument("--formula", help="for a task checked by a bound: JSON with steps, order and factors, each a "
                                        "list of [Pauli string such as \"X3Y4\", coefficient, word]")
+    src.add_argument("--block-encoding", metavar="FILE",
+                     help="for a block-encoding task: the entry as written, a gate list ('synthesis-block-encoding 1') "
+                          "or a recipe ('synthesis-block-encoding-recipe 1'), see SUBMIT.md")
     src.add_argument("--member", action="append", metavar="LABEL=PATH",
                      help="for a family: the circuit of one member, as OpenQASM if the path ends in .qasm and as a "
                           "JSON gate list otherwise; repeat for every member")

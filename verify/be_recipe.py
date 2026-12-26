@@ -11,8 +11,9 @@ This is the model of the certified 100-qubit path (`verify/certified.py`): the e
 structure, the verifier expands, counts and checks it. It exists for size. A gate list writes every bit of
 every lookup table as a CNOT; for FeMoco at 25 angle bits that is of the order of 10^8 lines. A recipe
 holds the same tables as packed integers, and the bases as their Givens angles, which is the most compact
-form of an orthogonal matrix: about 8.1 MB for FeMoco at 28 basis bits, under the 8 MiB cap of a circuit file
-(29 basis bits would not fit).
+form of an orthogonal matrix: about 8.1 MB for FeMoco at 28 basis bits. A recipe may take 16 MiB, twice the
+cap of a gate list (the maintainer's decision of 2026-12-26, for the tighter FeMoco task), so up to 57 basis
+bits fit there.
 
 ONE CONSTRUCTION, `reflected-df-one-orbital-1`: double factorization with the reflection, one orbital
 rotated at a time, in the lean layout with select-swap lookups and no measurement. It is the circuit of
@@ -60,7 +61,7 @@ from block_encoding import Refused, need
 MAGIC = "synthesis-block-encoding-recipe 1"
 BUILDER = "reflected-df-one-orbital-1"
 BUILDERS = (BUILDER,)
-MAX_FILE_BYTES = be.MAX_FILE_BYTES
+MAX_FILE_BYTES = 16 * 1024 * 1024  # a recipe; a gate list keeps block_encoding.MAX_FILE_BYTES, 8 MiB
 INVERSE = {"S": "Sdg", "Sdg": "S", "T": "Tdg", "Tdg": "T", "AND": "AND_UNC", "AND_UNC": "AND",
            "BEGIN": "END", "END": "BEGIN"}  # a COMPARE mark is its own inverse: the second on a coin undoes the first
 LETTERS = {"H": "H", "S": "S", "s": "Sdg", "X": "X", "Y": "Y", "Z": "Z", "T": "T", "t": "Tdg"}

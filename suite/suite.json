@@ -1,5 +1,5 @@
 {
- "version": "0.11.0",
+ "version": "0.12.0",
  "compatible_versions": [
   "0.1.0-draft",
   "0.1.0",
@@ -10,7 +10,8 @@
   "0.6.0",
   "0.7.0",
   "0.9.0",
-  "0.10.0"
+  "0.10.0",
+  "0.11.0"
  ],
  "status": "frozen",
  "gate_set": [
@@ -38,7 +39,8 @@
  "significance_bar_status": "final for v0.1 (set at freeze)",
  "tracks": {
   "molecular-evolution": "Molecular Hamiltonians: many non-local terms with a wide spread of coefficients.",
-  "lattice-evolution": "Lattice Hamiltonians: few, geometrically local terms."
+  "lattice-evolution": "Lattice Hamiltonians: few, geometrically local terms.",
+  "block-encoding": "Block encodings of molecular Hamiltonians: alpha x T per use, logical qubits and T-depth, with a pinned encoding error delta and an electron-number shift allowed."
  },
  "smoke_task": "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3",
  "tasks": [
@@ -934,10 +936,58 @@
    "suite_version": "0.9.0",
    "mixtures": true,
    "mixed_variant_of": "lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3"
+  },
+  {
+   "id": "block-encoding.h4-chain-sto3g-8q-delta1e-2",
+   "track": "block-encoding",
+   "role": "scored",
+   "model": "hydrogen_chain",
+   "suite_version": "0.12.0",
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_label_bits": 24,
+   "system_qubits": 8,
+   "electrons": 4,
+   "target_source": "h4_chain_sto3g_integrals.json",
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "description": "H4: 4 hydrogen atoms on a line, 1.0 A apart, STO-3G with Loewdin orbitals, 8 spin-orbitals (Jordan-Wigner, spins interleaved), 4 electrons. Block-encode H, its electronic part, within delta = 0.01 Ha on the full space; alpha x T per use is ranked.",
+   "scenario": "A small member of the block-encoding track, where the exact check takes seconds: the place to test a construction before FeMoco.",
+   "caps_status": "draft: set before calibration"
+  },
+  {
+   "id": "block-encoding.h8-chain-sto3g-16q-delta1e-2",
+   "track": "block-encoding",
+   "role": "scored",
+   "model": "hydrogen_chain",
+   "suite_version": "0.12.0",
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_label_bits": 24,
+   "system_qubits": 16,
+   "electrons": 8,
+   "target_source": "h8_chain_sto3g_integrals.json",
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "description": "H8: 8 hydrogen atoms on a line, 1.0 A apart, STO-3G with Loewdin orbitals, 16 spin-orbitals (Jordan-Wigner, spins interleaved), 8 electrons. Block-encode H, its electronic part, within delta = 0.01 Ha on the full space; alpha x T per use is ranked.",
+   "scenario": "A small member of the block-encoding track, where the exact check takes seconds: the place to test a construction before FeMoco.",
+   "caps_status": "draft: set before calibration"
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "db4a91b6b49691dbe0559c55ad48dbb7b100d5218ea29b4285be17e9db051913",
+ "tasks_manifest_sha256": "99110440ee4da70eb323a41894004af80bfe25041e08c11f09571f0957ca6092",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1023,7 +1073,11 @@
   "peephole-optimization": "local circuit rewrites after synthesis",
   "t-optimization": "T-count or T-depth reduction by a circuit optimizer",
   "search": "a search over circuits or recipes guided by the verifier",
-  "other": "anything the other tags do not describe; say what in method.name"
+  "other": "anything the other tags do not describe; say what in method.name",
+  "pauli-lcu": "A linear combination of Pauli strings: PREPARE over the coefficients, SELECT over the strings.",
+  "double-factorization": "The two-body term written as a sum of squares of one-body operators, each rotated to its own orbital basis (von Burg et al., arXiv:2007.14460).",
+  "electron-number-shift": "A declared f(N) or O (N - N0), such as BLISS (arXiv:2412.01338), that vanishes or is a constant on the task's electron number.",
+  "qrom-lookup": "Data loaded by unary iteration or select-swap lookups (Babbush et al., arXiv:1805.03662; Low, Kliuchnikov and Schaeffer, arXiv:1812.00954)."
  },
  "method_tags_status": "tags are filters, never ranked; a submission's method.tags must come from this list",
  "families": [

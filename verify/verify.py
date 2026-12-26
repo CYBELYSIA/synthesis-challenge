@@ -83,6 +83,8 @@ import numpy as np
 # scipy is imported where it is used (target_unitary and the phase search): it takes about two seconds, and the
 # CLI's subcommands that never simulate a circuit should not wait for it.
 
+import be_recipe
+import block_encoding
 import certified
 import envelope_schema
 import frontier
@@ -122,6 +124,9 @@ class Rz(float):
 CLIFFORD_ANGLE_TOL = 1e-12
 
 MAX_CIRCUIT_BYTES = layout.MAX_CIRCUIT_BYTES
+# A block-encoding recipe may take twice that (verify/be_recipe.py); every other circuit.txt keeps the cap above.
+MAX_RECIPE_BYTES = be_recipe.MAX_FILE_BYTES
+BLOCK_ENCODING_TRACK = "block-encoding"
 MAX_ENVELOPE_BYTES = 256 * 1024
 # Submission ids are lowercase [a-z0-9-], so an id is also a safe directory name.
 SUBMISSION_ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,127}")
@@ -205,6 +210,9 @@ def sha256_file(path) -> str:
 VERIFIER_FILES = (
     "verify/verify.py",
     "verify/certified.py",
+    "verify/block_encoding.py",
+    "verify/be_recipe.py",
+    "verify/be_staged.py",
     "verify/hamiltonian.py",
     "verify/frontier.py",
     "verify/layout.py",
@@ -390,8 +398,9 @@ def parse_circuit_text(raw: bytes, what: str = CIRCUIT_FILE):
     offending line, or `what` when the file as a whole is at fault. The gate cap
     and the dense-op cap are checked later, against the task.
     """
-    if len(raw) > MAX_CIRCUIT_BYTES:
-        raise ValueError(f"{what} is {len(raw)} bytes, over the {MAX_CIRCUIT_BYTES}-byte cap")
+    cap = circuit_cap(raw)
+    if len(raw) > cap:
+        raise ValueError(f"{what} is {len(raw)} bytes, over the {cap}-byte cap")
     if not raw.isascii():
         raise ValueError(f"{what} must be ASCII")
     if b"\r" in raw:
@@ -402,6 +411,11 @@ def parse_circuit_text(raw: bytes, what: str = CIRCUIT_FILE):
     lines = text[:-1].split("\n")
     if lines[0] == certified.MAGIC:  # a formula, for a task that is checked by a bound
         return certified.parse(text, what)
+    if lines[0] in (block_encoding.MAGIC, be_recipe.MAGIC):  # a block-encoding entry, parsed by its own check
+        if len(lines) < 2 or not lines[1].startswith("task ") or not TASK_ID_RE.fullmatch(lines[1][5:]):
+            raise ValueError("line 2: expected 'task <task id>'")
+        return {"kind": block_encoding.KIND, "task_id": lines[1][5:], "text": text,
+                "form": "recipe" if lines[0] == be_recipe.MAGIC else "gates"}
     if len(lines) < 3:
         raise ValueError(f"{what} needs the three header lines")
     gate_set = next((k for k, f in FORMATS.items() if f.magic == lines[0]), None)
@@ -452,6 +466,11 @@ def parse_circuit_text(raw: bytes, what: str = CIRCUIT_FILE):
                                                   if fmt.fixed_order else "")
                          + f"); expected {want[i - 1][:40]!r}")
     return {"task_id": lines[1][5:], "n_qubits": n_qubits, "gates": gates, "gate_set": gate_set}
+
+
+def circuit_cap(raw: bytes) -> int:
+    """The byte cap of a circuit.txt: 16 MiB for a block-encoding recipe, 8 MiB for anything else."""
+    return MAX_RECIPE_BYTES if raw.startswith(be_recipe.MAGIC.encode() + b"\n") else MAX_CIRCUIT_BYTES
 
 
 def _is_index(x):
@@ -510,6 +529,14 @@ def validate_circuit_structure(circuit: dict, task: dict, suite: dict):
     """Strict structural validation. Returns (n_total_qubits, n_ancillas, gates) or raises ValueError."""
     if not isinstance(circuit, dict):
         raise ValueError("circuit artifact must be a JSON object")
+    by_blocks, is_block = task.get("track") == BLOCK_ENCODING_TRACK, circuit.get("kind") == block_encoding.KIND
+    if by_blocks != is_block:
+        raise ValueError(f"{task['id']} takes a block encoding ({block_encoding.MAGIC!r} or {be_recipe.MAGIC!r})"
+                         if by_blocks else f"{task['id']} takes a circuit, not a block encoding")
+    if by_blocks:
+        if circuit.get("task_id") != task["id"]:
+            raise ValueError(f"task_id mismatch: got {circuit.get('task_id')!r}, want {task['id']!r}")
+        return None, None, circuit
     by_bound, is_formula = task.get("check") == "bound", circuit.get("kind") == certified.KIND
     if by_bound != is_formula:
         raise ValueError(f"{task['id']} takes a formula ({certified.MAGIC!r}), not a circuit" if by_bound
@@ -1149,8 +1176,8 @@ def _read_regular(path, cap, what):
 def verify_circuit_bytes(raw: bytes, *, submission_id=None):
     """Verify circuit.txt bytes. Every defect yields a rejection receipt."""
     t0 = time.perf_counter()
-    if len(raw) > MAX_CIRCUIT_BYTES:
-        return _rejection(f"{CIRCUIT_FILE} is {len(raw)} bytes, over the {MAX_CIRCUIT_BYTES}-byte cap", t0)
+    if len(raw) > circuit_cap(raw):
+        return _rejection(f"{CIRCUIT_FILE} is {len(raw)} bytes, over the {circuit_cap(raw)}-byte cap", t0)
     artifact = sha256_bytes(raw)
     try:
         circuit = parse_circuit_text(raw)
@@ -1161,7 +1188,7 @@ def verify_circuit_bytes(raw: bytes, *, submission_id=None):
 
 def verify_circuit_file(path, *, submission_id=None):
     """Verify a circuit.txt file on its own (local use; CI verifies whole submissions)."""
-    raw = _read_regular(path, MAX_CIRCUIT_BYTES, CIRCUIT_FILE)
+    raw = _read_regular(path, MAX_RECIPE_BYTES, CIRCUIT_FILE)
     if isinstance(raw, str):
         return _rejection(raw, time.perf_counter())
     return verify_circuit_bytes(raw, submission_id=submission_id)
@@ -1422,7 +1449,7 @@ def verify_submission_dir(path, *, require_current_version: bool = False):
         return _rejection(raw_env, t0, submission_id=sub_id)
     if is_family_envelope(raw_env):
         return _verify_family_dir(path, sub_id, parse_strict_json(raw_env), t0, require_current_version)
-    raw = _read_regular(path / CIRCUIT_FILE, MAX_CIRCUIT_BYTES, CIRCUIT_FILE)
+    raw = _read_regular(path / CIRCUIT_FILE, MAX_RECIPE_BYTES, CIRCUIT_FILE)  # parse_circuit_text applies the cap
     if isinstance(raw, str):
         return _rejection(raw, t0, submission_id=sub_id)
     artifact = sha256_bytes(raw)
@@ -1504,6 +1531,78 @@ def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, 
     }
 
 
+BLOCK_ENCODING_METHOD = ("exact structural check of the block: every label's operator derived from the gates, compared "
+                         "with the task's Hamiltonian plus the declared shift coefficient by coefficient, with a proven "
+                         "rounding bound and an mpmath recheck")
+
+
+def block_encoding_target(task: dict):
+    """The task's Hamiltonian as `block_encoding.Integrals`, from its "target" (inline, or a pinned file)."""
+    t = task["target"]
+    n = t["orbitals"]
+    if t["form"] == "integrals":
+        h, g = np.array(t["one_body"], dtype=float), np.array(t["two_body"], dtype=float).reshape((n,) * 4)
+    elif t["form"] == "integrals-file":
+        path = ROOT / t["path"]
+        if sha256_file(path) != t["sha256"]:
+            raise RuntimeError(f"{t['path']}: digest does not match the task")
+        with np.load(path, allow_pickle=False) as z:
+            h, g = z["one_body"].astype(float), z["two_body"].astype(float)
+    else:
+        raise RuntimeError(f"unknown target form {t['form']!r}")
+    if h.shape != (n, n) or g.shape != (n,) * 4 or 2 * n != task["system_qubits"]:
+        raise RuntimeError(f"{task['id']}: the target's integrals have the wrong shape")
+    return block_encoding.Integrals(h, g, t.get("constant", 0.0), traceless=t.get("traceless", True))
+
+
+def _block_encoding_receipt(circuit, task, suite, t0, *, submission_id, task_digest, manifest_sha256, artifact_sha256):
+    """The receipt of a block-encoding entry (verify/block_encoding.py, recipes staged by verify/be_staged.py)."""
+    r = block_encoding.check_entry(circuit["text"], task, block_encoding_target(task))
+    if "resources" not in r:
+        return _rejection(r["reason"], t0, task=task, submission_id=submission_id, manifest_sha256=manifest_sha256,
+                          artifact_sha256=artifact_sha256)
+    passed = r["passed"]
+    err = r["error"]
+    return {
+        "schema_version": "0.1.0",
+        "challenge_id": CHALLENGE_ID,
+        "suite_version": suite["version"],
+        "track_id": task["track"],
+        "task_id": task["id"],
+        "task_role": task.get("role"),
+        "submission_id": submission_id,
+        "artifact_sha256": artifact_sha256,
+        "manifest_sha256": manifest_sha256,
+        "task_sha256": task_digest,
+        "evaluator_sha256": verifier_hashes(),
+        "verification": {
+            "tier": "static",
+            "method": BLOCK_ENCODING_METHOD,
+            "statement": None if not passed else (
+                "with every qubit outside the system in 0, in and out, the block B of the circuit satisfies "
+                "||alpha B - A|| <= delta in the spectral norm on the full system space, A the task's Hamiltonian plus "
+                "the declared shift, and the leakage out of the block is at most delta; proven from the gates, with a "
+                "rounding bound given round-to-nearest arithmetic, a correctly rounded square root and a cos and sin "
+                "within an ulp, and rechecked in mpmath"),
+        },
+        "environment": _environment(),
+        "passed": passed,
+        "reason": r["reason"],
+        "evidence": ["structurally_valid"] + (["correctness_checked", "bound_checked"] if passed else []),
+        "resources": r["resources"],
+        "error": {
+            "delta_target": task["delta"],
+            # An upper bound, not the error: the board shows it as certified.
+            "achieved_error": err["bound"],
+            "certified": True,
+            **{k: err[k] for k in ("leakage", "operator_error", "word_error", "pg_error", "rounding", "form",
+                                   "mpmath_recheck")},
+        },
+        "block_encoding": {k: r[k] for k in ("entry_form", "check", "built_sha256", "declared", "structure")},
+        "verify_seconds": round(time.perf_counter() - t0, 4),
+    }
+
+
 MIXTURE_METHOD = (", with each mixture replaced by the polar factor of its mean, plus a bound on each mixture's half "
                   "diamond distance to it")
 MIXTURE_STATEMENT = (
@@ -1548,6 +1647,9 @@ def verify_circuit(circuit: dict, *, submission_id=None, task=None, U_tgt=None, 
     except ValueError as e:
         return reject(str(e), task=task, submission_id=submission_id, manifest_sha256=manifest_sha256)
 
+    if task.get("track") == BLOCK_ENCODING_TRACK:
+        return _block_encoding_receipt(gates, task, suite, t0, submission_id=submission_id, task_digest=task_digest,
+                                       manifest_sha256=manifest_sha256, artifact_sha256=artifact_sha256)
     if isinstance(gates, certified.Formula):
         return _certified_receipt(gates, task, suite, t0, submission_id=submission_id, task_digest=task_digest,
                                   manifest_sha256=manifest_sha256, artifact_sha256=artifact_sha256)

@@ -20,6 +20,10 @@ OpenFermion). For each task it
 and writes the task JSON files plus suite/tasks/MANIFEST.json, whose SHA-256 it
 records in suite.json as tasks_manifest_sha256.
 
+A task on the block-encoding track (issue 381) has no evolution time: its file holds the target as integrals,
+inline from suite/hamiltonians/ or as a pinned file, with its electron number, encoding error delta and caps
+(`write_block_encoding_task`).
+
 A task with "mixtures": true admits mixed-unitary synthesis (verify/mixtures.py).
 It is a variant of the task named by its "mixed_variant_of": the same model, size,
 control, time and ancilla cap, under its own id, which is that task's id with
@@ -43,6 +47,7 @@ HERE = pathlib.Path(__file__).parent.resolve()
 SUITE = HERE.parent
 sys.path.insert(0, str(SUITE.parent / "verify"))
 from hamiltonian import PAULI, hamiltonian_matrix, pauli_matrix  # noqa: E402,F401
+import block_encoding  # noqa: E402
 import certified  # noqa: E402
 
 # The task files are hashed, so they must rebuild byte for byte on any machine.
@@ -675,6 +680,54 @@ def write_bound_task(task, suite, out_dir, manifest):
     print(f"{tid}: n_tgt={n} terms={len(terms):3d} checked by a bound")
 
 
+BE_KEYS = ("electrons", "delta", "qpe", "shift", "max_qubits", "max_operations", "max_label_bits")
+
+
+def write_block_encoding_task(task, suite, out_dir, manifest):
+    """A task of the block-encoding track: the target as integrals, its electron number N0, delta and caps.
+
+    The integrals come from suite/hamiltonians/<source> (`make_be_targets.py`). A file of at most a few
+    hundred kB is copied into the task; a larger one stays a file of its own, pinned by its SHA-256 in the task
+    ("integrals-file"), which `verify.block_encoding_target` checks before it reads it.
+    """
+    tid = task["id"]
+    src = SUITE / "hamiltonians" / task["target_source"]
+    n = task["system_qubits"] // 2
+    if src.suffix == ".json":
+        data = json.loads(src.read_text())
+        if data["orbitals"] != n or data["electrons"] != task["electrons"]:
+            raise RuntimeError(f"{tid}: {src.name} is not {n} orbitals with {task['electrons']} electrons")
+        target = {"form": "integrals", "orbitals": n, "constant": data["constant"], "traceless": True,
+                  "one_body": data["one_body"], "two_body": data["two_body"]}
+        h, g = np.array(data["one_body"]), np.array(data["two_body"]).reshape((n,) * 4)
+    else:
+        with np.load(src, allow_pickle=False) as z:
+            h, g = z["one_body"], z["two_body"]
+        target = {"form": "integrals-file", "orbitals": n, "constant": 0.0, "traceless": True,
+                  "path": f"suite/hamiltonians/{src.name}", "sha256": hashlib.sha256(src.read_bytes()).hexdigest()}
+    if not (np.allclose(h, h.T, atol=0, rtol=0) and h.shape == (n, n) and g.shape == (n,) * 4):
+        raise RuntimeError(f"{tid}: the integrals are not a symmetric h and an n^4 g")
+    missing = [k for k in ("electrons", "delta", "max_qubits", "max_operations", "max_label_bits") if k not in task]
+    if missing or task["track"] != "block-encoding":
+        raise RuntimeError(f"{tid}: a block-encoding task needs {missing} and the track block-encoding")
+    op = block_encoding.Integrals(h, g, traceless=True).fermion()
+    # The l1 norm of the target's stored coefficients (normal-ordered, two-body antisymmetrised): a scale only.
+    scale = float(block_encoding.l1(op))
+    bundle = {
+        "id": tid, "suite_version": task["suite_version"], "track": task["track"], "role": task["role"],
+        "description": task["description"], "scenario": task.get("scenario"), "model": task["model"],
+        "hamiltonian_source": f"suite/hamiltonians/{src.name}", "system_qubits": task["system_qubits"],
+        **{k: task[k] for k in BE_KEYS if k in task},
+        "target_coefficient_l1": round(scale, DERIVED_DECIMALS),
+        "target": target,
+    }
+    text = json.dumps(bundle, indent=1) + "\n"
+    (out_dir / f"{tid}.json").write_text(text)
+    manifest["tasks"][tid] = {"sha256": sha256_text(text), "track": task["track"], "role": task["role"],
+                              "system_qubits": task["system_qubits"], **{k: task[k] for k in BE_KEYS if k in task}}
+    print(f"{tid}: {2 * n} system qubits, {task['electrons']} electrons, delta {task['delta']:g}")
+
+
 def main():
     suite = json.loads((SUITE / "suite.json").read_text())
     out_dir = SUITE / "tasks"
@@ -690,6 +743,9 @@ def main():
         if task["track"] not in suite["tracks"]:
             raise RuntimeError(f"{tid}: unknown track {task['track']!r}")
         source = None
+        if task["track"] == "block-encoding":
+            write_block_encoding_task(task, suite, out_dir, manifest)
+            continue
         if task.get("check") == "bound":
             write_bound_task(task, suite, out_dir, manifest)
             continue
