@@ -268,6 +268,40 @@ def check(entry, task, max_ancillas=10 ** 6):
     return True, "", cert
 
 
+# --- the trusted format: verify/certified.py, "synthesis-formula 2" ---
+
+def local_masks(p):
+    """(x, z) of a block's dense local string, its character i on bit i."""
+    x = sum(1 << i for i, ch in enumerate(p) if ch in "XY")
+    z = sum(1 << i for i, ch in enumerate(p) if ch in "ZY")
+    return x, z
+
+
+def to_formula(entry):
+    """The entry as a certified.Formula of verify/certified.py ("synthesis-formula 2" when it has blocks).
+
+    A one-qubit block of one Z term whose gates are one-qubit gates is a term line, its gates' letters its word, as
+    verify/certified.py checks it today; every other block stays a block, numbered in the order of first placement.
+    """
+    index, blocks, factors, placements = {}, [], [], []
+    for factor in entry.factors:
+        terms, placed = [], []
+        for blk, sys_q, anc_q in factor:
+            if (blk.n == 1 and blk.m == 0 and len(blk.terms) == 1 and blk.terms[0][0] == "Z"
+                    and all(len(g) == 2 for g in blk.gates)):
+                word = "".join(verify.GATE_LETTER[g[0]] for g in blk.gates)
+                terms.append((0, 1 << sys_q[0], blk.terms[0][1], word))
+                continue
+            if blk not in index:
+                index[blk] = len(blocks)
+                local = sorted((*local_masks(p), c) for p, c in blk.terms)
+                blocks.append(certified.Block(blk.n, blk.m, local, blk.gates))
+            placed.append((index[blk], tuple(sys_q), tuple(anc_q)))
+        factors.append(terms)
+        placements.append(placed)
+    return certified.Formula(entry.steps, entry.order, factors, blocks, placements)
+
+
 # --- a text form, to measure its size ---
 
 def dumps(task_id, entry):

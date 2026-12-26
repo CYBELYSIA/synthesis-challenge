@@ -25,6 +25,22 @@ operand order, a reversed CZ, an unsorted tail), each refused as not canonical.
 Envelope fixtures (ENVELOPE_DEFECTS) target submission.json beside a valid circuit:
   wrong_submission_id, wrong_task, wrong_track, unknown_track, wrong_sha,
   wrong_artifact_path, duplicate_key, nan_constant, not_an_object
+Block fixtures (BLOCK_HOSTILE) target the local blocks of a certified entry ("synthesis-formula 2",
+verify/certified.py). Each maps a valid block formula to a hostile one, refused by structure(), stopped by the
+work cap, or failing its certificate:
+  dirty_ancilla           a block leaves its ancilla flipped
+  entangled_ancilla       a block leaves its ancilla entangled with a system qubit
+  flipped_t               one T of a block turned into its inverse
+  lying_declaration       a block built for 1.5 times the coefficients it declares
+  inflated_declaration    a block exact for 1.2 times the task's coefficients, and declaring them
+  missing_placement       a factor with one block left out
+  hidden_gate             a block that also flips a system qubit none of its terms acts on
+  noncommuting_overlap    a field block on a bond's qubit in the bond's factor
+  duplicate_string        a term that a block of the same factor also declares
+  ancilla_on_system       a placement that puts its ancilla on a system qubit
+  ancilla_over_cap        a placement that puts its ancilla above the task's cap
+  split_ancilla_cleanup   one block leaves its ancilla dirty and the next one cleans it
+  work_bomb               a block as wide as the task allows, of 100,000 gates
 Dictionary fixtures for identity fields:
   object_submission_id    a submission_id that is a JSON object
   unknown_task_id         a task id the manifest does not list
@@ -33,6 +49,7 @@ Dictionary fixtures for identity fields:
 """
 
 import baselines
+import certified
 import verify
 
 SMOKE = "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3"
@@ -202,3 +219,162 @@ def non_string_task_id():
 
 def uppercase_submission_id(tid=SMOKE):
     return {"submission_id": "Baseline.H2", "task_id": tid, "n_qubits": 4, "gates": []}
+
+
+# --- local blocks of a certified entry ---
+
+def _with_blocks(f, blocks=None, placements=None, factors=None):
+    return certified.Formula(f.steps, f.order, [list(x) for x in (factors or f.factors)], list(blocks or f.blocks),
+                             [list(p) for p in (placements or f.placements)])
+
+
+def _ancilla_block(f):
+    return next(k for k, blk in enumerate(f.blocks) if blk.m)
+
+
+def _regated(f, k, gates):
+    blocks = list(f.blocks)
+    blk = blocks[k]
+    blocks[k] = certified.Block(blk.n, blk.m, blk.terms, gates)
+    return _with_blocks(f, blocks)
+
+
+def _first_placement(f, k):
+    return next((j, i) for j, p in enumerate(f.placements) for i, (b, _, _) in enumerate(p) if b == k)
+
+
+def dirty_ancilla(f, task, build):
+    k = _ancilla_block(f)
+    blk = f.blocks[k]
+    return _regated(f, k, blk.gates + (("X", blk.n),))
+
+
+def entangled_ancilla(f, task, build):
+    k = _ancilla_block(f)
+    blk = f.blocks[k]
+    return _regated(f, k, blk.gates + (("CNOT", 0, blk.n),))
+
+
+def flipped_t(f, task, build):
+    k = _ancilla_block(f)
+    gates = list(f.blocks[k].gates)
+    t = next(i for i, g in enumerate(gates) if g[0] == "T")
+    gates[t] = ("Tdg", gates[t][1])
+    return _regated(f, k, tuple(gates))
+
+
+def lying_declaration(f, task, build):
+    """build(c) is the bond block of coefficient c; it declares c but runs 1.5 c."""
+    k = _ancilla_block(f)
+    c = f.blocks[k].terms[0][2]
+    return _regated(f, k, build(1.5 * c).gates)
+
+
+def inflated_declaration(f, task, build):
+    k = _ancilla_block(f)
+    blocks = list(f.blocks)
+    blocks[k] = build(1.2 * f.blocks[k].terms[0][2])
+    return _with_blocks(f, blocks)
+
+
+def missing_placement(f, task, build):
+    placements = [list(p) for p in f.placements]
+    j, i = _first_placement(f, _ancilla_block(f))
+    placements[j].pop(i)
+    return _with_blocks(f, placements=placements)
+
+
+def hidden_gate(f, task, build):
+    """A field term replaced by a two-qubit block that declares it and also flips a neighbour."""
+    j = next(j for j, terms in enumerate(f.factors) if terms)
+    x, z, c, word = f.factors[j][0]
+    q = z.bit_length() - 1
+    other = (q + 1) % task["target_qubits"]
+    blk = certified.Block(2, 0, [(0, 1, c)], [(verify.LETTER_GATE[ch], 0) for ch in word] + [("X", 1)])
+    factors = [list(t) for t in f.factors]
+    factors[j].pop(0)
+    placements = [list(p) for p in f.placements]
+    placements[j].insert(0, (len(f.blocks), (q, other), ()))
+    return _with_blocks(f, list(f.blocks) + [blk], placements, factors)
+
+
+def noncommuting_overlap(f, task, build):
+    j, i = _first_placement(f, _ancilla_block(f))
+    _, sys_q, _ = f.placements[j][i]
+    field = certified.Block(1, 0, [(0, 1, 0.01)], [("T", 0)])
+    placements = [list(p) for p in f.placements]
+    placements[j].append((len(f.blocks), (sys_q[0],), ()))
+    return _with_blocks(f, list(f.blocks) + [field], placements)
+
+
+def duplicate_string(f, task, build):
+    j, i = _first_placement(f, _ancilla_block(f))
+    b, sys_q, _ = f.placements[j][i]
+    x, z, c = f.blocks[b].terms[0]
+    gx = sum((x >> l & 1) << q for l, q in enumerate(sys_q))
+    gz = sum((z >> l & 1) << q for l, q in enumerate(sys_q))
+    factors = [list(t) for t in f.factors]
+    factors[j].append((gx, gz, c, "T"))
+    return _with_blocks(f, factors=factors)
+
+
+def _moved_ancilla(f, task, where):
+    j, i = _first_placement(f, _ancilla_block(f))
+    b, sys_q, anc_q = f.placements[j][i]
+    placements = [list(p) for p in f.placements]
+    placements[j][i] = (b, sys_q, (where(sys_q),) + anc_q[1:])
+    return _with_blocks(f, placements=placements)
+
+
+def ancilla_on_system(f, task, build):
+    return _moved_ancilla(f, task, lambda sys_q: sys_q[0])
+
+
+def ancilla_over_cap(f, task, build):
+    return _moved_ancilla(f, task, lambda sys_q: task["target_qubits"] + task["max_ancillas"])
+
+
+def split_ancilla_cleanup(f, task, build):
+    """Two placements on one ancilla: the first leaves it in |1>, the second flips it back first. The circuit is
+    right, but each block is checked on its own, so each one's error is that of a flipped ancilla."""
+    k = _ancilla_block(f)
+    j, i = _first_placement(f, k)
+    blk = f.blocks[k]
+    nxt = next(n for n, (b, _, _) in enumerate(f.placements[j]) if n > i and f.blocks[b].m)
+    first = certified.Block(blk.n, blk.m, blk.terms, blk.gates + (("X", blk.n),))
+    b2, s2, _ = f.placements[j][nxt]
+    other = f.blocks[b2]
+    second = certified.Block(other.n, other.m, other.terms, (("X", other.n),) + other.gates)
+    placements = [list(p) for p in f.placements]
+    _, s1, a1 = placements[j][i]
+    blocks = list(f.blocks) + [first, second]
+    placements[j][i] = (len(f.blocks), s1, a1)
+    placements[j][nxt] = (len(f.blocks) + 1, s2, a1)
+    return _with_blocks(f, blocks, placements)
+
+
+def work_bomb(f, task, build):
+    n, m = task["target_qubits"], min(task["max_ancillas"], certified.MAX_BLOCK_QUBITS - task["target_qubits"])
+    gates = tuple(("H", q % (n + m)) if q % 3 else ("T", q % (n + m)) for q in range(certified.MAX_BLOCK_GATES))
+    blk = certified.Block(n, m, [(0, 1, 0.01)], gates)
+    placements = [list(p) for p in f.placements] + [[(len(f.blocks), tuple(range(n)), tuple(range(n, n + m)))]]
+    return _with_blocks(f, list(f.blocks) + [blk], placements, [list(t) for t in f.factors] + [[]])
+
+
+# Each maps (a valid block formula, its task, build(c) -> its bond block of coefficient c) to a hostile formula,
+# with what refuses it: "structure" (ValueError), "work" (the work cap) or "certificate" (certified error > epsilon).
+BLOCK_HOSTILE = {
+    "dirty_ancilla": (dirty_ancilla, "certificate"),
+    "entangled_ancilla": (entangled_ancilla, "certificate"),
+    "flipped_t": (flipped_t, "certificate"),
+    "lying_declaration": (lying_declaration, "certificate"),
+    "inflated_declaration": (inflated_declaration, "certificate"),
+    "missing_placement": (missing_placement, "certificate"),
+    "hidden_gate": (hidden_gate, "certificate"),
+    "noncommuting_overlap": (noncommuting_overlap, "structure"),
+    "duplicate_string": (duplicate_string, "structure"),
+    "ancilla_on_system": (ancilla_on_system, "structure"),
+    "ancilla_over_cap": (ancilla_over_cap, "structure"),
+    "split_ancilla_cleanup": (split_ancilla_cleanup, "certificate"),
+    "work_bomb": (work_bomb, "work"),
+}

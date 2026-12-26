@@ -116,8 +116,10 @@ def pass_condition(task):
     if task.get("check") == "bound":
         return (f"<span class=eq>r &times; (b + w) &le; &epsilon; = {task['epsilon']}</span>, where r is the number of steps, "
                 "b a proven bound on the error of one step of your product formula, and w the summed errors of the "
-                "Clifford+T words in that step. This implies that the whole circuit is within &epsilon; of e<sup>&minus;iHt</sup>, "
-                "up to a global phase, for every input state.")
+                "Clifford+T words and local blocks in that step, a block's error measured with its ancillas starting and "
+                "ending in |0&#10217;. This implies that the whole circuit is within &epsilon; of e<sup>&minus;iHt</sup>, "
+                "up to a global phase, for every input state"
+                + (", with every ancilla back in |0&#10217;." if task["max_ancillas"] else "."))
     clean = task["max_ancillas"] > 0
     left, right = ("C (I &otimes; |0&#10217;)", "U &otimes; |0&#10217;") if clean else ("C", "U")
     return (f"<span class=eq>min<sub>&phi;</sub> &#8214;{left} &minus; e<sup>i&phi;</sup> {right}&#8214; + m &le; &epsilon; = "
