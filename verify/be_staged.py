@@ -690,10 +690,13 @@ def one_body_sum(coef, gq, units, n, N):
     """sum_p coef_p F_p^dag Z_q F_p over pairs p = (rotation, qubit; q = -1 for no Z), as a `Fermion`.
 
     Z_q = 1 - 2 n_q and F^dag n_q F = sum_ab R_qa R_qb a_a^dag a_b, so the constant gets coef and the one-body
-    part -2 coef r r^T, with r row q of R. Bounds as `FermionForm.rotated` per pair (rho = sqrt(n)(1 + e)):
-    norm |coef|, coefficients |coef| (1 + 4 rho^2 + 4 rho^4), error |coef| (8 sqrt(n) e rho + 16 sqrt(n) e rho^3);
-    the matrix product sums P products of three roundings, complex, at most gamma_(2P + 4N + 16) of the
-    coefficients' l1 norm.
+    part -2 coef r r^T, with r row q of R. Bounds per pair, for a Z on one qubit (the only Paulis `Half` admits),
+    with rho = sqrt(n) (1 + e) a bound on the l1 norm of the computed row (it has n entries, one spin, and is
+    within e of a unit vector): norm |coef|; coefficients |coef| + 2 |coef| rho^2; and error 4 sqrt(n) e rho |coef|,
+    as ||r_e r_e^T - r r^T||_1 <= (||r_e||_1 + ||r||_1) ||r_e - r||_1 <= 2 rho sqrt(n) e, each a_a^dag a_b of norm
+    at most 1. (`FermionForm.rotated` bounds any Z string of up to two qubits, with rho^4 terms for the two-body
+    part, which is far looser at 54 orbitals.) The matrix product sums P products of three roundings, complex: at
+    most gamma_(2P + 4N + 16) of the coefficients' l1 norm.
     """
     out = be.Fermion(N)
     coef = np.asarray(coef, dtype=complex)
@@ -706,8 +709,8 @@ def one_body_sum(coef, gq, units, n, N):
         out.h = X.astype(complex)
         e = units.err[gq[rot, 0]]
         rho = math.sqrt(n) * (1 + e)
-        L_rot = a[rot] * (1 + 4 * rho ** 2 + 4 * rho ** 4)
-        E_rot = a[rot] * (8 * math.sqrt(n) * e * rho + 16 * math.sqrt(n) * e * rho ** 3)
+        L_rot = a[rot] * (1 + 2 * rho ** 2)
+        E_rot = a[rot] * (4 * math.sqrt(n) * e * rho)
     else:
         L_rot = E_rot = np.zeros(0)
     out.nrm = _ub(a)

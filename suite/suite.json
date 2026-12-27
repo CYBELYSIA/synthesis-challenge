@@ -1052,7 +1052,10 @@
   "baseline-tfim-10x10-100q-suzuki4-certified-mixed",
   "baseline-be-h4-chain-8q-pauli-lcu",
   "baseline-be-h4-chain-8q-df-plain",
-  "baseline-be-h4-chain-8q-df-reflected"
+  "baseline-be-h4-chain-8q-df-reflected",
+  "baseline-be-h8-chain-16q-pauli-lcu",
+  "baseline-be-h8-chain-16q-df-plain",
+  "baseline-be-h8-chain-16q-df-reflected"
  ],
  "baselines_status": "the only submission ids that are baselines; a submission's \"baseline\" flag must agree with this list",
  "evolution_time_rule": "t = pi / (lambda_max - lambda_min) of the task Hamiltonian on the full qubit space, rounded to two significant figures",
