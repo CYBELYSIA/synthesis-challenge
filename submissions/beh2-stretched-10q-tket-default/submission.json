@@ -1,0 +1,33 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3@0.16.0"
+ ],
+ "submission_id": "beh2-stretched-10q-tket-default",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "TKET (pytket 2.18.6) with default settings on a second-order Suzuki formula, 4 steps",
+  "tags": [
+   "trotter-product",
+   "peephole-optimization",
+   "phase-gadget-optimization"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "9deb778acc9b592b7b093b02e17e94aa982af9f3708d1783a4542d5aaa2d7215"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "DeepSeek V4.1 Flash",
+  "agent_harness": "OpenCode"
+ },
+ "training_regime": "general"
+}
