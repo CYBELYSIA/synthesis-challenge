@@ -69,10 +69,12 @@ _EXACT = ("S", "Sdg", "X", "Y", "Z", "CNOT", "CZ")
 # operations, and an H or T one unit more per BLOCK_PLACE entries of the K x N arrays it rewrites; the dense algebra
 # one unit per BLOCK_FLOPS of the N^3 and K N^2 its products and eigenvalue problems take, and the decimal exponential
 # BLOCK_PHASE units per eigenvalue.
-BLOCK_GATE = 8
-BLOCK_PLACE = 8
-BLOCK_FLOPS = 64
-BLOCK_PHASE = 64
+# The first constants (8, 8, 64, 64) gave the blocks 353,600 to 425,992 units/s on the pinned runner, against about
+# 1,000,000 for the expansion (calibrate-caps run 52039667952), so each is now four times as costly.
+BLOCK_GATE = 32
+BLOCK_PLACE = 2
+BLOCK_FLOPS = 16
+BLOCK_PHASE = 256
 
 
 def _gamma(k):
