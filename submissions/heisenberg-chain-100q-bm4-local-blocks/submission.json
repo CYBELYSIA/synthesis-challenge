@@ -1,0 +1,34 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3@0.16.0"
+ ],
+ "submission_id": "heisenberg-chain-100q-bm4-local-blocks",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "BM4 product formula, even-odd grouping with the odd bonds second, each bond's XX+YY+ZZ as one local block: one rotation on the AND of its two qubits held in an ancilla, 50 ancillas; field terms as words; 7 steps, one word precision 9.12e-8 (spikes/certified_blocks.py tune)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "rotation-merging",
+   "hamming-weight-phasing"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "8d432dd461dc261af3374e8596e44aaddc69136002f1267461843713b2fac2f9"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "8ddc93885afdf9e4705ced61360cdda6f6ad9ed9",
+  "agent_model": "Claude Opus 5.5",
+  "agent_harness": "Claude Code"
+ },
+ "training_regime": "instance_specific"
+}
