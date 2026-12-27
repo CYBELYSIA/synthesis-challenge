@@ -22,6 +22,8 @@ from site_data import BADGE_INFO, ROOT, SOURCE_STATUS, best, cheapest_reference,
     leading_sizes, source_status
 import site_render
 from site_ledger import changes, figure_lines, ledger_records
+from site_refs import REFS
+import references  # noqa: E402  (verify/, on the path site_data sets)
 from site_render import REPO, REPO_ROOT, SITE_NAME, SITE_URL, authors_compact, authors_html, draft_banner, formulas, \
     head, json_for_html, md_to_html, page_footer, page_hero, safe_url
 
@@ -1432,6 +1434,16 @@ def _family_figures(receipt):
     return "".join(P)
 
 
+def references_html(sid, refs, rel=""):
+    """The `provenance.references` of entry `sid` as links: arXiv and DOI items to arxiv.org and doi.org, refs.bib
+    keys to the References page. A value check_authorship.py would refuse, such as a key refs.bib lacks, fails the
+    build rather than being shown as if it were a citation."""
+    why = references.problem(refs, {r["key"] for r in REFS})
+    if why:
+        raise ValueError(f"submissions/{sid}/submission.json: {why}")
+    return ", ".join(f"<a href='{safe_url(references.href(ref, rel))}'>{esc(ref)}</a>" for ref in refs)
+
+
 def entry_page(board, sid):
     e = board["entries"][sid]
     r = e["receipt"]
@@ -1508,6 +1520,8 @@ def entry_page(board, sid):
     for key, label in (("agent_model", "AI model"), ("agent_harness", "AI tool")):
         if isinstance(prov.get(key), str) and prov[key]:
             P.append(f"<dt>{label}</dt><dd>{esc(prov[key])}</dd>")
+    if "references" in prov:
+        P.append(f"<dt>References</dt><dd>{references_html(sid, prov['references'], rel)}</dd>")
     if isinstance(env.get("recipe"), dict):
         P.append(f"<dt>Recipe</dt><dd><code>{esc(json.dumps(env['recipe'], sort_keys=True))}</code></dd>")
     if isinstance(env.get("self_reported"), dict):

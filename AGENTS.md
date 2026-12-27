@@ -25,6 +25,8 @@ A pilot whose verdict is go and that proposes a new task or family gets an issue
 3. **Write `submission.json`** from the template in `SUBMIT.md`:
    - **`authors`:** the GitHub handles of the people responsible, and it must include whoever opens the pull request. A model or tool is never an author.
    - **AI help:** name the model in `provenance.agent_model` and the tool in `provenance.agent_harness`.
+   - **References (optional):** list the works the entry builds on in `provenance.references` (`--reference` in `cli/synth.py new`), each an arXiv id (`arXiv:2209.03478`), a DOI (`doi:10.…`) or a key of `refs.bib`. Check each one against its arXiv or DOI page; never invent one.
+   - **Write-up:** pass `--note-file` to `cli/synth.py new` to copy a note into `notes/<id>.md`. Without one the command and `make preflight` warn, but the checks pass.
    - **`training_regime`:** `"instance_specific"` when anything beyond the number of steps and one shared rotation precision was chosen using this task's own unitary or error, `"general"` otherwise. Required for new entries; `SUBMIT.md` has an example of each. A grouping, order, weights or words reused from another entry keep the regime of how they were made: searched against this task, they make yours `"instance_specific"` too.
    - **`method.tags`:** take them from `method_tags` in `suite/suite.json`.
    - **Format:** run `make format`, which writes the file in canonical form.

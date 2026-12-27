@@ -189,6 +189,24 @@ def test_an_entry_page_opens_on_its_figures_and_ends_with_how_to_cite_it(built, 
     assert '<meta name=description content="one: T-count 800, T-depth 320, ancillas 0 for ' in page
 
 
+def test_an_entry_page_links_its_references_and_refuses_an_unknown_key(built):  # noqa: F811
+    one = _entry("one", (800, 320, 0), advancing=True)
+    one["envelope"] = {"authors": ["@a"], "provenance": {
+        "source_repository": "unpublished", "source_revision": "unpublished", "agent_model": "Claude Opus 5.5",
+        "references": ["arXiv:2209.03478", "doi:10.1073/pnas.1801723115", "childs2018toward"]}}
+    page = site_pages.entry_page(_scored(built, [], [one]), "one")
+    facts = page.split("<dt>References</dt><dd>")[1].split("</dd>")[0]
+    assert page.index("<dt>AI model</dt>") < page.index("<dt>References</dt>")
+    assert facts == ("<a href='https://arxiv.org/abs/2209.03478'>arXiv:2209.03478</a>, "
+                     "<a href='https://doi.org/10.1073/pnas.1801723115'>doi:10.1073/pnas.1801723115</a>, "
+                     "<a href='../references.html#childs2018toward'>childs2018toward</a>")
+    assert "<dt>References</dt>" not in site_pages.entry_page(_scored(built, [], [_entry("two", (800, 320, 0))]), "two")
+    for bad in (["nosuchkey2099"], ["arxiv:2209.03478"], [], "arXiv:2209.03478"):
+        one["envelope"]["provenance"]["references"] = bad
+        with pytest.raises(ValueError, match="submissions/one/submission.json: provenance.references"):
+            site_pages.entry_page(_scored(built, [], [one]), "one")
+
+
 # ---- Every page: a description of its own, a build stamp, no hidden sprite ----
 
 def test_every_page_has_its_own_description_and_the_build_stamp(built):  # noqa: F811

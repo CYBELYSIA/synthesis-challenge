@@ -84,6 +84,8 @@ uv run --frozen python cli/synth.py frontier <task id>
 uv run --frozen python cli/synth.py new <task id> <id> --gates gates.json --author @you --method "what you did" --tag trotter-product --training-regime general
 ```
 
+Add `--note-file note.md` to copy your write-up into `notes/<id>.md`; without it, and with no `notes/<id>.md` already there, `new` and `make preflight` warn that the entry will have no write-up. Add `--reference arXiv:2209.03478` (repeatable; also `doi:<DOI>` or a `refs.bib` key) to record the works the entry builds on.
+
 To start from the recipe of an entry on the frontier, run `uv run --frozen python cli/synth.py start <task id> [<entry id>] <folder>`: it copies the recipe into the folder, checks that it rebuilds the entry, and writes the gate list `new` takes (see [`research/AUTORESEARCH.md`](research/AUTORESEARCH.md)).
 
 To convert an OpenQASM 2.0 file to a JSON gate list directly, run `uv run --frozen python cli/synth.py import-qasm circuit.qasm --out gates.json`.
@@ -138,7 +140,10 @@ uv run --frozen python cli/synth.py check-rz <task id> --gates rotations.json
  },
  "provenance": {
   "source_repository": "<where your code lives>",
-  "source_revision": "<its commit>"
+  "source_revision": "<its commit>",
+  "references": [
+   "<optional: arXiv:<id>, doi:<DOI> or a refs.bib key>"
+  ]
  },
  "training_regime": "<general or instance_specific>"
 }
@@ -150,6 +155,7 @@ uv run --frozen python cli/synth.py check-rz <task id> --gates rotations.json
 - Only the baselines listed in `suite/suite.json` may set `"baseline": true`.
 - The file must be written exactly as `json.dumps(doc, indent=1, ensure_ascii=False)` writes it, plus a final newline; `uv run --frozen python verify/check_submissions_format.py --fix` rewrites it that way.
 - If an AI model or tool helped, name it in `provenance.agent_model` and `provenance.agent_harness`, not in `authors`.
+- `provenance.references` is optional: leave it out, or list the works the entry builds on, each once. An item is an arXiv id (`arXiv:2209.03478`, or `arXiv:quant-ph/0505030`), a DOI (`doi:10.1073/pnas.1801723115`) or a key of [`refs.bib`](refs.bib) such as `childs2018toward`. The entry page links them to arxiv.org, doi.org and the board's References page. The pull-request checks refuse a key `refs.bib` lacks; cite such a work by its arXiv id or DOI. Check every item against its arXiv or DOI page: never list a work you have not read.
 - `training_regime` is required for a new entry. It says what you chose by looking at this task's own unitary or error, including by running the verifier:
   - `"general"`: nothing, or only the number of steps and one rotation precision shared by the whole circuit. Everything else follows from a rule that applies unchanged to other Hamiltonians. Example: a standard fourth-order Suzuki formula, with the precision loosened until the circuit only just passes.
   - `"instance_specific"`: anything else. Example: a term order found by annealing against the exact Trotter error. Fitted splitting coefficients, separate precisions for different rotations and searched gate words count too.

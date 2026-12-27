@@ -22,6 +22,8 @@ The rules, for each added submissions/<id>/submission.json:
 - A model or tool may not be listed as an author. AI assistance is declared in
   `provenance.agent_model` (exact model and version, in its canonical
   spelling) and the tool that ran it in `provenance.agent_harness`.
+- `provenance.references`, when present, lists arXiv ids, DOIs and refs.bib
+  keys (verify/references.py); a key refs.bib lacks is refused.
 
 Only directories ADDED relative to --base are checked: an entry that already
 exists on the base branch is left alone (changing or deleting existing entries
@@ -58,6 +60,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import attribution
+import references
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HANDLE = attribution.HANDLE
@@ -144,11 +147,12 @@ def load_envelope(path):
     return doc, None
 
 
-def attribution_violation(doc):
+def attribution_violation(doc, root=ROOT):
     """Return an attribution metadata violation for a new submission, or None.
 
-    Checks the authors array (well-formed @handles, no model or tool names) and
-    the provenance.agent_model / agent_harness declarations.
+    Checks the authors array (well-formed @handles, no model or tool names),
+    the provenance.agent_model / agent_harness declarations, and
+    provenance.references, whose refs.bib keys must be in `root`'s refs.bib.
     """
     prov = doc.get("provenance")
     prov = prov if isinstance(prov, dict) else {}
@@ -177,6 +181,10 @@ def attribution_violation(doc):
             return "provenance.agent_harness must be a non-empty string naming the tool"
         if len(harness) > attribution.HARNESS_MAX_LENGTH:
             return f"provenance.agent_harness is longer than {attribution.HARNESS_MAX_LENGTH} characters"
+    if "references" in prov:
+        why = references.problem(prov["references"], references.bib_keys(root))
+        if why:
+            return why
 
     authors = doc.get("authors")
     if not isinstance(authors, list) or not authors:
@@ -201,7 +209,7 @@ def check_submission(sub_dir, author, maintainers, root=ROOT):
     doc, why = load_envelope(os.path.join(p, ENVELOPE_FILE))
     if why:
         return None, why
-    problem = attribution_violation(doc)
+    problem = attribution_violation(doc, root)
     if problem:
         return None, problem
     if "baseline" in doc:
