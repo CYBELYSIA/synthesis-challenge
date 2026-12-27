@@ -12,7 +12,7 @@ formulas are those of `hydrogen_chain` in `spikes/double_factorization.py`, whic
 381 used.
 
 FeMoco: the active space of Reiher et al. (arXiv:1605.03590), 54 orbitals and 54 electrons, from the FCIDUMP of
-Zenodo record 17066718 (CC BY 4.0), file FeMoCo_reiher_dense.fcidump. Its h and its 1,103,355 unique (pq|rs) are
+Zenodo record 17066718 (CC BY 4.0), file FeMoCo_reiher_dense.fcidump, with 1,103,355 unique (pq|rs). Its h and g are
 written as an .npz (one_body, two_body), with the FCIDUMP's SHA-256 recorded; the task pins the .npz by its own.
 
     python suite/generate/make_be_targets.py chains      # suite/hamiltonians/h{4,8}_chain_sto3g_integrals.json
