@@ -138,8 +138,35 @@ def write(task, kind, mu, b, text, dec, source_revision):
     return sid
 
 
+def figures(task, text):
+    """(alpha, T per use, T-depth, logical qubits) of a circuit.txt, counted without the check."""
+    if text.startswith(br.MAGIC + "\n"):
+        recipe = br.parse(text)
+        layout, data = br.read_data(recipe, task["system_qubits"])
+        ops = []
+        roles = br.build(layout, data, ops.append)
+        c, alpha = {**roles, "ops": ops}, recipe["declaration"]["alpha"]
+    else:
+        c = be.parse(text)
+        alpha = c["declaration"]["alpha"]
+    r = be.resources(c)
+    return alpha, r["t_per_use"], r["t_depth"], r["logical_qubits"]
+
+
+def reproduces(task, rec, committed):
+    """'reproduced' if the recipe rebuilds the file byte for byte; 'reproduced up to rounding' if the bytes differ
+    but every ranked figure is the same and alpha agrees to 1e-9. The constructions start from LAPACK
+    eigendecompositions and BLAS sums, whose last bits, and eigenvector signs, depend on the machine; the
+    figures depend only on the structure. Anything else is None."""
+    text, _ = build(task, rec["kind"], rec["coin_bits"], rec.get("angle_bits"))
+    if text == committed:
+        return "reproduced"
+    (a0, *f0), (a1, *f1) = figures(task, committed), figures(task, text)
+    return "reproduced up to rounding" if f0 == f1 and math.isclose(a0, a1, rel_tol=1e-9) else None
+
+
 def rebuild(ids=None):
-    """Each block-encoding baseline rebuilt from its recipe and compared byte for byte."""
+    """Each block-encoding baseline rebuilt from its recipe and compared (`reproduces`)."""
     bad = []
     for d in sorted((ROOT / "submissions").glob("baseline-*")):
         env = json.loads((d / verify.ENVELOPE_FILE).read_text())
@@ -147,10 +174,9 @@ def rebuild(ids=None):
         if rec.get("check") != "block-encoding" or (ids and d.name not in ids):
             continue
         task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
-        text, _ = build(task, rec["kind"], rec["coin_bits"], rec.get("angle_bits"))
-        same = (d / verify.CIRCUIT_FILE).read_text() == text
-        print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
-        bad += [] if same else [d.name]
+        got = reproduces(task, rec, (d / verify.CIRCUIT_FILE).read_text())
+        print(f"{d.name}: {got or 'DIFFERS'}", flush=True)
+        bad += [] if got else [d.name]
     if bad:
         raise SystemExit(f"{len(bad)} block-encoding baseline(s) no longer reproduce: {', '.join(bad)}")
 

@@ -1845,10 +1845,9 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
         if rec.get("check") == "block-encoding":  # the block-encoding track's own builders
             import be_baselines
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
-            text, _ = be_baselines.build(task, rec["kind"], rec["coin_bits"], rec.get("angle_bits"))
-            same = (d / verify.CIRCUIT_FILE).read_text() == text
-            print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
-            bad += [] if same else [d.name]
+            got = be_baselines.reproduces(task, rec, (d / verify.CIRCUIT_FILE).read_text())
+            print(f"{d.name}: {got or 'DIFFERS'}", flush=True)
+            bad += [] if got else [d.name]
             continue
         if "mixed_from" in rec and skip_mixed:
             continue
