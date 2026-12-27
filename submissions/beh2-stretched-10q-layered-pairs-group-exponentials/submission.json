@@ -1,0 +1,37 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3@0.16.0"
+ ],
+ "submission_id": "beh2-stretched-10q-layered-pairs-group-exponentials",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "the layered baseline's two-rate S2 and paired layout, each block of strings with X or Y on the same qubits exponentiated with one rotation per eigenvalue size (arXiv:2209.03478) where that saves T gates",
+  "tags": [
+   "commuting-groups",
+   "multirate",
+   "phase-gadget-optimization",
+   "hamming-weight-phasing"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "fc846147f16d6202762d8a9402cffaa89c2f92feb8109df81498880e22fa7ea8"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "e47f8802b463853688db517094dc43f1e14f4786",
+  "agent_model": "Claude Opus 5.5",
+  "agent_harness": "Claude Code",
+  "references": [
+   "arXiv:2209.03478"
+  ]
+ },
+ "training_regime": "instance_specific"
+}
