@@ -243,7 +243,7 @@ def test_a_mixed_task_gets_the_same_formula_bound():
 
 def test_the_suite_puts_windows_on_the_one_dimensional_tasks_only():
     suite = verify.load_suite()
-    shapes = {"heisenberg_chain": "chain", "hubbard_chain": "chain", "heisenberg_ring": "ring"}
+    shapes = {"heisenberg_chain": "chain", "hubbard_chain": "chain", "heisenberg_ring": "ring", "ising_mixed_chain": "chain"}
     seen = 0
     for t in suite["tasks"]:
         if t.get("check") != "bound":
@@ -256,7 +256,7 @@ def test_the_suite_puts_windows_on_the_one_dimensional_tasks_only():
             seen += 1
         else:
             assert "patch_windows" not in task and "patch_windows" not in t
-    assert seen == 6
+    assert seen == 7
 
 
 def test_the_task_files_record_the_windows_of_suite_json():
