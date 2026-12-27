@@ -155,7 +155,7 @@ def evolution_times(board):
                    f"at two sizes differ only through the system: t = {' or '.join(map(str, times))}.</p>")
     if bound:
         out.append("<p>Nor do the tasks checked by a bound, whose spectrum cannot be computed. Their times are "
-                   + _and([f"t = {t['t']} for the {BOUND_MODEL_NAME.get(t['model'], t['id'])}" for t in bound])
+                   + _and([f"t = {t['t']} for the {bound_time_name(t)}" for t in bound])
                    + ".</p>")
     return "".join(out)
 
@@ -171,6 +171,15 @@ BOUND_MODEL_NAME = {
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
     "schwinger_truncated": "Schwinger model, by the spectral rule on its 10-qubit member",
 }
+# A task whose time is not its model's, by task id.
+BOUND_TASK_NAME = {
+    "lattice-evolution.schwinger-truncated-100q-t14-eps1e-3": "Schwinger model, the longest time of Farrell et al.",
+}
+
+
+def bound_time_name(task):
+    """What the Rules page calls a task checked by a bound when it gives its time, after "the"."""
+    return BOUND_TASK_NAME.get(task["id"]) or BOUND_MODEL_NAME.get(task["model"], task["id"])
 
 
 # ---- The models, in words ----
@@ -493,8 +502,9 @@ PROBLEMS = {
             "run on 112 qubits of a quantum computer, and at this size it is out of reach of exact classical simulation.",
         difficulty="Neighbouring hops do not commute, and the electric energy does not commute with the hops. The hops from "
                    "an even qubit, those from an odd one, and every Z and ZZ term make three groups. The electric terms "
-                   "reach three qubits apart and change size along the line, so a step has many different angles. The bound "
-                   "fits the work cap only when it is expanded to the formula's own order, 4.",
+                   "reach three qubits apart and change size along the line, so a step has many different angles. At t = 0.38 "
+                   "the bound fits the work cap only when it is expanded to the formula's own order, 4; at t = 14 the cap "
+                   "is twice as large, and order 5 fits the textbook formulas.",
         kinds=(lambda p: "X" in p or "Y" in p, "for hopping", "for the mass and the electric field")),
 }
 

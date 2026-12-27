@@ -51,7 +51,7 @@ def test_the_rules_page_says_which_tasks_follow_the_spectral_rule(board):
     for family in FAMILIES.values():
         assert str(family["members"][0]["task"]["t"]) in text
     for task in BOUND:
-        assert f"t = {task['t']} for the {site_problems.BOUND_MODEL_NAME[task['model']]}" in text
+        assert f"t = {task['t']} for the {site_problems.bound_time_name(task)}" in text
 
 
 def test_the_rules_page_covers_the_tasks_checked_by_a_bound(board):
