@@ -7,7 +7,7 @@
     python spikes/molecular_ensemble.py report                           the saved circuits, member by member
 
 <chem> is an environment with the pinned PySCF 2.15.0 and OpenFermion 1.8.1 of the `generate` extra, as for
-spikes/beh2_task.py. `molecules` writes the terms to $ENSEMBLE_DIR (default ~/.cache/synthesis-challenge/ensemble/),
+spikes/beh2_task.py. `molecules` writes the terms to $ENSEMBLE_DIR (default: a folder named ensemble under the user cache directory),
 one JSON file per member. They are not committed. Every other command refuses a file whose terms do not have the
 SHA-256 pinned in TERMS_SHA256, once it is filled in.
 

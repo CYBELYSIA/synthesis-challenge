@@ -36,6 +36,6 @@ t = 7 ms, pair-4: estimated T, steps, error (102206, 4, 0.000271)
 t = 21 ms, file-2: estimated T, steps, error (89757, 21, 0.000879)
 t = 21 ms, size-2: estimated T, steps, error (81201, 21, 0.00088)
 t = 21 ms, pair-2: estimated T, steps, error (115049, 21, 0.000881)
-Terminated                 timeout 1500 nice systemd-run --user --scope --collect -q -p MemoryMax=2G -p MemorySwapMax=1G -- /home/mathys/github/synthesis-challenge/.venv/bin/python spikes/nmr_spins.py times 0.7 2.1 7 21 70 2>&1 | tee /home/mathys/github/synthesis-challenge-archive/pilots-scan-five/nmr/times.txt
+Terminated                 timeout 1500 nice systemd-run --user --scope --collect -q -p MemoryMax=2G -p MemorySwapMax=1G -- python spikes/nmr_spins.py times 0.7 2.1 7 21 70 2>&1 (saved outside the repository)
 
 [exited with code 143]
