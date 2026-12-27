@@ -446,8 +446,9 @@ def test_the_names_verify_py_reads_from_a_path_module_are_known():
                  for a in n.names} | {n.module for n in ast.walk(ast.parse((ROOT / rel).read_text()))
                                       if isinstance(n, ast.ImportFrom)}
         imports = names & {"certified", "mixtures"}
-        assert imports == {"verify/verify.py": {"certified", "mixtures"}, "verify/certified.py": {"mixtures"}}.get(
-            rel, set()), rel
+        # local_blocks.py imports certified.py inside the functions certified.py calls, and is held whole on every path.
+        assert imports == {"verify/verify.py": {"certified", "mixtures"}, "verify/certified.py": {"mixtures"},
+                           "verify/local_blocks.py": {"certified"}}.get(rel, set()), rel
 
 
 def test_the_schema_pin_is_the_only_one_the_verifier_reads():

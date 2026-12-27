@@ -146,6 +146,8 @@ def module_is_inert(source: str) -> bool:
 def interface(module, names):
     """The values of `names` in `module` as the key holds them, or None if one is neither a constant nor a class.
 
+    A constant is None, a string, a number, a bool or a tuple of strings.
+
     A class is held by its bases and its metaclass: all the other paths do with one is isinstance.
     """
     out = {}
@@ -157,6 +159,8 @@ def interface(module, names):
             out[name] = ["class", [f"{c.__module__}.{c.__qualname__}" for c in obj.__mro__],
                          f"{type(obj).__module__}.{type(obj).__qualname__}"]
         elif obj is None or isinstance(obj, (str, int, float, bool)):
+            out[name] = ["value", repr(obj)]
+        elif isinstance(obj, tuple) and all(isinstance(x, str) for x in obj):  # certified.MAGICS
             out[name] = ["value", repr(obj)]
         else:
             return None
