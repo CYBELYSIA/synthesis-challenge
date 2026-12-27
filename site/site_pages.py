@@ -64,6 +64,7 @@ MODEL_NAME = {
     "hubbard_grid": "Hubbard lattice 10x5",
     "hubbard_honeycomb": "Hubbard honeycomb",
     "schwinger_truncated": "Schwinger model",
+    "schwinger_truncated_t14": "Schwinger model (t = 14)",
 }
 
 

@@ -1353,15 +1353,16 @@ def run_layered(task_id, groupings, source_revision, out=SUBMISSIONS):
 
 CERTIFIED_GROUPING = {"heisenberg_chain": "even-odd", "hubbard_chain": "even-odd-hopping", "heisenberg_ring": "even-odd-ring",
                       "tfim_grid": "pauli-type", "hubbard_grid": "hopping-colours", "schwinger_truncated": "even-odd-diagonal",
-                      "hubbard_honeycomb": "honeycomb-colours", "heisenberg_grid": "pauli-type",
-                      "ising_mixed_chain": "pauli-type"}
+                      "schwinger_truncated_t14": "even-odd-diagonal", "hubbard_honeycomb": "honeycomb-colours",
+                      "heisenberg_grid": "pauli-type", "ising_mixed_chain": "pauli-type"}
 CERTIFIED_EXPANSION = 6  # the order the bound is expanded to; one above the formula's own order is the least useful
 # Models whose bound fits the work cap only at a lower expansion order. At the formula's own order 4 the rows X_1 to X_3
 # vanish and the whole bound is in the remainder pieces: looser, but much cheaper. See
 # fieldnotes/2026-12-24-patch-norm-bound-pilot.md, fieldnotes/2026-12-25-schwinger-truncated-100q-pilot.md,
 # fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md and fieldnotes/2026-12-26-heisenberg-6x6-pilot.md.
 # Every other model keeps CERTIFIED_EXPANSION.
-CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "hubbard_honeycomb": 4, "heisenberg_grid": 4}
+CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "schwinger_truncated_t14": 5,
+                                "hubbard_honeycomb": 4, "heisenberg_grid": 4}
 
 
 def certified_expansion(task):
@@ -1470,10 +1471,17 @@ def _formula_slug(order):
 SUPERSEDED_CERTIFIED = {"baseline-heisenberg-ring-100q-suzuki4-certified": 10996}
 
 
+TIMED_CERTIFIED_MODELS = {"schwinger_truncated_t14"}
+
+
 def certified_baseline_id(task, order, steps=None):
     """The baseline's id; given its steps, a baseline that supersedes a committed one gets its own id."""
     # The task's name without its time and epsilon: "-t" and a digit, so that a name such as "schwinger-truncated" stays.
-    name = re.sub(r"-t[0-9][0-9.]*-eps.*$", "", task["id"].split(".", 1)[1])
+    slug = task["id"].split(".", 1)[1]
+    if task.get("model") in TIMED_CERTIFIED_MODELS:
+        name = re.sub(r"-eps.*$", "", slug)
+    else:
+        name = re.sub(r"-t[0-9][0-9.]*-eps.*$", "", slug)
     sid = f"baseline-{name}-{_formula_slug(order)}-certified"
     if steps is None or SUPERSEDED_CERTIFIED.get(sid, steps) == steps:
         return sid

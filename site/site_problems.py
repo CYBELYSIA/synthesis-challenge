@@ -59,9 +59,14 @@ _SUN = ("This is the chain of <a href='{rel}references.html#sun2026quantum'>Sun 
         "transverse field, while in Eq. S14 it lies along the coupling; the task follows Eq. S14. Their error target is an "
         "additive error of 0.1 or 0.01 on one observable from the state |0&hellip;0&#10217;, not &epsilon; in the spectral "
         "norm on every state, and they give no T-count, so their figures do not compare with these.")
+_FARRELL_T14 = ("The Hamiltonian is that of <a href='{rel}references.html#farrell2024quantum'>Farrell et al.</a>, with their m = 0.5, "
+                "g = 0.3 and the electric interaction truncated beyond one spatial site (their Eq. 6). They run it on 112 qubits, "
+                "here 100, with a second-order formula for t = 1 to 14; here t = {t}, their longest evolution time. "
+                "Their truncation was derived for states of zero total charge, but the bound here certifies the operator on every "
+                "state. They give no fault-tolerant count, so no figure of theirs compares.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
-               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
+               "schwinger_truncated_t14": _FARRELL_T14, "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
                "ising_mixed_chain": _SUN}
 
 
@@ -202,6 +207,7 @@ BOUND_MODEL_NAME = {
     "hubbard_grid": "Hubbard lattice, as for the Hubbard chain",
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
     "schwinger_truncated": "Schwinger model, by the spectral rule on its 10-qubit member",
+    "schwinger_truncated_t14": "Schwinger model at t = 14, the longest time of Farrell et al.",
 }
 
 
@@ -574,6 +580,17 @@ PROBLEMS = {
                    "an even qubit, those from an odd one, and every Z and ZZ term make three groups. The electric terms "
                    "reach three qubits apart and change size along the line, so a step has many different angles. The bound "
                    "fits the work cap only when it is expanded to the formula's own order, 4.",
+        kinds=(lambda p: "X" in p or "Y" in p, "for hopping", "for the mass and the electric field")),
+    "schwinger_truncated_t14": Problem(
+        lead="Simulate electrons, positrons and the electric field between them on a line of {n} staggered sites out to t = 14.",
+        formula=_SCHWINGER, symbols=_SCHWINGER_SYMBOLS, qubits=_SCHWINGER_QUBITS,
+        why="The Schwinger model, quantum electrodynamics in one dimension, is the standard test bed for simulating gauge "
+            "theories: like the strong force, it confines charges and creates pairs of particles. This truncated form was "
+            "run on 112 qubits out to t = 14, and at this size it is out of reach of exact classical simulation.",
+        difficulty="Neighbouring hops do not commute, and the electric energy does not commute with the hops. The hops from "
+                   "an even qubit, those from an odd one, and every Z and ZZ term make three groups. At t = 14 with a "
+                   "work cap of 120 million, fourth-order formulas expand to order 5 and take hundreds of steps, so "
+                   "formula choice and rotation synthesis both weigh heavily.",
         kinds=(lambda p: "X" in p or "Y" in p, "for hopping", "for the mass and the electric field")),
 }
 

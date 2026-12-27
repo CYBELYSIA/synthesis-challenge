@@ -526,6 +526,23 @@
    "revised": "0.16.0"
   },
   {
+   "id": "lattice-evolution.schwinger-truncated-100q-t14-eps1e-3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "model": "schwinger_truncated_t14",
+   "system_qubits": 100,
+   "controlled": false,
+   "check": "bound",
+   "max_ancillas": 50,
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "caps_status": "max_work set to the 120,000,000 cap of the 100-qubit tasks calibrated on the pinned ubuntu-24.04 runner (calibrate-caps run 52012419307, 899,859 units/s slowest of three runs, about 133 s against a budget of 300 s, 215,966,094 with 20% to spare); the order-5 O4 and BM4 baselines take 60,953,482 and 75,670,510 units",
+   "t": 14,
+   "description": "Staggered Schwinger model on 50 spatial sites (100 qubits, open ends, m = 0.5, g = 0.3, no background field), Jordan-Wigner, with the CP-symmetric electric interaction of the zero-charge sector truncated beyond one spatial site (Farrell et al., arXiv:2401.08044, Eq. 6), identity dropped, evolved to t = 14 (their longest time). The 540 terms are the 198 hops (1/4)(XX + YY), those from an even qubit then those from an odd one, then the 100 Z terms, then the 242 ZZ terms, of range at most 3, in colours of disjoint pairs. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
+   "scenario": "The Hamiltonian that Farrell et al. evolve on 112 qubits out to t = 14, here on 100 qubits at that longest time. The truncation is part of the task. It was derived for the zero-charge sector, but the operator is certified on the full space. No fault-tolerant count is published for this model. With max_work = 120,000,000, fourth-order formulas expand cleanly to order 5 and take hundreds of steps, so whole-step rounding no longer dominates. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.16.0"
+  },
+  {
    "id": "lattice-evolution.hubbard-honeycomb-100q-t0.97-eps1e-3",
    "track": "lattice-evolution",
    "role": "scored",
@@ -1018,7 +1035,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "c9c70705128374e3db1581abdeb2291936f30d203d0c56e2f1eda832169b004e",
+ "tasks_manifest_sha256": "2ad51245fd5efff912cf6f37bff0726251068b5d82a1f876c729b121992b6af2",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1081,6 +1098,8 @@
   "baseline-schwinger-truncated-100q-bm4-certified",
   "baseline-schwinger-truncated-100q-bm4-certified-mixed",
   "baseline-schwinger-truncated-100q-suzuki4-certified",
+  "baseline-schwinger-truncated-100q-t14-bm4-certified",
+  "baseline-schwinger-truncated-100q-t14-o4-certified",
   "baseline-tfim-10x10-100q-suzuki4-certified",
   "baseline-tfim-10x10-100q-suzuki4-certified-mixed",
   "baseline-driven-heisenberg-chain-8q-td-suzuki2-pauli-type",
