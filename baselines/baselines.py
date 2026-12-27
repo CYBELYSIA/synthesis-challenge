@@ -1353,7 +1353,8 @@ def run_layered(task_id, groupings, source_revision, out=SUBMISSIONS):
 
 CERTIFIED_GROUPING = {"heisenberg_chain": "even-odd", "hubbard_chain": "even-odd-hopping", "heisenberg_ring": "even-odd-ring",
                       "tfim_grid": "pauli-type", "hubbard_grid": "hopping-colours", "schwinger_truncated": "even-odd-diagonal",
-                      "hubbard_honeycomb": "honeycomb-colours", "heisenberg_grid": "pauli-type"}
+                      "hubbard_honeycomb": "honeycomb-colours", "heisenberg_grid": "pauli-type",
+                      "ising_mixed_chain": "pauli-type"}
 CERTIFIED_EXPANSION = 6  # the order the bound is expanded to; one above the formula's own order is the least useful
 # Models whose bound fits the work cap only at a lower expansion order. At the formula's own order 4 the rows X_1 to X_3
 # vanish and the whole bound is in the remainder pieces: looser, but much cheaper. See
@@ -1885,6 +1886,18 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
             _, files = layered_submission(task, {**suite, "version": env["challenge_version"]}, rec,
                                           _layered_from_recipe(task, rec), **env["provenance"])
             same = all((d / name).read_bytes() == text.encode() for name, text in files.items())
+            print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
+            bad += [] if same else [d.name]
+            continue
+        if rec.get("script") == "baselines/driven.py":  # a driven task's time-dependent Suzuki baselines
+            import driven
+            if rec["pygridsynth"] != version("pygridsynth"):
+                raise SystemExit(f"{d.name}: recorded pygridsynth {rec['pygridsynth']!r} is not installed")
+            task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+            order = next(o for o, v in driven.VARIANTS.items() if v == rec["variant"])
+            circ = driven.circuit(task, order, rec["steps"], synth, rec["rotation_precision"])
+            same = verify.dumps_circuit(task["id"], circ["n_qubits"], circ["gates"]).encode() == (
+                d / verify.CIRCUIT_FILE).read_bytes()
             print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
             bad += [] if same else [d.name]
             continue

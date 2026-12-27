@@ -1,0 +1,61 @@
+# spikes/syk_dots.py: what each command printed, 2026-12-27
+## census --size 6 6 ; census --size 8 5
+(p, q) = (6, 6), 36 qubits: 1445 terms, lambda_1 t = 81.4564136, first coefficients [-0.109955, 0.00895, -0.087011]
+  halves: 31 groups, sizes 5 to 48
+    order 2: 61 factors, 2,885 rotations a step (within the term cap of 20,000)
+    order 4: 301 factors, 14,233 rotations a step (within the term cap of 20,000)
+    order bm4: 361 factors, 17,070 rotations a step (within the term cap of 20,000)
+  greedy: 31 groups, sizes 1 to 87
+    order 2: 61 factors, 2,889 rotations a step (within the term cap of 20,000)
+    order 4: 301 factors, 14,257 rotations a step (within the term cap of 20,000)
+    order bm4: 361 factors, 16,899 rotations a step (within the term cap of 20,000)
+(p, q) = (8, 5), 40 qubits: 5604 terms, lambda_1 t = 198.5121092, first coefficients [0.068062, 0.072084, -0.037478]
+  halves: 141 groups, sizes 4 to 40
+    order 2: 281 factors, 11,204 rotations a step (within the term cap of 20,000)
+    order 4: 1401 factors, 55,860 rotations a step (over the term cap of 20,000)
+    order bm4: 1681 factors, 67,024 rotations a step (over the term cap of 20,000)
+  greedy: 77 groups, sizes 1 to 228
+    order 2: 153 factors, 11,207 rotations a step (within the term cap of 20,000)
+    order 4: 761 factors, 55,727 rotations a step (over the term cap of 20,000)
+    order bm4: 913 factors, 66,527 rotations a step (over the term cap of 20,000)
+## exact --p 4 --order 2 4
+p=4 q=2 (8q) halves order 2 steps 1: exact 5.104e-01, bound 3.980e+00, ratio 7.8 ok
+p=4 q=2 (8q) halves order 2 steps 2: exact 9.218e-02, bound 6.203e-01, ratio 6.73 ok
+p=4 q=2 (8q) halves order 2 steps 4: exact 2.142e-02, bound 1.232e-01, ratio 5.75 ok
+p=4 q=2 (8q) halves order 2 steps 8: exact 5.267e-03, bound 2.774e-02, ratio 5.27 ok
+p=4 q=2 (8q) halves order 4 steps 1: exact 5.539e-02, bound 1.069e+00, ratio 19.3 ok
+p=4 q=2 (8q) halves order 4 steps 2: exact 2.011e-03, bound 6.684e-02, ratio 33.2 ok
+p=4 q=2 (8q) halves order 4 steps 4: exact 1.162e-04, bound 4.177e-03, ratio 36 ok
+p=4 q=2 (8q) halves order 4 steps 8: exact 7.141e-06, bound 2.611e-04, ratio 36.6 ok
+p=4 q=2 (8q) greedy order 2 steps 1: exact 5.059e-01, bound 3.915e+00, ratio 7.74 ok
+p=4 q=2 (8q) greedy order 2 steps 2: exact 9.246e-02, bound 6.027e-01, ratio 6.52 ok
+p=4 q=2 (8q) greedy order 2 steps 4: exact 2.234e-02, bound 1.193e-01, ratio 5.34 ok
+p=4 q=2 (8q) greedy order 2 steps 8: exact 5.538e-03, bound 2.688e-02, ratio 4.85 ok
+p=4 q=2 (8q) greedy order 4 steps 1: exact 5.416e-02, bound 9.335e-01, ratio 17.2 ok
+p=4 q=2 (8q) greedy order 4 steps 2: exact 1.970e-03, bound 5.834e-02, ratio 29.6 ok
+p=4 q=2 (8q) greedy order 4 steps 4: exact 1.138e-04, bound 3.646e-03, ratio 32 ok
+p=4 q=2 (8q) greedy order 4 steps 8: exact 6.997e-06, bound 2.279e-04, ratio 32.6 ok
+## exact --p 5 --order 2 (stopped by a 115 s timeout after two step counts)
+p=5 q=2 (10q) halves order 2 steps 1: exact 7.626e-01, bound 5.459e+01, ratio 71.6 ok
+p=5 q=2 (10q) halves order 2 steps 2: exact 1.315e-01, bound 6.450e+00, ratio 49.1 ok
+## prefix --factors ... (each run under a 118 s timeout; a missing line is a timeout)
+(8,5) halves order 2: first 20 of 281 factors: work 4,333,340 in 7 s
+(8,5) halves order 2: first 40 of 281 factors: work 27,352,700 in 59 s
+(6,6) greedy order 2: first 3 of 61 factors: work 1,002,927 in 1 s
+(6,6) greedy order 2: first 5 of 61 factors: work 10,130,165 in 15 s
+(6,6) greedy order 2: first 7 of 61 factors: work 34,158,708 in 57 s
+(8,5) greedy order 2: first 3 of 153 factors: work 15,448,513 in 28 s
+t=0.1 (6,6) halves order 2: first 30 of 61 factors: work 6,398,544 in 8 s
+(6,6) halves order 4: first 30 of 301 factors: work 6,398,544 in 6 s
+(6,6) halves order 4: first 36 of 301 factors: work 24,839,712 in 41 s
+(6,6) halves order bm4: first 30 of 361 factors: work 6,398,544 in 7 s
+(6,6) halves order bm4: first 36 of 361 factors: work 24,839,712 in 40 s
+(6,6) halves order 2: first 2..30 of 61 factors: 2,160 / 24,576 / 79,872 / 213,552 / 412,224 / 963,972 (14) / 1,854,924 (18) / 2,951,640 (22) / 4,630,008 (26) / 6,398,544 (30)
+(6,6) halves order 2: first 40 of 61 factors: work 59,009,180 in 100 s
+## work --expansion 2
+(6,6) t=0.4 halves order 2 expansion 2 middle 0 windows none: 61 factors, 2,885 rotations a step, work 5,510,201 (9.2% of the cap), 5 s, peak 79 MB; steps for eps/2: 782 (T estimate 2.261e+08), 0.98 eps: 559; rows ['0', '9.2e-15', '916']
+(6,6) t=0.4 halves order 2 expansion 3 middle 0 windows none: over 60,000,000 units after 99 s, peak 221 MB
+(6,6) t=0.4 halves order 4 expansion 2 middle 0 windows none: 301 factors, 14,233 rotations a step, work 38,072,129 (63.5% of the cap), 44 s, peak 82 MB; steps for eps/2: 819 (T estimate 1.251e+09), 0.98 eps: 585; rows ['1.26e-14', '1.9e-14', '1e+03']
+(6,6) t=0.4 halves order bm4 expansion 2 middle 0 windows none: 361 factors, 17,070 rotations a step, work 46,212,611 (77.0% of the cap), 65 s, peak 85 MB; steps for eps/2: 910 (T estimate 1.686e+09), 0.98 eps: 650; rows ['8.1e-15', '2.87e-14', '1.24e+03']
+(6,6) t=0.4 greedy order 2 expansion 2 middle 0 windows none: 61 factors, 2,889 rotations a step, work 7,892,954 (13.2% of the cap), 13 s, peak 81 MB; steps for eps/2: 956 (T estimate 2.792e+08), 0.98 eps: 683; rows ['0', '1.14e-14', '1.37e+03']
+(8,5) t=0.4 greedy order 2 expansion 2 middle 0 windows none: over 60,000,000 units after 97 s, peak 124 MB

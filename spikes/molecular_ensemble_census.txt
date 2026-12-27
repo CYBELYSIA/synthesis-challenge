@@ -1,0 +1,32 @@
+# python spikes/molecular_ensemble.py census lih, then census hf h2o nh3 ch4 h2co, on 2026-12-27
+lih: 276 terms, spread 9.502122, t 0.33, lambda1 t 2.9352
+  file-2: 26 groups; (steps, exact error, rotations) [(1, 0.0003039, 549), (2, 7.579e-05, 1043)]
+  file-4: 26 groups; (steps, exact error, rotations) [(1, 2.758e-07, 2525)]
+  rate2: 20 groups; (steps, exact error, rotations) [(1, 0.0002952, 546), (2, 7.362e-05, 1043)]
+hf: 276 terms, spread 27.985031, t 0.11, lambda1 t 3.0232
+  file-2: 26 groups; (steps, exact error, rotations) [(1, 0.001519, 549), (2, 0.0003792, 1043), (3, 0.0001685, 1537)]
+  file-4: 26 groups; (steps, exact error, rotations) [(1, 1.205e-06, 2525)]
+  rate2: 19 groups; (steps, exact error, rotations) [(1, 0.001573, 550), (2, 0.0003932, 1096), (3, 0.0001748, 1642)]
+h2o: 252 terms, spread 12.813200, t 0.25, lambda1 t 3.4861
+  file-2: 20 groups; (steps, exact error, rotations) [(1, 0.002941, 499), (2, 0.0007338, 943), (3, 0.000326, 1387), (4, 0.0001833, 1831)]
+  file-4: 20 groups; (steps, exact error, rotations) [(1, 4.118e-06, 2275)]
+  rate2: 18 groups; (steps, exact error, rotations) [(1, 0.001563, 514), (2, 0.0003885, 1020), (3, 0.0001725, 1526)]
+nh3: 324 terms, spread 20.055670, t 0.16, lambda1 t 2.9562
+  file-2: 29 groups; (steps, exact error, rotations) [(1, 0.001064, 644), (2, 0.0002658, 1233), (3, 0.0001181, 1822)]
+  file-4: 29 groups; (steps, exact error, rotations) [(1, 8.22e-07, 3000)]
+  rate2: 29 groups; (steps, exact error, rotations) [(1, 0.0004915, 646), (2, 0.0001226, 1288)]
+ch4: 204 terms, spread 17.323086, t 0.18, lambda1 t 2.7025
+  file-2: 20 groups; (steps, exact error, rotations) [(1, 0.0006577, 405), (2, 0.0001642, 755)]
+  file-4: 20 groups; (steps, exact error, rotations) [(1, 4.385e-07, 1805)]
+  rate2: 17 groups; (steps, exact error, rotations) [(1, 0.0003462, 410), (2, 8.645e-05, 816)]
+h2co: 252 terms, spread 10.905501, t 0.29, lambda1 t 3.3115
+  file-2: 20 groups; (steps, exact error, rotations) [(1, 0.002614, 499), (2, 0.0006504, 943), (3, 0.0002888, 1387), (4, 0.0001624, 1831)]
+  file-4: 20 groups; (steps, exact error, rotations) [(1, 5.52e-06, 2275)]
+  rate2: 17 groups; (steps, exact error, rotations) [(1, 0.001636, 506), (2, 0.0004061, 1008), (3, 0.0001803, 1510)]
+# python spikes/molecular_ensemble.py molecules (the checks of criterion (a), one line per member)
+lih {"group": "Coov", "topgroup": "Coov", "guess": "minao", "rhf": -7.862023860127121, "sets_whole": true, "degenerate_irreps_distinct": true, "frontier_gap": 2.06295, "phase_ao": ["1 H 1s", "0 Li 2s", "0 Li 2px", "0 Li 2py", "1 H 1s"], "active_irreps": ["A1", "A1", "E1x", "E1y", "A1"], "largest_difference_between_runs": 8.506216564452274e-15, "decimals": 9, "same_terms_from_atom_guess": true, "casci_minus_unrounded": -1.7763568394002505e-15, "rounding_tolerance": 1.3810000000000003e-07, "casci_minus_sector": -8.950812535601926e-09, "rhf_internally_stable": true, "sha256": "9e9e1c04b056a0186a289f539980593319e79bf26b8fee6bfaadc173fd4229c2", "terms": 276}
+hf {"group": "Coov", "topgroup": "Coov", "guess": "minao", "rhf": -98.57077998601423, "sets_whole": true, "degenerate_irreps_distinct": true, "frontier_gap": 24.428827, "phase_ao": ["0 F 2s", "0 F 2pz", "0 F 2px", "0 F 2py", "1 H 1s"], "active_irreps": ["A1", "A1", "E1x", "E1y", "A1"], "largest_difference_between_runs": 3.297362383136715e-14, "decimals": 9, "same_terms_from_atom_guess": true, "casci_minus_unrounded": 2.842170943040401e-14, "rounding_tolerance": 1.3810000000000003e-07, "casci_minus_sector": 1.4366605682880618e-09, "rhf_internally_stable": true, "sha256": "a0a08023661a1fb830c23a734220f755ba789a77264ebbacee40b44f1c3b2019", "terms": 276}
+h2o {"group": "C2v", "topgroup": "C2v", "guess": "minao", "rhf": -74.96305550406066, "sets_whole": true, "degenerate_irreps_distinct": true, "frontier_gap": 0.650607, "phase_ao": ["0 O 2py", "0 O 2pz", "0 O 2px", "0 O 2s", "0 O 2py"], "active_irreps": ["B2", "A1", "B1", "A1", "B2"], "largest_difference_between_runs": 2.842170943040401e-14, "decimals": 8, "same_terms_from_atom_guess": true, "casci_minus_unrounded": 4.263256414560601e-14, "rounding_tolerance": 1.2601e-06, "casci_minus_sector": -1.6698848526175425e-08, "rhf_internally_stable": true, "sha256": "a8ab50fc3cc353a94a5edbe01e3b5cb41c111565389a76e238e65c18138bd301", "terms": 252}
+nh3 {"group": "Cs", "topgroup": "C3v", "guess": "minao", "rhf": -55.454046163117084, "sets_whole": true, "degenerate_irreps_distinct": true, "frontier_gap": 0.090465, "phase_ao": ["0 N 2s", "0 N 2py", "0 N 2px", "0 N 2pz", "0 N 2s"], "active_irreps": ["A'", "A'", "A\"", "A'", "A'"], "largest_difference_between_runs": 2.400024623483432e-13, "decimals": 9, "same_terms_from_atom_guess": true, "casci_minus_unrounded": 1.4210854715202004e-14, "rounding_tolerance": 1.6210000000000003e-07, "casci_minus_sector": -2.256257403132622e-09, "rhf_internally_stable": true, "sha256": "2ec68b085187eac3e3a7ddaf48be2ca405efca78271278e2401fa1663e2f65e8", "terms": 324}
+ch4 {"group": "D2", "topgroup": "Td", "guess": "minao", "rhf": -39.72681011479769, "sets_whole": true, "degenerate_irreps_distinct": true, "frontier_gap": 0.039337, "phase_ao": ["0 C 2s", "0 C 2pz", "0 C 2py", "0 C 2px", "0 C 2s"], "active_irreps": ["A", "B1", "B2", "B3", "A"], "largest_difference_between_runs": 4.985595269957344e-13, "decimals": 9, "same_terms_from_atom_guess": true, "casci_minus_unrounded": -7.105427357601002e-15, "rounding_tolerance": 1.021e-07, "casci_minus_sector": 9.300009651269647e-10, "rhf_internally_stable": true, "sha256": "cfd65f8616002e4c07ca5bfba837e4ec8c932d30ac84e7ce66370a6fa57d7a91", "terms": 204}
+h2co {"group": "C2v", "topgroup": "C2v", "guess": "minao", "rhf": -112.35379315756455, "sets_whole": true, "degenerate_irreps_distinct": true, "frontier_gap": 0.089225, "phase_ao": ["0 O 2pz", "0 O 2px", "0 O 2py", "1 C 2px", "1 C 2s"], "active_irreps": ["A1", "B1", "B2", "B1", "A1"], "largest_difference_between_runs": 1.1368683772161603e-12, "decimals": 9, "same_terms_from_atom_guess": true, "casci_minus_unrounded": -4.263256414560601e-14, "rounding_tolerance": 1.2610000000000002e-07, "casci_minus_sector": 2.8057769441147684e-09, "rhf_internally_stable": true, "sha256": "ee25634f3d74e678afa003ee7f83e90e880f69a51dffb21872de63183ba1f4f1", "terms": 252}

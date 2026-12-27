@@ -73,6 +73,8 @@ def options(task, *, layer=rotations.plain, ancillas=0):
     """The keyword arguments of `exponential` for this task: offset, control, layer and ancillas."""
     if task.get("check") == "bound":
         raise ValueError("a task checked by a bound takes a formula, not a circuit: see certified_formula in baselines")
+    if task.get("target") == "time-ordered":
+        raise ValueError("a driven task's H changes with time, so its formula samples it: see baselines/driven.py")
     controlled, n = bool(task["controlled"]), task["target_qubits"]
     if controlled and (ancillas or layer is not rotations.plain):
         raise ValueError("a controlled task uses rotations.controlled, without ancillas")

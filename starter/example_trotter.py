@@ -133,6 +133,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     task, manifest_sha = verify.load_task(args.task)
+    if task.get("target") == "time-ordered":
+        raise SystemExit(f"{args.task}: H changes with time, and this starter assumes it does not; "
+                         "see baselines/driven.py for a time-dependent formula")
     gates = build_trotter2(task, steps=args.steps, precision=args.precision)
     circuit = {"task_id": task["id"], "n_qubits": task["target_qubits"], "gates": gates}
     receipt = verify.verify_circuit(circuit, task=task, manifest_sha256=manifest_sha)
