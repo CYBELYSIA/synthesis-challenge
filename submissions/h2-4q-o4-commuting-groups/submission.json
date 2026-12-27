@@ -1,0 +1,32 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.11.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3@0.11.0"
+ ],
+ "submission_id": "h2-4q-o4-commuting-groups",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "one step of the fourth-order Ostmeyer product formula over greedy commuting groups, precision 5e-5",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "c61ee9240e849d6f304395f89edda97474af8c3fa8059a0b13708c81679a0b0d"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "DeepSeek V4.1 Flash",
+  "agent_harness": "OpenCode"
+ },
+ "training_regime": "instance_specific"
+}
