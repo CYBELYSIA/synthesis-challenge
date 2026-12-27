@@ -28,7 +28,7 @@ make test
 
 A new task or family usually starts as a pilot in `fieldnotes/`. When a pilot's verdict is go and it proposes one, open an issue labelled `task-proposal` at once and name it by number in the note; a contributor who cannot set labels asks the maintainer to add it. The suite change follows as a maintainer's pull request, as below, without waiting for outside demand. The label stays until that pull request lands, or until the maintainer declines the proposal with the reason on the issue.
 
-A frozen task's terms and time are never edited. Replacing one means adding a new task under a new id. A change to the caps of an existing task is a [suite version bump](#suite-versions). Keep the old task in `suite/suite.json` and under `suite/tasks/` for as long as any merged entry names it: entries are immutable, and the verifier refuses one whose task it does not know. To add a task:
+A frozen task's Hamiltonian, time and error never change. Its caps and certification fields may change, with a [suite version bump](#suite-versions), when every merged entry keeps its verdict and ranked figures. Replacing the Hamiltonian, the time or the error means adding a new task under a new id. Keep the old task in `suite/suite.json` and under `suite/tasks/` for as long as any merged entry names it: entries are immutable, and the verifier refuses one whose task it does not know. To add a task:
 
 1. **Define it in `suite/suite.json`.** Give it its track, model, qubits, whether it is controlled, its caps and its time `t`.
    - `t` must follow the spectral rule: `t = π / (λ_max − λ_min)`, rounded to two significant figures. The task id carries it (`…-t<t>-eps1e-3`).
@@ -102,6 +102,7 @@ The suite version in `suite/suite.json` labels the rules entries are judged by. 
   - a verdict of the verifier on any entry;
   - the receipt format;
   - the baselines of an existing task or family.
+- **A frozen task's Hamiltonian, time and error are fixed.** A bump may change a task's caps and certification fields, but only while every merged entry keeps its verdict and ranked figures.
 - **Record a changed task.** A task whose file the bump changes records the new version as `revised`, and a family records it for a changed member. A new entry may then not name an older version.
 - **Keep the old versions.** A bump moves the prior version into `compatible_versions`, so every merged entry stays valid.
 - **Release labels.** The maintainer may also cut a release label by bumping the version when they want one. Such a bump changes no task file.
