@@ -1,0 +1,33 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3@0.16.0"
+ ],
+ "submission_id": "beh2-stretched-10q-pyzx-default",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "PyZX (0.10.9) with default settings on a second-order Suzuki formula, 4 steps",
+  "tags": [
+   "trotter-product",
+   "peephole-optimization",
+   "phase-gadget-optimization"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "3601d8c5dbd99814919b39c9738fdecb880477d5a9433cea320846a12b209a96"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "DeepSeek V4.1 Flash",
+  "agent_harness": "OpenCode"
+ },
+ "training_regime": "general"
+}
