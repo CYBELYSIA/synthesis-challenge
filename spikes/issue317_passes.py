@@ -46,7 +46,20 @@ BEH2 = "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3"
 
 # The rows of the fieldnote's tables: (task, method, schedule, steps, ancillas, precision), each precision the repr
 # of the value the tuning kept; `rows` rebuilds them.
-ROWS = []
+ROWS = [
+    (HEISENBERG, "ge-plain", "kit", 6, 0, 6.368293530756276e-06),
+    (LIH, "ge-plain", "kit", 1, 3, 2.7749581703372582e-05),
+    (H4, "plain", "kit", 1, 0, 1e-05),
+    (H4, "paired", "kit", 1, 0, 1e-05),
+    (H4, "ge-plain", "kit", 1, 4, 1e-05),
+    (N2, "layered", "two-rate", 2, 0, 1.551367685761543e-05),
+    (N2, "ge-layered", "two-rate", 2, 2, 1.551367685761543e-05),
+    (BEH2, "layered", "two-rate", 1, 0, 8.598287683299254e-06),
+    (BEH2, "ge-layered", "two-rate", 1, 2, 8.598287683299254e-06),
+    (BEH2, "ge-layered", "two-rate", 1, 2, 7.5e-06),
+    (BEH2, "ge-layered", "two-rate", 1, 2, 9.5e-06),
+    (BEH2, "ge-layered", "two-rate", 1, 2, 1.1e-05),
+]
 
 
 def factors(task, schedule, steps):
