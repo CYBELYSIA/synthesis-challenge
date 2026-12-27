@@ -10,10 +10,11 @@ the distance of the block's clean-ancilla isometry from e^{-i H_b} tensor |0^m>.
 ancilla in |0>; the rows below them are the leak, which no phase can cancel. Qubit q of the block is bit q of a row
 index, and its system qubits are its qubits 0 .. n - 1.
 
-Any one phase gives an upper bound. This takes z, the phase of tr(W^dag S_0) for the computed W and the clean rows S_0
-of S: for a near-unitary overlap that is close to the best phase, and the distance is computed directly, never
+Any one phase gives an upper bound, so how it is found needs no proof (choose_phase): the phase of tr(W^dag S_0) for
+the computed W and the clean rows S_0 of S, the fix of issue 340, or the midpoint of the arc of the eigenphases of
+W^dag S_0, whichever is better, refined by a short search. Every candidate is scored by the distance itself, never
 through the Gram form 2 I - z M - (z M)^dag that verify.phase_invariant_isometry_error searches, which cancels to
-about the error squared and so loses digits when the error is near 1e-8 (issue 340). With hats for what is computed,
+about the error squared and so loses digits when the error is near 1e-8. With hats for what is computed,
 
     || S - zeta [V; 0] || <= ||D^||_2 + |D^ - (S^ - z [W^; 0])|_F + |S - S^|_F + |z| ||V - W^||_2 + | |z| - 1 |,
 
@@ -220,7 +221,11 @@ def choose_phase(np, S, W):
 
     def err(phi):
         Wz[:N] = complex(math.cos(phi), math.sin(phi)) * W
-        return float(np.linalg.norm(S - Wz, ord=2))
+        try:
+            v = float(np.linalg.norm(S - Wz, ord=2))
+        except np.linalg.LinAlgError:
+            return math.inf
+        return v if math.isfinite(v) else math.inf
     M = W.conj().T @ S[:N]
     tr = complex(np.trace(M))
     cands = [math.atan2(tr.imag, tr.real)] if abs(tr) > 0 and math.isfinite(abs(tr)) else [0.0]

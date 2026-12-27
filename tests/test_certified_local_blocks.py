@@ -536,3 +536,27 @@ def test_a_hostile_block_entry_is_refused(name, valid_blocks):
         return
     cert = certified.certify(bad, task)
     assert cert["certified_error"] > task["epsilon"], cert
+
+
+def test_the_cli_writes_the_one_spelling_of_a_block_formula(tmp_path):
+    import json
+    sys.path.insert(0, str(ROOT / "cli"))
+    import synth
+    task, _, f, text = formula_of("hubbard")
+    name, data = synth.recipe_input(f)
+    path = tmp_path / name
+    path.write_text(json.dumps(data))
+    assert name == "formula.json" and synth._input_text(task, path) == text
+    # Blocks given out of their order of first use, terms of a block in any order, placements before terms: the
+    # same file.
+    order = list(range(len(data["blocks"])))[::-1]
+    data["blocks"] = [dict(data["blocks"][k], terms=data["blocks"][k]["terms"][::-1]) for k in order]
+    where = {k: i for i, k in enumerate(order)}
+    data["factors"] = [[dict(it, block=where[it["block"]]) for it in factor if isinstance(it, dict)]
+                       + [it for it in factor if not isinstance(it, dict)] for factor in data["factors"]]
+    path.write_text(json.dumps(data))
+    assert synth._input_text(task, path) == text
+    data["blocks"][0]["gates"] = []
+    path.write_text(json.dumps(data))
+    with pytest.raises(SystemExit, match="formula_input.schema.json"):
+        synth._input_text(task, path)
