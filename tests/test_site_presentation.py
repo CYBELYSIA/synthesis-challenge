@@ -5,6 +5,7 @@ import html
 import pathlib
 import re
 import shlex
+import sys
 from fractions import Fraction
 
 import pytest
@@ -16,6 +17,9 @@ import site_render
 from site_data import ROOT
 from test_site import SMOKE, built, smoke_circuit  # noqa: F401  fixtures
 from test_site_progress import _entry, _task
+
+sys.path.insert(0, str(ROOT / "cli"))
+import synth  # noqa: E402
 
 
 def _text(markup):
@@ -38,7 +42,7 @@ def _scored(built, baselines, submissions, significance=()):  # noqa: F811
     return board
 
 
-# ---- The significant-record line comes from cli/synth.py targets, never from a rule of the site's own ----
+# ---- The significant-record line is read off the verifier's own significance rule, and agrees with synth.py targets ----
 
 def test_the_record_line_is_the_loosest_box_of_synth_targets(built):  # noqa: F811
     base = _entry("base", (1000, 300, 0), baseline=True)
@@ -46,8 +50,7 @@ def test_the_record_line_is_the_loosest_box_of_synth_targets(built):  # noqa: F8
     tb = board["tasks"][SMOKE]
     found = site_pages.record_target(board, tb)
     as_entry = {**base["receipt"], "submission_id": "base", "baseline": True}
-    cells = site_pages._synth().targets([as_entry], [as_entry], tb["task"]["max_ancillas"],
-                                        board["suite"]["significance_bar"])
+    cells = synth.targets([as_entry], [as_entry], tb["task"]["max_ancillas"], board["suite"]["significance_bar"])
     assert found == (0, next(b for b in cells[0]["significant"] if b["axis"] == "t_count"))
     assert found[1]["max_t_count"] == 950 and found[1]["max_t_depth"] == 315 and found[1]["witness"] == "base"
     line = _text(site_pages.target_text(tb["task"], found))
@@ -64,6 +67,26 @@ def test_the_record_line_is_the_loosest_box_of_synth_targets(built):  # noqa: F8
     plain = _scored(built, [base], [])
     assert site_pages.record_target(plain, plain["tasks"][SMOKE]) is None
     assert site_pages.target_text(tb["task"], None) == ""
+
+
+@pytest.mark.parametrize("figures", [
+    [(1000, 300, 0)], [(1000, 300, 0), (2000, 300, 2)], [(1000, 300, 0), (1100, 200, 0)], [(7, 3, 0)],
+    [(3_333_350_336, 57_423_676, 0), (3_464_707_648, 60_000_001, 1)], [(21, 20, 0), (19, 400, 1)]])
+def test_the_record_line_agrees_with_synth_targets_on_every_box(built, figures):  # noqa: F811
+    bases = [_entry(f"b{i}", f, baseline=True) for i, f in enumerate(figures)]
+    later = _entry("later", (figures[0][0] - 1, figures[0][1], 0), merged_at="2026-12-20T10:00:00Z")
+    board = _scored(built, bases, [later], significance=[b["id"] for b in bases])
+    tb = board["tasks"][SMOKE]
+    found = site_pages.record_target(board, tb)
+    every = [{**e["receipt"], "submission_id": e["id"], "baseline": e["baseline"]} for e in bases + [later]]
+    points = site_pages.frontier.board_order(every[:len(bases)])
+    cells = synth.targets(every, points, tb["task"]["max_ancillas"], board["suite"]["significance_bar"])
+    boxes = [(k, b) for k in sorted(cells) for b in cells[k]["significant"] if b["axis"] == "t_count"]
+    # Each witness's box first appears at its own ancilla count; the loosest of those is the line.
+    own = {f"b{i}": f[2] for i, f in enumerate(figures)}
+    usable = [(k, b) for k, b in boxes if k == own[b["witness"]]]
+    best = max(usable, key=lambda kb: kb[1]["max_t_count"])  # max keeps the first of equals
+    assert found == best
 
 
 def test_a_task_card_and_its_page_show_the_record_line_and_an_open_task_says_so(built):  # noqa: F811
@@ -124,7 +147,6 @@ def test_the_quickstart_commands_parse(built, monkeypatch):  # noqa: F811
     smoke = board["suite"]["smoke_task"]
     task = board["tasks"][smoke]["task"]
     assert lines[3] == site_pages.site_problems.first_command([task])[1]  # the line the smoke task's page shows
-    synth = site_pages._synth()
     seen = []
     for name in ("cmd_new", "cmd_submit"):
         monkeypatch.setattr(synth, name, lambda args, name=name: seen.append((name, args)) or 0)

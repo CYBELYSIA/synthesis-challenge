@@ -187,8 +187,8 @@ def pages(board):
 
 
 def _block(page):
-    """The section, without the collapsed part."""
-    return page.split("<section class=problem>")[1].split("</section>")[0].split("<details")[0]
+    """The section, without the collapsed part of qubit order, scenario and terms (the folded background stays in)."""
+    return page.split("<section class=problem>")[1].split("</section>")[0].split("<details class=more><summary>Qubit order")[0]
 
 
 def _text(markup):

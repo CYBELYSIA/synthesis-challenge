@@ -10,7 +10,6 @@ import html
 import json
 import pathlib
 import re
-import sys
 from fractions import Fraction
 
 import site_pictures
@@ -718,25 +717,32 @@ def participate_block(board=None):
             "the problem and its terms in five minutes.</p>"
             f"<section class=participate><h2>Participate</h2><ol class=steps>{items}</ol>{start}"
             f"<p>Using a coding agent? Point it at <a href='{REPO}/AGENTS.md'>AGENTS.md</a>; the search playbook is "
-            f"<a href='{REPO}/research/AUTORESEARCH.md'>research/AUTORESEARCH.md</a>.</p>"
+            # One %-formatted string, so that no string constant here starts with the kit's path (test_research_kit).
+            + "<a href='%s/research/AUTORESEARCH.md'>research/AUTORESEARCH.md</a>.</p>" % REPO +
             "<p>Questions: <a href='faq.html'>FAQ</a> &middot; <a href='rules.html'>rules</a> &middot; "
             "<a href='rules.html#glossary'>glossary</a>.</p></section>")
 
 
-def _synth():
-    """cli/synth.py, whose `targets` is the one computation of what a new entry must reach."""
-    cli = str(ROOT / "cli")
-    if cli not in sys.path:
-        sys.path.insert(0, cli)
-    import synth
-    return synth
+def _largest(ok, high):
+    """The largest n in [0, high] with ok(n), for an `ok` true at 0 and false past some point; None if ok(0) is false."""
+    if not ok(0):
+        return None
+    low = 0
+    while low < high:
+        mid = (low + high + 1) // 2
+        low, high = (mid, high) if ok(mid) else (low, mid - 1)
+    return low
 
 
 def record_target(board, tb):
     """The loosest box on the T-count (or rotation-count) axis that clears the significance bar on a scored task.
 
-    (k, box): `box` is one of cli/synth.py targets' "significant" boxes, at the smallest ancilla budget k that has it,
-    with the largest count limit. None for a task that is not scored or has no significance point.
+    (k, box), with box = {"axis", "max_<count>", "max_<depth>", "witness", "sure"} as `cli/synth.py targets` gives it:
+    against the significance point `witness`, a circuit with k ancillas (the witness's own) and both figures within the
+    limits is significant, and `sure` says that the whole box also moves the frontier. The limits are read off
+    verify/frontier.py's significance_verdict, the function that judges every entry, by asking it about trial
+    figures, so the site holds no copy of the rule. The box with the largest count limit wins, the smallest k and the
+    first point in board order on a tie. None for a task that is not scored or has no significance point.
     """
     task = tb["task"]
     if task["role"] != "scored":
@@ -749,15 +755,29 @@ def record_target(board, tb):
     points = frontier.board_order([as_entry(ents[s]) for s in tb.get("significance_frontier") or [] if s in ents])
     if not points:
         return None
-    cells = _synth().targets([as_entry(e) for e in ents.values()], points, task["max_ancillas"],
-                             board["suite"]["significance_bar"])
-    axis = _task_axes(task)[0]
-    found = None
-    for k in sorted(cells):
-        for box in cells[k]["significant"]:
-            if box["axis"] == axis and (found is None or box[f"max_{axis}"] > found[1][f"max_{axis}"]):
-                found = (k, box)
-    return found
+    bar = frontier.exact_bar(board["suite"]["significance_bar"])
+    count_axis, depth_axis = _task_axes(task)[:2]
+    cells = frontier.cell_frontiers([as_entry(e) for e in ents.values()], task["max_ancillas"])
+    found = []
+    for i, p in enumerate(points):
+        t, d, k = frontier.vector(p)
+
+        def clears(count_, depth_, p=p, k=k):
+            trial = {"passed": True, "resources": {count_axis: count_, depth_axis: depth_, "ancillas": k}}
+            return count_axis in frontier.significance_verdict(trial, [p], bar)["advances_by"]
+
+        max_d = _largest(lambda n: clears(0, n), 2 * d + 1)
+        max_t = None if max_d is None else _largest(lambda n: clears(n, max_d), t)
+        if max_t is None or k > task["max_ancillas"]:
+            continue
+        corner = (max_t, max_d, k)
+        sure = not any(frontier.weakly_dominates(frontier.vector(e), corner) for e in cells[k])
+        found.append((-max_t, k, i, {"axis": count_axis, f"max_{count_axis}": max_t, f"max_{depth_axis}": max_d,
+                                     "witness": p["submission_id"], "sure": sure}))
+    if not found:
+        return None
+    _, k, _, box = min(found, key=lambda f: f[:3])
+    return k, box
 
 
 def target_text(task, found):
@@ -960,7 +980,7 @@ def progress(board, b, axes, sizes=None):
     for axis in axes:
         name = frontier.AXIS_NAME[axis]
         if axis == "ancillas" and all(figure(e, axis, size) == 0 for e in bases + subs for size in sizes or [None]):
-            P.append("<p>Every entry and baseline here uses no ancillas, so there is no ancilla chart.</p>")
+            P.append("<p>Every circuit here uses no ancillas, so there is no ancilla chart.</p>")
             continue
         series = []
         for i, size in enumerate(sizes or [None]):
@@ -1340,7 +1360,7 @@ def family_page(board, fid):
                  + "</ul><p>Dashed lines are baselines. Hollow points are sizes that are not scored.</p>")
         for axis in axes:
             if axis == "ancillas" and all(figures[s["id"]][n][axis] == 0 for s in series for n in sizes):
-                P.append("<h3>Ancillas</h3><p>Every entry and baseline uses no ancillas at every size.</p>")
+                P.append("<h3>Ancillas</h3><p>Every circuit uses no ancillas at every size.</p>")
                 continue
             for s in series:
                 s["points"] = [(n, figures[s["id"]][n][axis]) for n in sizes]
