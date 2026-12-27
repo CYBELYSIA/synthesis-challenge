@@ -1,0 +1,616 @@
+{
+ "exact-8q-T8": {
+  "bonds cf4-s2 16": {
+   "error": 0.0002063,
+   "rotations": 1228
+  },
+  "bonds cf4-s2 32": {
+   "error": 5.111e-05,
+   "rotations": 2444
+  },
+  "bonds cf4-s2 4": {
+   "error": 0.007306,
+   "rotations": 316
+  },
+  "bonds cf4-s2 64": {
+   "error": 1.276e-05,
+   "rotations": 4876
+  },
+  "bonds cf4-s2 8": {
+   "error": 0.000894,
+   "rotations": 620
+  },
+  "bonds cf4-s4 1": {
+   "error": 0.787,
+   "rotations": 392
+  },
+  "bonds cf4-s4 16": {
+   "error": 1.489e-05,
+   "rotations": 6092
+  },
+  "bonds cf4-s4 2": {
+   "error": 0.2437,
+   "rotations": 772
+  },
+  "bonds cf4-s4 4": {
+   "error": 0.006168,
+   "rotations": 1532
+  },
+  "bonds cf4-s4 8": {
+   "error": 0.0002586,
+   "rotations": 3052
+  },
+  "bonds td-s2 16": {
+   "error": 0.003899,
+   "rotations": 620
+  },
+  "bonds td-s2 32": {
+   "error": 0.0009608,
+   "rotations": 1228
+  },
+  "bonds td-s2 4": {
+   "error": 0.09027,
+   "rotations": 164
+  },
+  "bonds td-s2 64": {
+   "error": 0.0002393,
+   "rotations": 2444
+  },
+  "bonds td-s2 8": {
+   "error": 0.01657,
+   "rotations": 316
+  },
+  "bonds td-s4 1": {
+   "error": 1.263,
+   "rotations": 202
+  },
+  "bonds td-s4 16": {
+   "error": 1.672e-05,
+   "rotations": 3052
+  },
+  "bonds td-s4 2": {
+   "error": 0.2868,
+   "rotations": 392
+  },
+  "bonds td-s4 4": {
+   "error": 0.007002,
+   "rotations": 772
+  },
+  "bonds td-s4 8": {
+   "error": 0.0002908,
+   "rotations": 1532
+  },
+  "pauli cf4-s2 16": {
+   "error": 0.0002546,
+   "rotations": 1159
+  },
+  "pauli cf4-s2 32": {
+   "error": 6.355e-05,
+   "rotations": 2311
+  },
+  "pauli cf4-s2 4": {
+   "error": 0.007652,
+   "rotations": 295
+  },
+  "pauli cf4-s2 64": {
+   "error": 1.588e-05,
+   "rotations": 4615
+  },
+  "pauli cf4-s2 8": {
+   "error": 0.001049,
+   "rotations": 583
+  },
+  "pauli cf4-s4 1": {
+   "error": 0.7869,
+   "rotations": 367
+  },
+  "pauli cf4-s4 16": {
+   "error": 1.489e-05,
+   "rotations": 5767
+  },
+  "pauli cf4-s4 2": {
+   "error": 0.2437,
+   "rotations": 727
+  },
+  "pauli cf4-s4 4": {
+   "error": 0.006168,
+   "rotations": 1447
+  },
+  "pauli cf4-s4 8": {
+   "error": 0.0002586,
+   "rotations": 2887
+  },
+  "pauli td-s2 16": {
+   "error": 0.003883,
+   "rotations": 583
+  },
+  "pauli td-s2 32": {
+   "error": 0.0009563,
+   "rotations": 1159
+  },
+  "pauli td-s2 4": {
+   "error": 0.09054,
+   "rotations": 151
+  },
+  "pauli td-s2 64": {
+   "error": 0.0002382,
+   "rotations": 2311
+  },
+  "pauli td-s2 8": {
+   "error": 0.01654,
+   "rotations": 295
+  },
+  "pauli td-s4 1": {
+   "error": 1.263,
+   "rotations": 187
+  },
+  "pauli td-s4 16": {
+   "error": 1.673e-05,
+   "rotations": 2887
+  },
+  "pauli td-s4 2": {
+   "error": 0.2863,
+   "rotations": 367
+  },
+  "pauli td-s4 4": {
+   "error": 0.007003,
+   "rotations": 727
+  },
+  "pauli td-s4 8": {
+   "error": 0.000291,
+   "rotations": 1447
+  }
+ },
+ "target-8q-T8": {
+  "M": 44,
+  "P": 28,
+  "bound": 3.605149124431953e-12,
+  "bound_at_double_steps": 4.312821799531071e-12,
+  "diff_cf4_dense_expm": {
+   "128": 3.5466555601928955e-09,
+   "256": 2.2159975618445322e-10,
+   "64": 5.6815095073634146e-08
+  },
+  "diff_double_steps": 8.913278503176587e-16,
+  "drive": 1.7480900810339097e-15,
+  "h0_exact_in_binary": true,
+  "rounding_estimate": 3.603401034350919e-12,
+  "seconds": 16.86,
+  "series": 6.818288159047531e-30,
+  "spread_H0": 0.7400450149279212,
+  "steps": 16,
+  "unitarity_drift": 1.0365781037931064e-15
+ },
+ "tune-8q-T8 bonds cf4-s2": {
+  "best": {
+   "error": 0.000843371969867125,
+   "formula_error": 0.0006853074878817463,
+   "precision": 1.041892787135823e-05,
+   "receipt": {
+    "achieved_error": 0.0008433719699036795,
+    "dense_ops": 1080,
+    "numerical_upper_bound": 0.0008433729561840617,
+    "passed": true,
+    "t_count": 35868,
+    "t_depth": 6636,
+    "total_gates": 91406
+   },
+   "rotations": 696,
+   "steps": 9,
+   "t_count": 35868
+  },
+  "rows": [
+   {
+    "error": 0.000843371969867125,
+    "formula_error": 0.0006853074878817463,
+    "precision": 1.041892787135823e-05,
+    "receipt": {
+     "achieved_error": 0.0008433719699036795,
+     "dense_ops": 1080,
+     "numerical_upper_bound": 0.0008433729561840617,
+     "passed": true,
+     "t_count": 35868,
+     "t_depth": 6636,
+     "total_gates": 91406
+    },
+    "rotations": 696,
+    "steps": 9,
+    "t_count": 35868
+   },
+   {
+    "error": 0.0007026777004771813,
+    "formula_error": 0.000544686346198174,
+    "precision": 6.638490772201909e-06,
+    "rotations": 772,
+    "steps": 10,
+    "t_count": 42540
+   },
+   {
+    "error": 0.0008190090552743095,
+    "formula_error": 0.0004445365927402807,
+    "precision": 4.877296341086156e-06,
+    "rotations": 848,
+    "steps": 11,
+    "t_count": 47792
+   }
+  ]
+ },
+ "tune-8q-T8 bonds cf4-s4": {
+  "best": {
+   "error": 0.0008246140078432652,
+   "formula_error": 0.00045678290023897194,
+   "precision": 2.4849380360316803e-06,
+   "receipt": {
+    "achieved_error": 0.0008246140078571914,
+    "dense_ops": 4096,
+    "numerical_upper_bound": 0.0008246183038057854,
+    "passed": true,
+    "t_count": 155326,
+    "t_depth": 28742,
+    "total_gates": 397908
+   },
+   "rotations": 2672,
+   "steps": 7,
+   "t_count": 155326
+  },
+  "rows": [
+   {
+    "error": 0.0008246140078432652,
+    "formula_error": 0.00045678290023897194,
+    "precision": 2.4849380360316803e-06,
+    "receipt": {
+     "achieved_error": 0.0008246140078571914,
+     "dense_ops": 4096,
+     "numerical_upper_bound": 0.0008246183038057854,
+     "passed": true,
+     "t_count": 155326,
+     "t_depth": 28742,
+     "total_gates": 397908
+    },
+    "rotations": 2672,
+    "steps": 7,
+    "t_count": 155326
+   },
+   {
+    "error": 0.0008407229592672206,
+    "formula_error": 0.0002585668741157625,
+    "precision": 1.9470367576831613e-06,
+    "rotations": 3052,
+    "steps": 8,
+    "t_count": 186184
+   },
+   {
+    "error": 0.000839847681862868,
+    "formula_error": 0.00015768948230081685,
+    "precision": 1.7027368188967842e-06,
+    "rotations": 3432,
+    "steps": 9,
+    "t_count": 210994
+   }
+  ]
+ },
+ "tune-8q-T8 bonds td-s2": {
+  "best": {
+   "error": 0.0009391215513904121,
+   "formula_error": 0.0008506486209810378,
+   "precision": 1.7582042801365703e-06,
+   "receipt": {
+    "achieved_error": 0.0009391215514151087,
+    "dense_ops": 2008,
+    "numerical_upper_bound": 0.0009391237379234461,
+    "passed": true,
+    "t_count": 78354,
+    "t_depth": 14478,
+    "total_gates": 202461
+   },
+   "rotations": 1304,
+   "steps": 34,
+   "t_count": 78354
+  },
+  "rows": [
+   {
+    "error": 0.0009391215513904121,
+    "formula_error": 0.0008506486209810378,
+    "precision": 1.7582042801365703e-06,
+    "receipt": {
+     "achieved_error": 0.0009391215514151087,
+     "dense_ops": 2008,
+     "numerical_upper_bound": 0.0009391237379234461,
+     "passed": true,
+     "t_count": 78354,
+     "t_depth": 14478,
+     "total_gates": 202461
+    },
+    "rotations": 1304,
+    "steps": 34,
+    "t_count": 78354
+   },
+   {
+    "error": 0.0009048247462824621,
+    "formula_error": 0.0008025428892368932,
+    "precision": 2.7619021772201057e-06,
+    "rotations": 1342,
+    "steps": 35,
+    "t_count": 78928
+   },
+   {
+    "error": 0.000965529460842599,
+    "formula_error": 0.0007584102425641781,
+    "precision": 2.1164492335242524e-06,
+    "rotations": 1380,
+    "steps": 36,
+    "t_count": 84088
+   }
+  ]
+ },
+ "tune-8q-T8 bonds td-s4": {
+  "best": {
+   "error": 0.000811077563752109,
+   "formula_error": 0.0005141400917503038,
+   "precision": 5.7390758048443476e-06,
+   "receipt": {
+    "achieved_error": 0.0008110775637494035,
+    "dense_ops": 2066,
+    "numerical_upper_bound": 0.0008110796154728577,
+    "passed": true,
+    "t_count": 73574,
+    "t_depth": 13580,
+    "total_gates": 190325
+   },
+   "rotations": 1342,
+   "steps": 7,
+   "t_count": 73574
+  },
+  "rows": [
+   {
+    "error": 0.000811077563752109,
+    "formula_error": 0.0005141400917503038,
+    "precision": 5.7390758048443476e-06,
+    "receipt": {
+     "achieved_error": 0.0008110775637494035,
+     "dense_ops": 2066,
+     "numerical_upper_bound": 0.0008110796154728577,
+     "passed": true,
+     "t_count": 73574,
+     "t_depth": 13580,
+     "total_gates": 190325
+    },
+    "rotations": 1342,
+    "steps": 7,
+    "t_count": 73574
+   },
+   {
+    "error": 0.0009167692765362054,
+    "formula_error": 0.0002908132551439721,
+    "precision": 4.269733438047055e-06,
+    "rotations": 1532,
+    "steps": 8,
+    "t_count": 86220
+   },
+   {
+    "error": 0.0009142309999045778,
+    "formula_error": 0.00017725995830827248,
+    "precision": 3.7191858772444806e-06,
+    "rotations": 1722,
+    "steps": 9,
+    "t_count": 97922
+   }
+  ]
+ },
+ "tune-8q-T8 pauli cf4-s2": {
+  "best": {
+   "error": 0.0008166047058510304,
+   "formula_error": 0.0008187570613648208,
+   "precision": 4.775417843893941e-06,
+   "receipt": {
+    "achieved_error": 0.000816604706004463,
+    "dense_ops": 1247,
+    "numerical_upper_bound": 0.000816605724508677,
+    "passed": true,
+    "t_count": 35168,
+    "t_depth": 11000,
+    "total_gates": 95017
+   },
+   "rotations": 655,
+   "steps": 9,
+   "t_count": 35168
+  },
+  "rows": [
+   {
+    "error": 0.0008166047058510304,
+    "formula_error": 0.0008187570613648208,
+    "precision": 4.775417843893941e-06,
+    "receipt": {
+     "achieved_error": 0.000816604706004463,
+     "dense_ops": 1247,
+     "numerical_upper_bound": 0.000816605724508677,
+     "passed": true,
+     "t_count": 35168,
+     "t_depth": 11000,
+     "total_gates": 95017
+    },
+    "rotations": 655,
+    "steps": 9,
+    "t_count": 35168
+   },
+   {
+    "error": 0.0008246550996812573,
+    "formula_error": 0.0006586736018139272,
+    "precision": 4.425314400789374e-06,
+    "rotations": 727,
+    "steps": 10,
+    "t_count": 41282
+   },
+   {
+    "error": 0.0008759497699196387,
+    "formula_error": 0.0005421865947970968,
+    "precision": 4.84396092205335e-06,
+    "rotations": 799,
+    "steps": 11,
+    "t_count": 44764
+   }
+  ]
+ },
+ "tune-8q-T8 pauli cf4-s4": {
+  "best": {
+   "error": 0.0007714735126096047,
+   "formula_error": 0.00045678396783029274,
+   "precision": 2.4875798231780746e-06,
+   "receipt": {
+    "achieved_error": 0.0007714735126044421,
+    "dense_ops": 4783,
+    "numerical_upper_bound": 0.0007714777244585832,
+    "passed": true,
+    "t_count": 145300,
+    "t_depth": 45192,
+    "total_gates": 390638
+   },
+   "rotations": 2527,
+   "steps": 7,
+   "t_count": 145300
+  },
+  "rows": [
+   {
+    "error": 0.0007714735126096047,
+    "formula_error": 0.00045678396783029274,
+    "precision": 2.4875798231780746e-06,
+    "receipt": {
+     "achieved_error": 0.0007714735126044421,
+     "dense_ops": 4783,
+     "numerical_upper_bound": 0.0007714777244585832,
+     "passed": true,
+     "t_count": 145300,
+     "t_depth": 45192,
+     "total_gates": 390638
+    },
+    "rotations": 2527,
+    "steps": 7,
+    "t_count": 145300
+   },
+   {
+    "error": 0.0009558924207001004,
+    "formula_error": 0.0002585674746935672,
+    "precision": 2.7311394692801976e-06,
+    "rotations": 2887,
+    "steps": 8,
+    "t_count": 172254
+   },
+   {
+    "error": 0.0009413392924070875,
+    "formula_error": 0.00015768985348789676,
+    "precision": 1.707921171823442e-06,
+    "rotations": 3247,
+    "steps": 9,
+    "t_count": 200356
+   }
+  ]
+ },
+ "tune-8q-T8 pauli td-s2": {
+  "best": {
+   "error": 0.0009488173281408278,
+   "formula_error": 0.0008466054853807566,
+   "precision": 2.5728998562659e-06,
+   "receipt": {
+    "achieved_error": 0.0009488173283060012,
+    "dense_ops": 2335,
+    "numerical_upper_bound": 0.0009488194307555257,
+    "passed": true,
+    "t_count": 72556,
+    "t_depth": 22088,
+    "total_gates": 195194
+   },
+   "rotations": 1231,
+   "steps": 34,
+   "t_count": 72556
+  },
+  "rows": [
+   {
+    "error": 0.0009488173281408278,
+    "formula_error": 0.0008466054853807566,
+    "precision": 2.5728998562659e-06,
+    "receipt": {
+     "achieved_error": 0.0009488173283060012,
+     "dense_ops": 2335,
+     "numerical_upper_bound": 0.0009488194307555257,
+     "passed": true,
+     "t_count": 72556,
+     "t_depth": 22088,
+     "total_gates": 195194
+    },
+    "rotations": 1231,
+    "steps": 34,
+    "t_count": 72556
+   },
+   {
+    "error": 0.0008453440471194034,
+    "formula_error": 0.0007987223491833869,
+    "precision": 2.8248890283444153e-06,
+    "rotations": 1267,
+    "steps": 35,
+    "t_count": 73648
+   },
+   {
+    "error": 0.0008480124138059361,
+    "formula_error": 0.0007547945511066505,
+    "precision": 3.86671446380166e-06,
+    "rotations": 1303,
+    "steps": 36,
+    "t_count": 74336
+   }
+  ]
+ },
+ "tune-8q-T8 pauli td-s4": {
+  "best": {
+   "error": 0.0008456133093171961,
+   "formula_error": 0.0005143880872586724,
+   "precision": 6.980031712668364e-06,
+   "receipt": {
+    "achieved_error": 0.0008456133093159055,
+    "dense_ops": 2403,
+    "numerical_upper_bound": 0.0008456153485175143,
+    "passed": true,
+    "t_count": 69416,
+    "t_depth": 20998,
+    "total_gates": 189415
+   },
+   "rotations": 1267,
+   "steps": 7,
+   "t_count": 69416
+  },
+  "rows": [
+   {
+    "error": 0.0008456133093171961,
+    "formula_error": 0.0005143880872586724,
+    "precision": 6.980031712668364e-06,
+    "receipt": {
+     "achieved_error": 0.0008456133093159055,
+     "dense_ops": 2403,
+     "numerical_upper_bound": 0.0008456153485175143,
+     "passed": true,
+     "t_count": 69416,
+     "t_depth": 20998,
+     "total_gates": 189415
+    },
+    "rotations": 1267,
+    "steps": 7,
+    "t_count": 69416
+   },
+   {
+    "error": 0.0006915185859142924,
+    "formula_error": 0.0002909628868813887,
+    "precision": 5.020240424229606e-06,
+    "rotations": 1447,
+    "steps": 8,
+    "t_count": 81154
+   },
+   {
+    "error": 0.0008568602902233753,
+    "formula_error": 0.00017735446954007483,
+    "precision": 4.937699599859391e-06,
+    "rotations": 1627,
+    "steps": 9,
+    "t_count": 91820
+   }
+  ]
+ }
+}

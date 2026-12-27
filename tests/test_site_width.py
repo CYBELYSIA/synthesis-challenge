@@ -108,11 +108,23 @@ def test_no_page_is_wider_than_the_screen(tmp_path, smoke_circuit, monkeypatch):
     ids = list(board["entries"])
     for e in board["entries"].values():
         e.update(builds_on=ids, built_on_by=ids, first_with_tags=sorted(suite["method_tags"]))
+    # The longest figures the home page and a task page can show: a 100-qubit count in every highlight and row, and a
+    # significant-record line with ancillas and its proviso on every card.
+    entry = board["entries"][long_id]
+    entry["merged_at"] = "2026-12-26T23:07:33Z"
+    rows = [{"title": "Hubbard honeycomb lattice with a long name, 100 qubits, mixed-unitary", "href": "#",
+             "track": track, "axis": "t_count", "size": 10, "base": entry, "top": entry, "base_value": 1_010_829_937_718,
+             "top_value": 3_333_350_336, "cut": site_pages.Fraction(99, 100)} for track in suite["tracks"]]
+    monkeypatch.setattr(site_pages, "baseline_progress", lambda board, rel="": rows)
+    monkeypatch.setattr(site_pages, "record_target", lambda board, tb: (
+        3, {"axis": "t_count", "max_t_count": 3_166_682_819_000, "max_t_depth": 57_423_676_000,
+            "witness": "baseline-with-a-long-witness-identifier", "sure": False}))
     (out / "contributors.html").write_text(site_pages.contributors_page(board))
     (out / "index.html").write_text(site_pages.home_page(board))
     (out / "significant-records.html").write_text(site_pages.significant_records_page(board))
     for tid in board["tasks"]:
         (out / "tasks" / f"{tid}.html").write_text(site_pages.task_page(board, tid))
+    assert (out / "fieldnotes" / "2026-12-22-long-fieldnote.html").is_file()  # each note has its own page, measured too
     for fid in board["families"]:
         (out / "families" / f"{fid}.html").write_text(site_pages.family_page(board, fid))
     for sid in board["entries"]:
