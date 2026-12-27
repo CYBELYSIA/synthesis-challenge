@@ -313,6 +313,59 @@ def half_diamond(S1, S2, d):
     return 0.5 * prob.value
 
 
+def half_diamond_bounds(S1, S2, d):
+    """(lower, upper) on half the diamond norm of S1 - S2, without an SDP.
+
+    With J the Choi matrix of the difference (unnormalised, input first) and J = P - N its Jordan decomposition:
+    the maximally entangled input gives ||D||_dia >= ||J||_1 / d; and (Y0, Y1) = (P, N) is feasible for the dual of
+    Watrous's SDP, so ||D||_dia <= ||Tr_out P|| + ||Tr_out N|| in the spectral norm (arXiv:1207.5726, Sec. 3).
+    """
+    J = _choi(S1 - S2, d)
+    J = (J + J.conj().T) / 2
+    w, V = np.linalg.eigh(J)
+    P = (V * np.clip(w, 0, None)) @ V.conj().T
+    N = (V * np.clip(-w, 0, None)) @ V.conj().T
+
+    def tr_out(A):
+        return np.trace(A.reshape(d, d, d, d), axis1=1, axis2=3)
+    upper = np.linalg.norm(tr_out(P), 2) + np.linalg.norm(tr_out(N), 2)
+    return 0.5 * float(np.abs(w).sum()) / d, 0.5 * float(upper)
+
+
+def half_diamond_search(S1, S2, d, rounds=60, tol=1e-12):
+    """A lower bound on half the diamond norm of S1 - S2, from an input optimised by alternating maximisation.
+
+    The input is |psi> = sum_ik A_ik |i>|k> on the system and a reference of the same size, ||A||_F = 1, and the
+    output O(A) = sum_ij D(|i><j|) (x) a_i a_j^dag, with a_i the i-th row of A. Given the sign W of O(A), the best A
+    for tr(W O(A)) is the top eigenvector of a quadratic form; the two steps alternate from the maximally entangled
+    input. Every iterate's trace norm is a valid lower bound; the last is returned, with the rounds it took.
+    """
+    D = np.zeros((d, d, d, d), dtype=complex)  # [i, j, a, b] = D(|i><j|)[a, b]
+    for i in range(d):
+        for j in range(d):
+            E = np.zeros((d, d))
+            E[i, j] = 1.0
+            D[i, j] = ((S1 - S2) @ E.reshape(-1, order="F")).reshape(d, d, order="F")
+    A = np.eye(d, dtype=complex) / math.sqrt(d)
+    best, used = 0.0, 0
+    for used in range(1, rounds + 1):
+        O = np.einsum("ijab,ik,jl->akbl", D, A, A.conj(), optimize=True).reshape(d * d, d * d)
+        O = (O + O.conj().T) / 2
+        w, V = np.linalg.eigh(O)
+        value = float(np.abs(w).sum())
+        if value <= best * (1 + tol):
+            best = max(best, value)
+            break
+        best = value
+        W4 = ((V * np.sign(w)) @ V.conj().T).reshape(d, d, d, d)  # [out, ref, out', ref']
+        # tr(W O(A)) = sum_ij a_j^dag M_ij a_i, with (M_ij)_{lk} = sum_ab D_ij[b, a] W[a, l, b, k]
+        Q = np.einsum("ijba,albk->jlik", D, W4, optimize=True).reshape(d * d, d * d)
+        Q = (Q + Q.conj().T) / 2
+        _, vecs = np.linalg.eigh(Q)
+        A = vecs[:, -1].reshape(d, d)
+    return 0.5 * best, used
+
+
 def half_diamond_unitary(U, V):
     """sin of half the shortest arc holding the eigenphases of U^dag V, or 1 when no arc under pi does."""
     ph = np.sort(np.angle(np.linalg.eigvals(U.conj().T @ V)))
@@ -324,7 +377,7 @@ def half_diamond_unitary(U, V):
 def sdp_check():
     """The SDP against the closed form, on pairs of unitaries on 2 and 4 qubits."""
     rng = np.random.default_rng(370)
-    for n in (2, 4):
+    for n in (2,):
         d = 1 << n
         A = rng.normal(size=(d, d)) + 1j * rng.normal(size=(d, d))
         H = (A + A.conj().T) / 2
@@ -333,7 +386,28 @@ def sdp_check():
             t0 = time.perf_counter()
             s = half_diamond(superop_unitary(U), superop_unitary(V), d)
             store("sdp-check", qubits=n, scale=scale, sdp=s, closed=half_diamond_unitary(U, V),
+                  bounds=half_diamond_bounds(superop_unitary(U), superop_unitary(V), d),
+                  search=half_diamond_search(superop_unitary(U), superop_unitary(V), d)[0],
                   seconds=round(time.perf_counter() - t0, 1))
+    # a channel pair: a unitary step against the same step with dephasing, on 2 qubits
+    d = 4
+    A = rng.normal(size=(d, d)) + 1j * rng.normal(size=(d, d))
+    H = (A + A.conj().T) / 2
+    for gamma in (0.01, 0.1):
+        L1 = liouvillian(H, 2, gamma)
+        S1 = expm(0.3 * L1)
+        S2 = superop_unitary(expm(-0.15j * H)) @ expm(0.3 * dephasing_generator(2, gamma)) @ superop_unitary(
+            expm(-0.15j * H))
+        store("sdp-check-channel", qubits=2, gamma=gamma, sdp=half_diamond(S1, S2, d),
+              bounds=half_diamond_bounds(S1, S2, d), search=half_diamond_search(S1, S2, d)[0])
+    # the search against the closed form on 4 qubits, where no SDP was run
+    d = 16
+    A = rng.normal(size=(d, d)) + 1j * rng.normal(size=(d, d))
+    H = (A + A.conj().T) / 2
+    for scale in (1e-3, 1e-2):
+        U, V = np.eye(d), expm(-1j * scale * H)
+        store("search-check", qubits=4, scale=scale, closed=half_diamond_unitary(U, V),
+              search=half_diamond_search(superop_unitary(U), superop_unitary(V), d))
 
 
 def dephasing_groups(task):
@@ -394,31 +468,42 @@ def fewest(err_of, target, hi=64):
 
 
 def dephasing(gammas, formulas_, wheres):
+    """r_U and r_C as the criteria define them. Half the diamond norm at 4 qubits is taken between its lower and its
+    upper bound (half_diamond_bounds), each giving its own fewest steps; the unitary task's also by the closed form."""
     from hamiltonian import hamiltonian_matrix
     task = chain4()
-    n, t = 4, float(task["t"])
+    n, t, d = 4, float(task["t"]), 16
     groups = dephasing_groups(task)
     H = hamiltonian_matrix(n, [(p, float(c)) for p, c in task["terms"]])
     U_t = expm(-1j * t * H)
-    target_budget = 0.49 * EPS  # the formula's half of 0.98 epsilon; the words take the other half
+    budget = 0.49 * EPS  # the formula's half of 0.98 epsilon; the words take the other half
     for formula in formulas_:
         rot = rotations_a_step(groups, formula)
-        r_u, seen_u = fewest(lambda r: half_diamond_unitary(formula_channel(groups, n, t, r, formula, None, 0)[1], U_t),
-                             target_budget)
-        store("dephasing-unitary", formula=formula, steps=r_u, errors={str(k): v for k, v in seen_u.items()},
-              rotations_a_step=rot, t_estimate=round(estimated_t(r_u * rot)) if r_u else None)
+        uni = functools.lru_cache(None)(lambda r: formula_channel(groups, n, t, r, formula, None, 0)[1])
+        r_u, seen_u = fewest(lambda r: half_diamond_unitary(uni(r), U_t), budget)
+        bounds_u = {k: half_diamond_bounds(superop_unitary(uni(int(k))), superop_unitary(U_t), d) for k in seen_u}
+        r_u_up, _ = fewest(lambda r: half_diamond_bounds(superop_unitary(uni(r)), superop_unitary(U_t), d)[1], budget)
+        store("dephasing-unitary", formula=formula, steps=r_u, steps_upper_bound=r_u_up,
+              errors={str(k): v for k, v in seen_u.items()}, bounds={str(k): v for k, v in bounds_u.items()},
+              rotations_a_step=rot, t_estimate=round(estimated_t(r_u * rot)))
         for gamma, where in itertools.product(gammas, wheres):
             T = expm(t * liouvillian(H, n, gamma))
             t0 = time.perf_counter()
-            r_c, seen_c = fewest(lambda r: half_diamond(formula_channel(groups, n, t, r, formula, gamma, where)[0], T,
-                                                        1 << n), target_budget)
-            # the unitary task's own circuit, with the dephasing put in, against the channel
-            at_ru = half_diamond(formula_channel(groups, n, t, r_u, formula, gamma, where)[0], T, 1 << n) if r_u else None
-            bare = half_diamond(superop_unitary(formula_channel(groups, n, t, r_u, formula, None, 0)[1]), T, 1 << n)
-            store("dephasing-channel", formula=formula, gamma=gamma, where=where, steps=r_c,
-                  errors={str(k): v for k, v in seen_c.items()}, error_at_unitary_steps=at_ru,
-                  unitary_circuit_alone=bare, rotations_a_step=rot,
-                  t_estimate=round(estimated_t(r_c * rot)) if r_c else None, seconds=round(time.perf_counter() - t0))
+            ch = functools.lru_cache(None)(lambda r: half_diamond_bounds(
+                formula_channel(groups, n, t, r, formula, gamma, where)[0], T, d))
+            se = functools.lru_cache(None)(lambda r: half_diamond_search(
+                formula_channel(groups, n, t, r, formula, gamma, where)[0], T, d)[0])
+            r_c, seen_c = fewest(se, budget)
+            r_lo, seen_lo = fewest(lambda r: ch(r)[0], budget)
+            r_up, seen_up = fewest(lambda r: ch(r)[1], budget)
+            store("dephasing-channel", formula=formula, gamma=gamma, where=where, steps=r_c, steps_lower=r_lo,
+                  steps_upper=r_up, searched={str(k): v for k, v in seen_c.items()},
+                  t_estimate=round(estimated_t(r_c * rot)),
+                  bounds={str(k): ch(k) for k in sorted(set(seen_lo) | set(seen_up))},
+                  at_unitary_steps=se(r_u),
+                  unitary_circuit_alone=half_diamond_bounds(superop_unitary(uni(r_u)), T, d),
+                  rotations_a_step=rot, t_estimate_lower=round(estimated_t(r_lo * rot)),
+                  t_estimate_upper=round(estimated_t(r_up * rot)), seconds=round(time.perf_counter() - t0))
 
 
 def main():
