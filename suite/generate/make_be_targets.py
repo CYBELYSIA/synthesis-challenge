@@ -13,7 +13,7 @@ formulas are those of `hydrogen_chain` in `spikes/double_factorization.py`, whic
 
 FeMoco: the active space of Reiher et al. (arXiv:1605.03590), 54 orbitals and 54 electrons, from the FCIDUMP of
 Zenodo record 17066718 (CC BY 4.0), file FeMoCo_reiher_dense.fcidump, with 1,103,355 unique (pq|rs). Its h and g are
-written as an .npz (one_body, two_body), with the FCIDUMP's SHA-256 recorded; the task pins the .npz by its own.
+written as an .npz (one_body, two_body_unique), with the FCIDUMP's SHA-256 recorded; the task pins the .npz by its own.
 
     python suite/generate/make_be_targets.py chains      # suite/hamiltonians/h{4,8}_chain_sto3g_integrals.json
     python suite/generate/make_be_targets.py femoco PATH/FeMoCo_reiher_dense.fcidump
@@ -108,12 +108,20 @@ def read_fcidump(path):
 
 
 def femoco(path):
+    """h and the unique (pq|rs) in the order `verify.eightfold` reads, checked to expand back to g exactly."""
     import hashlib
+    sys.path.insert(0, str(ROOT / "verify"))
+    import verify
     h, g, constant, n, electrons = read_fcidump(path)
+    p, q, a, b = verify.eightfold_index(n)
+    unique = g[p[a], q[a], p[b], q[b]]
+    if not np.array_equal(verify.eightfold(unique, n), g):
+        raise RuntimeError("the integrals are not 8-fold symmetric")
     out = OUT / "femoco_reiher_integrals.npz"
-    np.savez_compressed(out, one_body=h, two_body=g, constant=np.array(constant), electrons=np.array(electrons),
+    np.savez_compressed(out, one_body=h, two_body_unique=unique, constant=np.array(constant),
+                        electrons=np.array(electrons),
                         fcidump_sha256=np.array(hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()))
-    print(out.relative_to(ROOT), n, "orbitals", electrons, "electrons")
+    print(out.relative_to(ROOT), n, "orbitals", electrons, "electrons", out.stat().st_size, "bytes")
 
 
 def main(argv):

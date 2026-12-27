@@ -69,8 +69,8 @@ def source(task):
     """The integrals file a task names (`hamiltonian_source`), parsed, or None. It holds the geometry; the task file
     holds the same integrals inline, and those are binding."""
     path = task.get("hamiltonian_source")
-    if not isinstance(path, str) or not path.startswith("suite/hamiltonians/") or ".." in path:
-        return None
+    if not isinstance(path, str) or not path.startswith("suite/hamiltonians/") or ".." in path or not path.endswith(".json"):
+        return None  # an .npz (FeMoco) holds integrals only, no geometry
     p = ROOT / path
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
 

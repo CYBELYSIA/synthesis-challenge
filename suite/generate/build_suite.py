@@ -701,8 +701,11 @@ def write_block_encoding_task(task, suite, out_dir, manifest):
                   "one_body": data["one_body"], "two_body": data["two_body"]}
         h, g = np.array(data["one_body"]), np.array(data["two_body"]).reshape((n,) * 4)
     else:
+        import verify
         with np.load(src, allow_pickle=False) as z:
-            h, g = z["one_body"], z["two_body"]
+            h, g, electrons = z["one_body"], verify.eightfold(z["two_body_unique"], n), int(z["electrons"])
+        if electrons != task["electrons"]:
+            raise RuntimeError(f"{tid}: {src.name} has {electrons} electrons, not {task['electrons']}")
         target = {"form": "integrals-file", "orbitals": n, "constant": 0.0, "traceless": True,
                   "path": f"suite/hamiltonians/{src.name}", "sha256": hashlib.sha256(src.read_bytes()).hexdigest()}
     if not (np.allclose(h, h.T, atol=0, rtol=0) and h.shape == (n, n) and g.shape == (n,) * 4):

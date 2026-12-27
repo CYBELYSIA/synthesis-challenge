@@ -1537,6 +1537,27 @@ BLOCK_ENCODING_METHOD = ("exact structural check of the block: every label's ope
                          "rounding bound and an mpmath recheck")
 
 
+def eightfold_index(n):
+    """The pairs pq (p >= q) and the quartets of the unique (pq|rs) of n orbitals, pq >= rs, in their stored order."""
+    p, q = np.tril_indices(n)
+    a, b = np.tril_indices(len(p))
+    return p, q, a, b
+
+
+def eightfold(values, n):
+    """The (pq|rs) tensor of n orbitals from its unique values, stored with pq >= rs, p >= q and r >= s (row-major
+    lower triangles), each value written to its 8 places."""
+    p, q, a, b = eightfold_index(n)
+    if values.shape != (len(a),):
+        raise RuntimeError(f"{len(values)} unique two-body integrals, not {len(a)} for {n} orbitals")
+    g = np.zeros((n,) * 4)
+    P, Q, R, S = p[a], q[a], p[b], q[b]
+    for i, j, k, l in ((P, Q, R, S), (Q, P, R, S), (P, Q, S, R), (Q, P, S, R)):
+        g[i, j, k, l] = values
+        g[k, l, i, j] = values
+    return g
+
+
 def block_encoding_target(task: dict):
     """The task's Hamiltonian as `block_encoding.Integrals`, from its "target" (inline, or a pinned file)."""
     t = task["target"]
@@ -1548,7 +1569,7 @@ def block_encoding_target(task: dict):
         if sha256_file(path) != t["sha256"]:
             raise RuntimeError(f"{t['path']}: digest does not match the task")
         with np.load(path, allow_pickle=False) as z:
-            h, g = z["one_body"].astype(float), z["two_body"].astype(float)
+            h, g = z["one_body"].astype(float), eightfold(z["two_body_unique"].astype(float), n)
     else:
         raise RuntimeError(f"unknown target form {t['form']!r}")
     if h.shape != (n, n) or g.shape != (n,) * 4 or 2 * n != task["system_qubits"]:

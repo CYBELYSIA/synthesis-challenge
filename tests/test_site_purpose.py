@@ -42,7 +42,7 @@ def evolution(pages):
 
 
 def _fact(page, name):
-    block = page.split("<section class=problem>")[1].split("<details")[0]
+    block = page.split("<section class=problem>")[1].split("<details class=more><summary>Qubit order")[0]
     m = re.search(rf"<dt>{name}</dt><dd>(.*?)</dd>", block, re.S)
     return m and m[1]
 
@@ -64,7 +64,7 @@ def test_every_model_has_a_kind_with_a_text_and_every_text_is_used():
 
 def test_every_page_has_the_purpose_rows_in_order(pages):
     for i, page in evolution(pages):
-        block = page.split("<section class=problem>")[1].split("<details")[0]
+        block = page.split("<section class=problem>")[1].split("<details class=more><summary>Qubit order")[0]
         names = re.findall(r"<dt>([^<]+)</dt>", block)
         assert all(name in names for name in ROWS), i
         assert names.index("Why it matters") < names.index("Where it comes from") < names.index("Why this instance") \

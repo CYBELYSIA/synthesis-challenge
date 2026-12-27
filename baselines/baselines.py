@@ -1845,6 +1845,9 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
         if rec.get("check") == "block-encoding":  # the block-encoding track's own builders
             import be_baselines
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+            if task["system_qubits"] > be_baselines.HEAVY_QUBITS and not ids:  # minutes to write: rebuild it by id
+                print(f"{d.name}: skipped, {task['system_qubits']} system qubits", flush=True)
+                continue
             got = be_baselines.reproduces(task, rec, (d / verify.CIRCUIT_FILE).read_text())
             print(f"{d.name}: {got or 'DIFFERS'}", flush=True)
             bad += [] if got else [d.name]

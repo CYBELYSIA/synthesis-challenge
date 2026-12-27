@@ -55,7 +55,25 @@ PG_DELTA = 1e-6
 def integrals(task):
     t = task["target"]
     n = t["orbitals"]
+    if t["form"] == "integrals-file":
+        target = verify.block_encoding_target(task)
+        return target.h, target.g
     return np.array(t["one_body"]), np.array(t["two_body"]).reshape((n,) * 4)
+
+
+# Larger tasks (FeMoco) take the construction of PR 383 and step 3: the factors whose dropped part is bounded by
+# `truncation` in the Pauli norm are left out (`be_estimates.truncate`), and the outer and inner coins differ.
+HEAVY_QUBITS = 32  # a task past this many system qubits is not rebuilt by default: its recipe takes minutes to write
+
+
+def femoco_factorization(h, g, truncation):
+    import be_estimates as est
+    w, f, U, L, h1 = est.factors(h, g)
+    keep, _ = est.truncate(w, f, L, truncation)
+    keep = keep[np.argsort(-w[keep])]
+    one = h1 + np.einsum("t,t,tpq->pq", w[keep], f[keep].sum(1), L[keep])
+    e, U0 = np.linalg.eigh(one)
+    return e, U0, [(float(w[t]), f[t], U[t]) for t in keep]
 
 
 def declaration(kind, alpha, f0=None, **parameters):
@@ -65,13 +83,16 @@ def declaration(kind, alpha, f0=None, **parameters):
     return dec
 
 
-def build(task, kind, mu, b):
+def build(task, kind, mu, b, mu_in=None, basis_bits=BASIS_BITS, truncation=None, pg_delta=PG_DELTA):
     """(circuit.txt text, declaration) of one construction at one setting."""
     h, g = integrals(task)
     n = len(h)
     if kind == "df-reflected":
-        layout, data, alpha, f0, _ = bw.recipe(h, g, mu, mu, b, BASIS_BITS, pg_delta=PG_DELTA)
-        dec = declaration(kind, alpha, f0, coin_bits=mu, angle_bits=b, basis_bits=BASIS_BITS)
+        fact = None if truncation is None else femoco_factorization(h, g, truncation)
+        layout, data, alpha, f0, _ = bw.recipe(h, g, mu, mu if mu_in is None else mu_in, b, basis_bits,
+                                               pg_delta=pg_delta, factorization=fact)
+        extra = {} if truncation is None else {"inner_coin_bits": mu_in, "truncation": truncation}
+        dec = declaration(kind, alpha, f0, coin_bits=mu, angle_bits=b, basis_bits=basis_bits, **extra)
         return br.dumps(task["id"], dec, layout, data), dec
     if kind == "pauli-lcu":
         c, alpha, _ = df.encode(df.pauli_groups(df.pauli_strings(h, g)), 2 * n, mu, measure=False)
@@ -113,7 +134,8 @@ def submission_id(task, kind):
     return "baseline-be-" + task["id"].split(".", 1)[1].split("-delta")[0].replace("-sto3g", "") + "-" + kind
 
 
-def write(task, kind, mu, b, text, dec, source_revision):
+def write(task, kind, mu, b, text, dec, source_revision, mu_in=None, truncation=None, basis_bits=BASIS_BITS,
+          pg_delta=PG_DELTA):
     sid = submission_id(task, kind)
     d = ROOT / "submissions" / sid
     d.mkdir(parents=True, exist_ok=True)
@@ -126,8 +148,9 @@ def write(task, kind, mu, b, text, dec, source_revision):
         "authors": ["@mathysrennela"], "baseline": True, "method": {"name": name, "tags": tags},
         "recipe": {"script": "baselines/be_baselines.py", "check": "block-encoding", "kind": kind, "coin_bits": mu,
                    **({"angle_bits": b} if b is not None else {}),
-                   **({"basis_bits": BASIS_BITS} if kind == "df-reflected" else {}),
-                   **({"pg_delta": PG_DELTA} if kind != "pauli-lcu" else {}), "alpha": dec["alpha"]},
+                   **({"basis_bits": basis_bits} if kind == "df-reflected" else {}),
+                   **({"inner_coin_bits": mu_in, "truncation": truncation} if truncation is not None else {}),
+                   **({"pg_delta": pg_delta} if kind != "pauli-lcu" else {}), "alpha": dec["alpha"]},
         "artifact": {"kind": verify.CIRCUIT_KIND, "path": verify.CIRCUIT_FILE,
                      "sha256": verify.sha256_bytes(text.encode())},
         "provenance": {"source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
@@ -139,13 +162,19 @@ def write(task, kind, mu, b, text, dec, source_revision):
 
 
 def figures(task, text):
-    """(alpha, T per use, T-depth, logical qubits) of a circuit.txt, counted without the check."""
+    """(alpha, T per use, T-depth, logical qubits) of a circuit.txt, counted without the check (a recipe streamed)."""
     if text.startswith(br.MAGIC + "\n"):
+        import be_staged
         recipe = br.parse(text)
         layout, data = br.read_data(recipe, task["system_qubits"])
-        ops = []
-        roles = br.build(layout, data, ops.append)
-        c, alpha = {**roles, "ops": ops}, recipe["declaration"]["alpha"]
+        items = []
+        roles = br.build(layout, data, items.append, items=True)
+        feed = be_staged.Feed(roles["pg"], roles["n"], [])
+        for op in items:
+            for o in (op[1].ops() if op[0] == "LOOKUP" else [op]):
+                feed.op(o)
+        r = feed.result(roles["n"])
+        return recipe["declaration"]["alpha"], r["t_per_use"], r["t_depth"], r["logical_qubits"]
     else:
         c = be.parse(text)
         alpha = c["declaration"]["alpha"]
@@ -153,20 +182,27 @@ def figures(task, text):
     return alpha, r["t_per_use"], r["t_depth"], r["logical_qubits"]
 
 
+def recipe_extra(rec):
+    """The settings of a larger task's recipe, as `build` takes them."""
+    keys = {"inner_coin_bits": "mu_in", "basis_bits": "basis_bits", "truncation": "truncation", "pg_delta": "pg_delta"}
+    return {v: rec[k] for k, v in keys.items() if k in rec}
+
+
 def reproduces(task, rec, committed):
     """'reproduced' if the recipe rebuilds the file byte for byte; 'reproduced up to rounding' if the bytes differ
     but every ranked figure is the same and alpha agrees to 1e-9. The constructions start from LAPACK
     eigendecompositions and BLAS sums, whose last bits, and eigenvector signs, depend on the machine; the
     figures depend only on the structure. Anything else is None."""
-    text, _ = build(task, rec["kind"], rec["coin_bits"], rec.get("angle_bits"))
+    text, _ = build(task, rec["kind"], rec["coin_bits"], rec.get("angle_bits"), **recipe_extra(rec))
     if text == committed:
         return "reproduced"
     (a0, *f0), (a1, *f1) = figures(task, committed), figures(task, text)
     return "reproduced up to rounding" if f0 == f1 and math.isclose(a0, a1, rel_tol=1e-9) else None
 
 
-def rebuild(ids=None):
-    """Each block-encoding baseline rebuilt from its recipe and compared (`reproduces`)."""
+def rebuild(ids=None, heavy=False):
+    """Each block-encoding baseline rebuilt from its recipe and compared (`reproduces`). A task past HEAVY_QUBITS
+    system qubits only with heavy=True or by id: its recipe takes minutes to write and to count."""
     bad = []
     for d in sorted((ROOT / "submissions").glob("baseline-*")):
         env = json.loads((d / verify.ENVELOPE_FILE).read_text())
@@ -174,6 +210,9 @@ def rebuild(ids=None):
         if rec.get("check") != "block-encoding" or (ids and d.name not in ids):
             continue
         task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+        if task["system_qubits"] > HEAVY_QUBITS and not heavy and not ids:
+            print(f"{d.name}: skipped, {task['system_qubits']} system qubits (--rebuild {d.name} to rebuild it)")
+            continue
         got = reproduces(task, rec, (d / verify.CIRCUIT_FILE).read_text())
         print(f"{d.name}: {got or 'DIFFERS'}", flush=True)
         bad += [] if got else [d.name]

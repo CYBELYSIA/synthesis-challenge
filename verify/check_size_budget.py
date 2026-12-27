@@ -53,7 +53,8 @@ MAX_ENVELOPE_FILE_BYTES = 256 * 1024
 MAX_OTHER_FILE_BYTES = 2_000_000
 # Generous today (about 25 times the baselines); tighten as the board fills.
 SUBMISSIONS_BUDGET_BYTES = 100_000_000
-SUITE_BUDGET_BYTES = 10_000_000
+# 20 MB since 0.17.0: the FeMoco integrals of the block-encoding track take 8.5 MB (the maintainer's decision of 2026-12-27).
+SUITE_BUDGET_BYTES = 20_000_000
 TREE_BUDGET_BYTES = 150_000_000
 
 

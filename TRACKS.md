@@ -4,7 +4,7 @@ Two evolution tracks group the six v0.1 tasks, the two size families and two 100
 
 - **`molecular-evolution`:** Molecular Hamiltonians: many non-local terms with a wide spread of coefficients. These reward term ordering, grouping and the handling of many small terms.
 - **`lattice-evolution`:** Lattice Hamiltonians: few, geometrically local terms. These reward commuting-layer parallelism and the structure of the lattice.
-- **`block-encoding`:** block encodings of molecular Hamiltonians, added in 0.12.0, [below](#the-block-encoding-track-v012).
+- **`block-encoding`:** block encodings of molecular Hamiltonians, added in 0.17.0, [below](#the-block-encoding-track-v017).
 
 Every task and family member asks for e^{−iHt}, or its controlled version with qubit 0 as the control, to ε = 10⁻³.
 
@@ -97,7 +97,7 @@ Each entry's note under [`notes/`](notes/) gives the details, and [`fieldnotes/`
 
 The task files under [`suite/tasks/`](suite/tasks/) are binding, and `suite/tasks/MANIFEST.json` pins them by SHA-256. [`CONTRIBUTING.md`](CONTRIBUTING.md#adding-a-task) says how a task is added.
 
-## The block-encoding track (v0.12)
+## The block-encoding track (v0.17)
 
 A third track, `block-encoding`, ranks block encodings rather than evolutions: α × T per use, T-depth and logical qubits, with a pinned encoding error δ in Hartree and the electron-number shift of [the README](README.md#the-block-encoding-track). [`SUBMIT.md`](SUBMIT.md#entries-for-a-block-encoding-task) has the formats of an entry.
 
@@ -105,3 +105,4 @@ A third track, `block-encoding`, ranks block encodings rather than evolutions: �
 | --- | --- | ---: | ---: | ---: | --- |
 | `block-encoding.h4-chain-sto3g-8q-delta1e-2` | scored | 8 | 4 | 0.01 | H₄: four hydrogens on a line, 1.0 A apart, STO-3G with Löwdin orbitals, spins interleaved under Jordan-Wigner. Block-encode its electronic Hamiltonian on the full space. |
 | `block-encoding.h8-chain-sto3g-16q-delta1e-2` | scored | 16 | 8 | 0.01 | H₈: eight hydrogens on a line, as H₄. |
+| `block-encoding.femoco-reiher-108q-delta1e-2` | scored | 108 | 54 | 0.01 | FeMoco, the iron-molybdenum cofactor of nitrogenase, in the active space of Reiher et al. (arXiv:1605.03590): 54 orbitals and 54 electrons, from the FCIDUMP of Zenodo record 17066718 (CC BY 4.0), committed as `suite/hamiltonians/femoco_reiher_integrals.npz`. Entries are recipes: a gate list of this size would not fit the file cap. |

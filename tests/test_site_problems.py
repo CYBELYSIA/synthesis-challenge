@@ -121,7 +121,7 @@ def test_the_hubbard_family_says_why_it_has_no_public_compiler_entry(board):
         text = _text(site_pages.compiler_reference(FAMILIES[fid], "../"))
         assert "Qiskit" in text and "TKET" in text and "PyZX" in text
         assert "400,000 gates at the 10-qubit member" in text and "the verifier has not checked them" in text
-        assert f"href='../fieldnotes.html#{slug}'" in site_pages.compiler_reference(FAMILIES[fid], "../")
+        assert f"href='../fieldnotes/{slug}.html'" in site_pages.compiler_reference(FAMILIES[fid], "../")
         note = (pathlib.Path(verify.ROOT) / "fieldnotes" / f"{slug}.md").read_text(encoding="utf-8")
         assert fid in note and note.count("no: `10q` over the gate cap") == 3
 
@@ -191,8 +191,8 @@ def pages(board):
 
 
 def _block(page):
-    """The section, without the collapsed part."""
-    return page.split("<section class=problem>")[1].split("</section>")[0].split("<details")[0]
+    """The section, without the collapsed part of qubit order, scenario and terms (the folded background stays in)."""
+    return page.split("<section class=problem>")[1].split("</section>")[0].split("<details class=more><summary>Qubit order")[0]
 
 
 def _text(markup):
@@ -481,7 +481,9 @@ def _ring_entry(i, t_count, *, baseline=False, passed=True, merged_at="2026-12-2
 
 
 def _headline(page):
-    return _text(re.search(r"<p class=note id=headline>(.*?)</p>", page, re.S)[1])
+    """The headline card's text, a space where each tag was."""
+    card = re.search(r"id=headline>(.*?)one instance\.</p></div>", page, re.S)[1]
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", card)).split()).replace(" ,", ",")
 
 
 def test_the_headline_is_the_heisenberg_ring_against_its_paper(board):
@@ -503,27 +505,29 @@ def test_the_headline_is_computed_from_the_board(board):
     page = site_pages.home_page(_with_ring_entries(board, base))
     assert page.index("id=headline") < page.index("class=participate")  # near the top
     text = _headline(page)
-    assert "The best entry here, baseline-ring, is certified at 3,464,707,648 T, 3.57 times that figure, as of 2026-12-25." in text
-    assert "970,090,617 T" in text and "1,352,640,988" in text and "292 times the best entry" in text
-    assert "not certified" in text and "averages over random fields" in text  # the caveat
+    # Three labelled numbers, and a baseline is never called the best entry.
+    assert "Certified here, best on the board (a baseline) 3,464,707,648 T baseline-ring, as of 2026-12-25" in text
+    assert "Their estimate, best formula 970,090,617 T empirical, not certified; the best here is 3.57 times that figure" in text
+    assert "1,352,640,988" in text and "Their proven count, fourth order 1,010,829,937,718 T 292 times the best here" in text
+    assert "averages over random fields" in text and "best entry" not in text  # the caveat
     # A re-tuned baseline about 3% lower, a failed entry far lower and a later entry below the paper: each moves it right.
     retuned = _ring_entry("baseline-ring-retuned", 3_360_000_000, baseline=True)
-    assert "baseline-ring-retuned, is certified at 3,360,000,000 T, 3.46 times" in _headline(
-        site_pages.headline(_with_ring_entries(board, base, retuned)))
+    moved = _headline(site_pages.headline(_with_ring_entries(board, base, retuned)))
+    assert "3,360,000,000 T baseline-ring-retuned" in moved and "3.46 times" in moved
     failed = _ring_entry("broken", 1, passed=False)
-    assert "baseline-ring, is certified" in _headline(site_pages.headline(_with_ring_entries(board, base, failed)))
+    assert "3,464,707,648 T baseline-ring," in _headline(site_pages.headline(_with_ring_entries(board, base, failed)))
     below = _ring_entry("below", 900_000_000, merged_at="2027-01-02T00:00:00Z")
-    assert "below, is certified at 900,000,000 T, 7.2% below it, as of 2027-01-02." in _headline(
-        site_pages.headline(_with_ring_entries(board, base, below)))
+    text = _headline(site_pages.headline(_with_ring_entries(board, base, below)))
+    assert "best entry on the board 900,000,000 T below, as of 2027-01-02" in text and "7.2% below it" in text
     close = _ring_entry("close", 1_000_000_000)
     assert "3.1% above it" in _headline(site_pages.headline(_with_ring_entries(board, base, close)))
     tie = _ring_entry("tie", 3_464_707_648)
-    assert "baseline-ring, is certified" in _headline(site_pages.headline(_with_ring_entries(board, base, tie)))
+    assert "(a baseline) 3,464,707,648 T baseline-ring," in _headline(site_pages.headline(_with_ring_entries(board, base, tie)))
 
 
 def test_the_headline_survives_a_board_without_its_entries_or_its_task(board):
     text = _headline(site_pages.home_page(board))  # no entries at all, and no merge times
-    assert "No entry has passed yet." in text and "is a weaker target" in text and "best entry" not in text
+    assert "No entry has passed yet." in text and "a weaker target" in text and "best here" not in text
     only_failed = _headline(site_pages.headline(_with_ring_entries(board, _ring_entry("broken", 1, passed=False))))
     assert "No entry has passed yet, as of 2026-12-25." in only_failed
     without = {**board, "tasks": {i: tb for i, tb in board["tasks"].items() if i != site_pages.HEADLINE_TASK}}

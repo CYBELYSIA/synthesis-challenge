@@ -19,6 +19,26 @@ Read on 2026-12-24 at `main` commit 439c8f9, suite 0.3.0. Entries merge every da
 
 - **No entry anywhere carries `randomized-product`.** A randomised formula is admitted as one fixed sample (`FAQ.md`, "Submitting"). Its guarantees, such as those of qDRIFT (Campbell, arXiv:1811.08017), hold for the average over samples, while the verifier checks one unitary in the worst-case norm. So one sample is a long shot at these short times, and the items below name it only where many small terms make it plausible.
 
+## Compiler passes of issue 317
+
+https://github.com/unitaryfoundation/synthesis-challenge/issues/317 lists 2024-2025 Hamiltonian-simulation passes that no entry uses. Measured so far:
+
+- **Non-Clifford Fusion** (arXiv:2510.13573) and **halved controlled Trotter steps** (arXiv:2511.13855): `fieldnotes/2026-12-25-ncf-and-controlled-halving-pilots.md`, both behind the frontier.
+- **Group exponentials, one rotation per eigenvalue size** (Mukhopadhyay, Wiebe and Zhang, arXiv:2209.03478; `research/kit/groupexp.py`): `fieldnotes/2026-12-26-group-exponentials-pilot.md`.
+- **T-count rewriters on the frontier circuits** (TOHPE and FastTODD, DOI 10.22331/q-2025-09-16-1860; the ZX searches arXiv:2503.10983 and arXiv:2312.11597; merging before rounding, arXiv:2512.00682): `fieldnotes/2026-12-26-t-count-rewriters-headroom.md`. TODD-type passes find at most 50 dependent parities and would need over 1,000 ancillas; merging rotations takes 4 to 40 T gates off three entries.
+- **Partially randomised formulas** (arXiv:2503.05647): `fieldnotes/2026-12-25-rotation-count-and-randomized-formulas-pilot.md`.
+
+Not tried yet, each with why it may fail:
+
+- **The MCR compiler** (Mori, Hakoshima and Fujii, arXiv:2509.20052): ancilla-free rewrites that commute products of Pauli rotations which do not commute pairwise. May fail: no code was found, and merging, which it extends, leaves 0 to 40 T gates on the frontier circuits.
+- **Kernpiler's partial Trotterization** (Decker et al., arXiv:2504.07214; code at https://github.com/EllaCrane/Kernpiler, not pinned): compile a non-commuting set of terms as one unitary, so fewer steps. May fail: a block of several qubits must then be synthesised to Clifford+T at about 1e-5, which costs more T gates than its rotations; the Heisenberg frontier already applies one bond block as one controlled single-qubit gate.
+- **Second-order orderings beyond Strang** (Lane and Browne, arXiv:2505.04240): recursive and fractional Suzuki decompositions chosen by a local error bound. May fail: the longer decompositions cost exponentially more rotations, and on H₄ and N₂ the frontier passes with fitted angles in one or two steps.
+- **F2, offline reinforcement learning over free-fermionic subroutines** (Decker et al., arXiv:2512.08023): no code found. May fail: it optimises gate count and depth, and the Hubbard and LiH frontiers already use exact free-fermion basis changes.
+- **PHOENIX** (Yang et al., arXiv:2504.03529): May fail: it reduces CNOTs and two-qubit depth, which the board does not rank.
+- **T-depth-optimal circuits for Boolean functions** (Dutta et al., arXiv:2506.01542). May fail: the only Boolean parts of the frontier circuits are the 4-T ANDs and adders of Hamming-weight phasing, whose T-depth is already one or two per gate.
+- **Stochastic Zassenhaus expansions** (Peetz and Narang, arXiv:2501.13922): high-order randomised formulas without ancillas. May fail: one fixed sample is checked in the worst-case norm, and one sample of a partially randomised formula already misses ε by 17 times on H₄.
+- **Variational product formulas from an action principle** (Assi et al., arXiv:2511.15124). May fail: the fitted-angle entries on H₄ and N₂ already fit every angle to the task's exact evolution, which is what its variational parameters approximate; a formula from it would be `instance_specific`.
+
 ## H₄ chain
 
 `molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3`, 8 qubits, up to 4 ancillas.
@@ -60,7 +80,7 @@ Closed or measured: `fieldnotes/2026-12-24-baseline-headroom.md` (words alone le
 
 Open:
 
-- **Hamming-weight phasing of the many equal-size terms** (Kivlichan et al., arXiv:1902.10673). May fail: the 2-ancilla cell's cap of 730 dense ops is below the 1,406 to 1,446 that the general layered baselines need, so a second ancilla may be out of reach (`fieldnotes/2026-12-24-baseline-headroom.md`).
+- **Hamming-weight phasing of the many equal-size terms** (Kivlichan et al., arXiv:1902.10673). May fail: the 2-ancilla cell's cap of 680 dense ops (730 before suite 0.13.0) is below the 1,406 to 1,446 that the general layered baselines need, so a second ancilla may be out of reach (`fieldnotes/2026-12-24-baseline-headroom.md`).
 - **A composite formula for the over 100 small terms** (Hagan and Wiebe, arXiv:2206.06409). May fail: the baselines are already two-rate, and only one fixed sample can be filed.
 - **A product formula chosen from a catalogue** (Morales et al., arXiv:2210.15817). May fail: at 2 steps, rounding the step count decides more than the formula's order (`fieldnotes/2026-12-22-v02-size-scaling.md`).
 

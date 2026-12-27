@@ -1,0 +1,32 @@
+{
+ "id": "block-encoding.femoco-reiher-108q-delta1e-2",
+ "suite_version": "0.17.0",
+ "track": "block-encoding",
+ "role": "scored",
+ "description": "FeMoco, the iron-molybdenum cofactor of nitrogenase, in the active space of Reiher et al. (arXiv:1605.03590): 54 spatial orbitals and 54 electrons, 108 spin-orbitals (Jordan-Wigner, spins interleaved), from the FCIDUMP of Zenodo record 17066718 (CC BY 4.0). Block-encode H, its electronic part, within delta = 0.01 Ha on the full space; alpha x T per use is ranked.",
+ "scenario": "The headline instance of fault-tolerant chemistry estimates (Reiher et al.; von Burg et al.; Lee et al.), with delta the operator-error budget of the pilots of issue 381.",
+ "model": "femoco_reiher",
+ "hamiltonian_source": "suite/hamiltonians/femoco_reiher_integrals.npz",
+ "system_qubits": 108,
+ "electrons": 54,
+ "delta": 0.01,
+ "qpe": {
+  "target_accuracy": 0.0016
+ },
+ "shift": {
+  "polynomial": true,
+  "one_body": true
+ },
+ "max_qubits": 20000,
+ "max_operations": 400000000,
+ "max_label_bits": 21,
+ "target_coefficient_l1": 10062.7746690504,
+ "target": {
+  "form": "integrals-file",
+  "orbitals": 54,
+  "constant": 0.0,
+  "traceless": true,
+  "path": "suite/hamiltonians/femoco_reiher_integrals.npz",
+  "sha256": "6f86e9065822e9199d7b0ee6e15853db3458c11a3f7e23d87dd36c937ced0107"
+ }
+}

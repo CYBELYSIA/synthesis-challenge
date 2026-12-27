@@ -281,3 +281,25 @@ def test_a_task_refuses_a_shift_it_does_not_allow():
     with pytest.raises(be.Refused, match="no f1 N"):
         be.task_shift(dec, task)
     assert be.task_shift({"shift": {"f": [0.1, 0, 0], "f_at_electrons": 0.1}}, task)["value"] == 0.1
+
+
+def test_the_unique_two_body_integrals_expand_to_the_eightfold_tensor():
+    import verify
+    rng = np.random.default_rng(8)
+    n = 5
+    g = rng.normal(size=(n,) * 4)
+    for perm in ((1, 0, 2, 3), (0, 1, 3, 2), (2, 3, 0, 1)):
+        g = (g + g.transpose(perm)) / 2
+    p, q, a, b = verify.eightfold_index(n)
+    assert len(a) == (n * (n + 1) // 2) * (n * (n + 1) // 2 + 1) // 2
+    assert np.array_equal(verify.eightfold(g[p[a], q[a], p[b], q[b]], n), g)
+    with pytest.raises(RuntimeError, match="unique two-body"):
+        verify.eightfold(np.zeros(3), n)
+
+
+def test_the_femoco_target_is_the_reiher_active_space():
+    import verify
+    task, _ = verify.load_task("block-encoding.femoco-reiher-108q-delta1e-2")
+    t = verify.block_encoding_target(task)
+    assert t.h.shape == (54, 54) and t.g.shape == (54,) * 4 and task["electrons"] == 54
+    assert np.array_equal(t.h, t.h.T) and np.array_equal(t.g, t.g.transpose(2, 3, 0, 1))

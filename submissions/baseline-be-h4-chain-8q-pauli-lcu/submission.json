@@ -1,10 +1,10 @@
 {
  "schema_version": "0.1.0",
  "challenge_id": "ft.block-synthesis",
- "challenge_version": "0.12.0",
+ "challenge_version": "0.17.0",
  "track_id": "block-encoding",
  "task_ids": [
-  "block-encoding.h4-chain-sto3g-8q-delta1e-2@0.12.0"
+  "block-encoding.h4-chain-sto3g-8q-delta1e-2@0.17.0"
  ],
  "submission_id": "baseline-be-h4-chain-8q-pauli-lcu",
  "authors": [
