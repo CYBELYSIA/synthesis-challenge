@@ -60,7 +60,7 @@ RUNTIME = ("python", "machine", "numpy", "scipy")
 # is read on every path for its magic line, the kind of a parsed formula and the class of one, mixtures.py for the
 # class of a mixture. On a path that does not run the module, the key holds those names' values, not the file.
 PATH_MODULES = {
-    "verify/certified.py": ("MAGIC", "KIND", "Formula"),
+    "verify/certified.py": ("MAGIC", "MAGICS", "KIND", "Formula"),
     "verify/mixtures.py": ("Mixture",),
 }
 
@@ -241,8 +241,9 @@ def _scope(sid, env_raw, circuits, ctx):
         tasks[tid] = {"manifest": ctx.manifest_tasks.get(tid), "sha256": _sha(raw) if raw is not None else None}
         bound |= task.get("check") == "bound"
         mixed |= bool(task.get("mixtures"))
-    magic = verify.certified.MAGIC.encode("ascii") + b"\n"
-    certified = bound or any(c.startswith(magic) for c in circuits.values())
+    # Either formula format (synthesis-formula 1, or 2 with local blocks) runs certified.py, on any task.
+    magics = tuple(m.encode("ascii") + b"\n" for m in verify.certified.MAGICS)
+    certified = bound or any(c.startswith(magics) for c in circuits.values())
     return {"env": env, "task_ids": task_ids, "family_id": family_id, "tasks": tasks,
             "runs": {"verify/certified.py": certified,
                      # certified.py imports mixtures.py, and parses the mixtures of a formula with it

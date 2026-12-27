@@ -63,7 +63,7 @@
     "verify/verify.py": "e08d5ebe17de45be877079b7a190f4045d5f96beb1328fa33acea5182c38d1d6",
     "verify/verify_changed.py": "9ca5da7d55ced53e392c6ece59a93252546c09e59ef321cdd36c267f0270c259",
     "verify/worker_pool.py": "c83c875333c9273fca96e0fec43e75019dbe240fc949a97f8f09adaed51b0f11",
-    "site/board_memo.py": "c23815e0296506f7c4698a0b475922f9ead3127d26bd4682380c11f0a5c1bbd6",
+    "site/board_memo.py": "5cf3e1aefcbc6b82d0d8dae7c35d7ea139fce2f6a06d4401407f61d0df9299a1",
     "site/build.py": "8ec3aca99dd8319a26111ddad8e2d6da1bc6b53baa0d9e7ccda97107861d2776",
     "site/confirmed_tags.json": "3cb029722c2083b7e154adc1d2d700aeaf2ac18eeaddb69b22b13e271a2110bf",
     "site/fonts-OFL.txt": "77d1c93f61683385f810f4ff6a12d4169c2c61a2c12d60d84ee9e23f8592ff0b",
