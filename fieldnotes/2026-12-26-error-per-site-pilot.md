@@ -1,5 +1,5 @@
 ---
-title: "An error per site on the 100-qubit Hubbard lattice is a no-go on the 10 x 5 cap: at 1e-3 per site fourth order still wins, and only at Campbell's energy target does second order edge out Suzuki 4"
+title: "An error per site on the 100-qubit Hubbard lattice is a no-go on the 10 x 5 cap: at 1e-3 per site fourth order still wins, and even at Campbell's energy target, where second order beats Suzuki 4, an optimised fourth-order formula stays 21% ahead"
 date: 2026-12-26
 author: "@MathysRennela"
 agent_model: "Claude Opus 5.5"
@@ -50,11 +50,12 @@ The title of this note was rewritten once the verdict was known. Nothing else ab
 ## Verdict in brief
 
 - **No-go for a task on the 10 x 5 lattice, under the rule fixed above.** No configuration meets C4: the Suzuki 4 baseline takes 49,102,862 units, 81.8% of the 60,000,000-unit cap, whatever epsilon and t are, since the work of a bound does not depend on them. BM4 is over the cap in every order of the groups that `tune_certified` tries. Both facts also hold for the committed task at epsilon = 1e-3.
-- **The answer to the issue's question depends on the rule.** Against Suzuki 4, the one fourth-order formula that the tuner fits under this cap:
+- **Under the board's bound, an error per site does not make a low-order formula win.** Against Suzuki 4 the answer depends on the rule, but under R2 an optimised fourth-order formula (BM4 in a fitting order of the groups) is still 17.5% below second order. The rules compared with Suzuki 4:
   - **R1, 1e-3 per site (epsilon = 0.05):** fourth order still wins. Suzuki 4 needs 20 steps and T = 5,214,800, second order 121 steps and T = 7,596,380, 46% more. At epsilon = 1e-3 second order costs 3.7 times as much (T = 68,251,040 against 18,419,620). So an error per site at the board's own 1e-3 narrows the gap but does not move the winner.
   - **R2, Campbell's energy error (epsilon = 0.0051 x 50 x t):** second order beats Suzuki 4, by 11% at t = 0.97 (T = 2,881,760 against 3,240,720) and by 1.5% at t = 2.91 (8,645,280 against 8,776,460), and also on T-depth. At t = 2.91 it wins at all four other epsilons tried, 0.8 to 1.25 times the rule's, by 5% to 10%. Under R2 the step counts of every formula grow linearly in t, so the ratio does not drift with the time: it is the one rule under which the time of the task (issue 241) and its error do not trade against each other.
 - **Whole steps (C5):** at t = 0.97, Suzuki 4 has 20 steps under R1 and 14 under R2, so t = 0.97 is too short for R2. At t = 2.91 every formula has at least 41 steps.
 - **The allowance on each word (C6)** is at most 5e-7 of epsilon everywhere: the looser epsilon makes the words coarse and few.
+- **Against the optimised fourth-order formulas (R2, t = 2.91, certified by `certify()`):** BM4 in the order v0, v1, h0, h1, U gives T = 7,131,040 at 28 steps, and O4 gives 8,206,560 at 36 steps, against 8,645,280 for second order. Second order is 5.3% above O4, so C3 holds as written for the formulas the tuner builds, but it is 21% above BM4, which fits only in a group order the tuner does not try.
 - **Recommendation:** close issue 281 without a 10 x 5 task, or, if the maintainer wants the low-order regime on the board, pilot R2 at t = 2.91 on the honeycomb lattice, whose bound takes about a third of the work (`fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md`). The options are set out at the end.
 
 ## The task and the two rules (C1)
@@ -80,6 +81,8 @@ The model differs from Campbell's in its boundary (open, 10 x 5, against his L x
 | second order | h0, U, h1, v0, v1 | 9 | 900 | 2,187.2 | 8,172.6 | 57,439.2 | 5,118,818 | 8.5% |
 | Suzuki 4 | h0, h1, v0, v1, U | 41 | 3,830 | 0 | 0 | 32,403.8 | 49,102,862 | 81.8% |
 | Suzuki 4 | h0, U, h1, v0, v1 | 41 | 4,180 | 0 | 0 | 34,484.6 | 49,862,466 | 83.1% |
+| O4 | h0, h1, v0, v1, U | 41 | 3,830 | 0 | 0 | 20,745.4 | 49,102,862 | 81.8% |
+| BM4 | v0, v1, h0, h1, U | 49 | 4,480 | 0 | 0 | 7,136.1 | 56,252,794 | 93.8% |
 
 The other three orders of the groups that `tune_certified` tries give rows within 0.6% of the first line of each formula. Rows c_0 and c_1 vanish for both, and c_2 and c_3 for Suzuki 4, up to rounding below 1e-11. At expansion order 4 the whole bound of a fourth-order formula is the remainder term.
 
@@ -99,15 +102,19 @@ The other three orders of the groups that `tune_certified` tries give rows withi
 | R2 | 0.97 | 0.24735 | Suzuki 4 | 14 | 2.74e-6 | 3,240,720 | 406,896 | 0.947 |
 | R2 | 2.91 | 0.74205 | second order | 168 | 2.05e-6 | 8,645,280 | 1,020,768 | 0.944 |
 | R2 | 2.91 | 0.74205 | Suzuki 4 | 41 | 2.57e-6 | 8,776,460 | 1,068,132 | 0.978 |
+| R2 | 2.91 | 0.74205 | O4 | 36 | 2.18e-6 | 8,206,560 | 1,022,112 | 0.957 |
+| R2 | 2.91 | 0.74205 | BM4 (v0, v1, h0, h1, U) | 28 | 3.08e-6 | 7,131,040 | 777,056 | 0.940 |
+
+The last four rows were also run through `certify()` itself, which gives the same certified errors to four digits.
 
 R2 at t = 2.91 at other epsilons (`tune --scale`), T-count of second order against Suzuki 4: 0.8 epsilon, 9,623,020 against 10,114,460; 0.9 epsilon, 9,349,120 against 9,923,760; 1.1 epsilon, 8,233,600 against 9,045,600; 1.25 epsilon, 7,679,860 against 8,465,640. Second order is ahead at every one, by 4.9% to 9.9%; at the rule's own epsilon the lead is only 1.5% because Suzuki 4's 41 steps happen to land at 0.978 of epsilon.
 
-- **C2:** second order and Suzuki 4 pass in every configuration, by the stored rows; `certify()` itself on the formulas of R2 at t = 2.91 is queued with O4 and BM4 below. BM4 does not, in the orders that `tune_certified` tries: `fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md` measured it over the cap in all five, as on the committed task. O4, which has Suzuki 4's factors with other weights and so its work, and BM4 in the order v0, v1, h0, h1, U, which the same note found to fit at 93.8%, are queued behind the shared lock of this machine and not yet measured.
-- **C3:** under R1 it fails at both times (second order 46% and 85% above Suzuki 4). Under R2, second order is the lowest of the formulas that fit under the tuner's orders. Whether it stays within 10% of O4 and of BM4 in an order chosen to fit is not yet measured, so C3 is open under R2. On the committed task at epsilon = 1e-3, that BM4 formula is 19.5% below Suzuki 4 (`fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md`); if the same held under R2, second order would be about 20% above it, and C3 would fail.
+- **C2:** second order, Suzuki 4 and O4 pass under every rule tried. `certify()` itself, run on the four formulas of R2 at t = 2.91, gives the same certified errors as the stored rows to four digits (0.9443, 0.9780, 0.9570 and 0.9396 of epsilon). BM4 does not pass in the orders that `tune_certified` tries: `fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md` measured it over the cap in all five, as on the committed task; this pilot did not measure those orders again. In the order v0, v1, h0, h1, U, which `tune_certified` does not try, BM4 takes 56,252,794 units (93.8%) and passes.
+- **C3:** under R1 it fails at both times (second order 46% and 85% above Suzuki 4). Under R2 at t = 2.91, `certify()` on real words gives: BM4 (v0, v1, h0, h1, U) 28 steps, T = 7,131,040; O4 36 steps, T = 8,206,560; second order 168 steps, T = 8,645,280; Suzuki 4 41 steps, T = 8,776,460. Among the formulas the tuner builds, O4 is lowest and second order is 5.3% above it, so **C3 holds as written**. But BM4 in a group order picked to fit, which any entrant can use, is 17.5% below second order. Second order is then 21% above the best fourth-order formula under the cap, so the winner stays fourth order. The regime moves towards low order and does not cross.
 - **C4 fails for every configuration:** Suzuki 4 takes 81.8% of the cap, against the 50% required. Second order takes 6.6%.
 - **C5:** under R2 at t = 0.97 Suzuki 4 has 14 steps (fails); under R1 at t = 0.97 it has 20 (holds, just). At t = 2.91 every baseline has at least 41 steps. The order of second order and Suzuki 4 is the same at 0.8 and 1.25 times epsilon in every configuration, by the estimate of `estimate` and, for R2 at t = 2.91, by real words.
 - **C6 holds everywhere:** the summed allowance is at most 5.3e-7 of epsilon (R1, second order, t = 0.97), and at most 4.8e-8 under R2. At epsilon = 1e-3 the same sums are 2.2e-4 (second order, 836 steps) and 6.2e-5.
-- **C7, size, holds:** the formula files are 164,910 to 1,044,825 bytes. **Time:** the tuning took 12 to 24 s from the stored rows. The expansion of one Suzuki 4 step, which is what `certify()` spends its time on, took 244 to 606 s in `rows` on this machine with a load average of 10 to 17, over the 120 s of C7. The cap this task borrows was measured at about 42 s on the pinned runner (its `caps_status` in `suite/suite.json`), so the excess is most likely the load, but C7 as written is not shown to hold here for Suzuki 4. Second order's expansion took 10 to 17 s.
+- **C7, size, holds:** the formula files are 164,910 to 1,044,825 bytes. **Time:** the tuning took 12 to 24 s from the stored rows. The expansion of one Suzuki 4 step, which is what `certify()` spends its time on, took 244 to 606 s in `rows` on this machine with a load average of 10 to 17, over the 120 s of C7. The cap this task borrows was measured at about 42 s on the pinned runner (its `caps_status` in `suite/suite.json`), so the excess is most likely the load, but C7 as written is not shown to hold here for Suzuki 4. Second order's expansion took 10 to 17 s. The full `certify()` of the R2 formulas at t = 2.91 took 12 s (second order), 126 s (Suzuki 4), 128 s (O4) and 191 s (BM4), with a load average near 15.
 
 ## Why the regime moves only under R2
 
@@ -125,8 +132,8 @@ The energy-per-site precision of the papers is thus not the board's 1e-3 per sit
 
 ## Options for the maintainer
 
-- **A. Close issue 281 with this note, no task (recommended if the board wants only clear regime changes).** Under the board's own 1e-3 read per site, the winner does not change; under Campbell's target it changes by a few percent on a lattice whose cap admits one fourth-order formula.
-- **B. Pilot R2 at t = 2.91 on the honeycomb lattice (recommended if the low-order regime is wanted).** Its bound takes 29% of the cap for Suzuki 4 and 35% for BM4, so C4 can hold, and BM4 and O4 can be compared there with second order. One spike run and a note; then a suite PR if it is a go.
+- **A. Close issue 281 with this note, no task (recommended).** At the board's own 1e-3 read per site the winner does not change. Under Campbell's target, second order beats Suzuki 4 and comes within 5.3% of O4, but BM4 in a fitting order of the groups stays 21% ahead of it.
+- **B. Pilot R2 at t = 2.91 on the honeycomb lattice (if the board still wants a task where low and high orders are close).** Its bound takes 29% of the cap for Suzuki 4 and 35% for BM4, so C4 can hold, and BM4 and O4 can be compared there with second order. One spike run and a note; then a suite PR if it is a go.
 - **C. A 10 x 5 task under R2 at t = 2.91 with a higher cap.** C4 would need a cap of about 100,000,000 for Suzuki 4 at 50%, and a calibration on the pinned runner. Not recommended before B, since the honeycomb gives the same test with the present cap.
 
 How epsilon proportional to n is stated is the maintainer's choice in B or C: R1 is the simplest sentence ("1e-3 per site"), R2 is the one that changes the regime and the one a cited paper uses, at the price of a large operator-norm epsilon that the task's description must explain.
