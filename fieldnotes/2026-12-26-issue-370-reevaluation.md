@@ -49,11 +49,25 @@ Every T-count, T-depth, error and work figure comes from `verify/certified.py`; 
 
 ## Verdicts in brief
 
-<!-- R1 P1 P5 P6 pending -->
+- **R1, the Schwinger cap; P5, Hubbard at U = 8; P6, the cubic Heisenberg lattice: not yet measured.** They need the heavy lock, which other jobs held for the whole of this round; the runs are queued, and this note will be completed when they return. Nothing in this section depends on them.
+- **P1, Ising at the QDK sample's values: C3 and C4 hold by the bound's rows; C2, C5 and C6 wait for the tuning, queued with R1.** Suzuki 4 needs about 1,800 steps and BM4 about 850, at 6% to 8% of the cap (table below).
 - **R2, BeH2 with one step: settled by the maintainers.** Suite 0.7.0 added it (https://github.com/unitaryfoundation/synthesis-challenge/pull/378) with the step criterion missed, since several scored tasks already have leaders at one or two steps. No measurement is needed. For later pilots it means that a task whose cheapest circuits take one step is not refused for that alone, provided what it ranks is then said in its text (there: the order of the groups and how one step is compiled). This note's own C4 is about the bound tasks, where one step of a baseline is a large share of a T-count in the millions, and is kept.
 - **P2, periodic Ising 10 x 10 at t = 0.4: no-go on C4.** It fits with much room (BM4 at 10.6% of the cap), but BM4 needs only 8 to 9 steps.
 - **P3, triangular Ising 10 x 10 at t = 0.4: no-go on C4.** Suzuki 4 needs 22 steps, BM4 10, at 35% and 44% of the cap.
 - **P4, cubic Ising 5 x 5 x 4 at t = 0.4: no-go on C4.** Suzuki 4 needs 20 steps, BM4 9 to 10, at 25% and 31% of the cap.
+
+## Ising at J = g = 1 and t = 30 (P1), the rows only
+
+`work --case tfim-qdk --order 4 bm4 --middle 0 1`, expansion order 6:
+
+| formula | middle group | factors | rotations a step | work | of 60M | steps | steps, 95% | T estimate |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Suzuki 4 | ZZ | 11 | 1,500 | 3,498,384 | 5.8% | 1,859 | 1,883 | 335M |
+| Suzuki 4 | X | 11 | 1,580 | 3,674,480 | 6.1% | 1,783 | 1,805 | 339M |
+| BM4 | ZZ | 13 | 1,780 | 4,370,568 | 7.3% | 840 | 850 | 174M |
+| BM4 | X | 13 | 1,860 | 4,546,664 | 7.6% | 859 | 870 | 187M |
+
+The work does not depend on t, so it is the board's square lattice's at another field; the room is large. At about 1.5 to 2.8 million rotations, the allowance on each word (C5) is near the 0.1% of epsilon that the Schwinger t = 14 baselines met with 1.8 to 2.6 million; the tuning will say which side it falls.
 
 ## The three Ising lattices at t = 0.4 (P2, P3, P4)
 

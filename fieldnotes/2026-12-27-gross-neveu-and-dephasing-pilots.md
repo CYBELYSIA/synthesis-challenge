@@ -47,6 +47,10 @@ Verdict: go if DE-a says yes; it is then qualified by DE-c, since the suite chan
 
 Every figure is from the script; the title of this note will be rewritten once the verdicts are known, and nothing else above this line changes after the first commit.
 
+## Gross-Neveu (GN): not yet measured
+
+One 8-qubit tuning finished before the rest was moved under the heavy lock: the board's `trotter2-gridsynth` baseline passes at 8 steps, T = 23,380, T-depth 11,284, error 9.25e-4, 59,651 gates (15% of the cap) and 671 dense ops (12% of 5,500). The other tunings at 8 and 12 qubits, the 12-qubit census and the 100-qubit bound are queued; this note will be completed when they return.
+
 ## Dephasing (DE): no-go, the ranking collapses to the unitary one
 
 **One change of method, made after the criteria and before any dephasing figure:** cvxpy could not set up the SDP at 4 qubits (it asked for 2.2 TB while compiling the 256 x 256 Choi block). Half the diamond norm is instead taken from an input optimised by alternating maximisation (`half_diamond_search`), which is a lower bound at every iterate. It was checked against the SDP and the closed form before use: on 2 qubits it matches the SDP to within 3e-9 absolute on three unitary pairs and two channel pairs (the SDP itself matches the closed form to 1.5e-9), and on 4 qubits it is within 4e-6 relative of the closed form on two unitary pairs. Beside it, the script reports a lower bound from the maximally entangled input and an upper bound from the Jordan decomposition of the Choi matrix (a feasible point of the SDP's dual); they are a factor of 1.7 to 2.3 apart and bracket every searched value. Step counts below use the searched value; the brackets are in the results file.
