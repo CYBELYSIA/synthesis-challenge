@@ -365,6 +365,21 @@
    "t": 0.38,
    "epsilon": 0.001
   },
+  "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3": {
+   "sha256": "be1bc5f4f4f644e175052532f06f98a0fe626f5e0a355d55bc09c0d4b4a9225d",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "target_qubits": 8,
+   "max_ancillas": 0,
+   "max_gates": 400000,
+   "max_dense_ops": 100000,
+   "target": "time-ordered",
+   "num_terms": 29,
+   "t": 8.0,
+   "epsilon": 0.001,
+   "identity_circuit_error": 1.9192245616,
+   "target_error_bound": 3.9e-12
+  },
   "lattice-evolution.heisenberg-chain-4q-t0.4-eps1e-3": {
    "sha256": "83c343ffcf073bf0b7849d9389ea7ac2d50605e248e2b456ad1ff0445c1788e2",
    "track": "lattice-evolution",

@@ -21,8 +21,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUITE_DIR = ROOT / "suite"
 SUITE = json.loads((SUITE_DIR / "suite.json").read_text())
 # Tasks whose unitary is simulated. The others are checked by a bound (tests/test_certified.py).
-SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound"]
-BOUND = {t["id"] for t in SUITE["tasks"]} - {t["id"] for t in SIMULATED}
+# A driven task (verify/time_ordered.py) is simulated too, but has no e^{-iHt}: tests/test_time_ordered.py covers it.
+DRIVEN = {t["id"] for t in SUITE["tasks"] if "integrator" in t}  # the task file says "target": "time-ordered"
+SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound" and t["id"] not in DRIVEN]
+BOUND = {t["id"] for t in SUITE["tasks"] if t.get("check") == "bound"}
 SMOKE = hostile.SMOKE
 BASELINE_DIRS = sorted(d for d in (ROOT / "submissions").glob("*/")
                        if (d / "submission.json").is_file()
@@ -105,6 +107,10 @@ def test_manifest_integrity_reference_check_and_identity_floor():
             # Ancillas only for the local blocks of verify/certified.py: 50 at 100 qubits (suite 0.16.0), none at 36.
             assert task["max_ancillas"] == (50 if task["target_qubits"] == 100 else 0)
             assert task["max_terms"] > 0 and task["max_work"] > 0
+            continue
+        if tid in DRIVEN:
+            assert meta["target_error_bound"] == task["target_error_bound"] <= SUITE["numerical_margin"]["floor"] / 10
+            assert task["identity_circuit_error"] >= floor
             continue
         assert meta["expm_vs_eigh_below"] == (1e-11 if tid in members else 1e-12)
         assert 10 * meta["expm_vs_eigh_below"] <= SUITE["numerical_margin"]["floor"]
@@ -1064,6 +1070,13 @@ def test_baseline_submissions_verify_and_fit_their_caps(baseline_receipts):
             continue
         assert r["dense_ops"] <= verify.dense_op_cap(task, r["resources"]["ancillas"]), d.name
         rec = env["recipe"]
+        if task["id"] in DRIVEN:  # baselines/driven.py, which names its own
+            import driven
+            assert rec["script"] == "baselines/driven.py" and rec["variant"] in driven.VARIANTS.values()
+            order = next(o for o, v in driven.VARIANTS.items() if v == rec["variant"])
+            assert d.name == driven.baseline_id(task, order)
+            assert r["error"]["achieved_error"] <= baselines.MAX_ERROR_OVER_EPSILON * task["epsilon"], d.name
+            continue
         assert d.name == (baselines.baseline_id(task["id"], rec["variant"]) if "variant" in rec else
                           baselines.layered_baseline_id(task, rec["grouping"], rec["ancillas"]))
         assert env["recipe"]["max_error_over_epsilon"] == baselines.MAX_ERROR_OVER_EPSILON

@@ -99,6 +99,7 @@ class Graph:
 # drawn by lattice_svg instead, with a box and two numbered qubits a site.
 GRAPHS = (
     ("heisenberg_ring", Graph(name="a ring", layout="ring")),
+    ("driven_heisenberg", Graph(name="a row", layout="row")),
     ("heisenberg_grid", Graph(name="a 6 \u00d7 6 grid", layout="grid", shape=(6, 6))),
     ("heisenberg", Graph(name="a row", layout="row")),
     ("ising_mixed_chain", Graph(name="a row", layout="row")),

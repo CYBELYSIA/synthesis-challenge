@@ -43,6 +43,9 @@ formula over the task's own terms, expanded to the highest order, until it
 reaches the draft cap, and times that. It reports the work a second buys and
 the cap that fits --bound-budget with 20% to spare.
 
+A task with "target": "time-ordered" adds the time its target takes to integrate (verify/time_ordered.py) to the
+error computation, since the verifier integrates it once per run.
+
 A task with "mixtures": true adds the work of its mixtures (verify/mixtures.py): the 2x2 product of every letter of
 every element, and per mixture its polar factor and its delta. On a simulated task every letter counts towards the
 gate cap and every mixture sits in a dense op, so the worst case adds the gate cap times the cost of a letter and
@@ -385,7 +388,10 @@ def main(argv=None):
                   f"{seconds:.1f} s at the cap | cap within {args.bound_budget:g} s, with 20% to spare: {fits} "
                   f"(draft {task['max_work']}: {'fits' if seconds <= args.bound_budget else 'DOES NOT FIT'})", flush=True)
             continue
+        t_target = time.perf_counter()
         U = verify.target_unitary(task)
+        # A driven task's target is integrated in time (verify/time_ordered.py), once per verification: that counts.
+        t_target = time.perf_counter() - t_target if task.get("target") == "time-ordered" else 0.0
         caps = task["max_dense_ops"]
         # One dense-op cap is measured at full width; a list has one cap per ancilla count.
         widths = [(task["max_ancillas"], caps)] if isinstance(caps, int) else list(enumerate(caps))
@@ -393,7 +399,7 @@ def main(argv=None):
         entries = entry_dense_ops(task["id"])
         for n_anc, draft in widths:
             n = task["target_qubits"] + n_anc
-            t_base = _error_seconds(task, U, n)
+            t_base = _error_seconds(task, U, n) + t_target
             t_mono, c_mono = _sim_seconds(n, task["target_qubits"], monomial_stream(task, n, args.monomial_sample))
             assert c_mono["dense_ops"] == 0
             t_dense, c_dense = _sim_seconds(n, task["target_qubits"], dense_stream(task, n, args.dense_sample))

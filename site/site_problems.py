@@ -73,9 +73,17 @@ def follows_spectral_rule(task):
     return float(f"{math.pi * task['t'] / spread_t:.2g}") == task["t"]
 
 
+def driven(task):
+    """Whether the task's Hamiltonian changes with time, so that its target is a time-ordered exponential."""
+    return task.get("target") == "time-ordered"
+
+
 def terms(task):
-    """The task's Pauli terms without the identity, and the identity's coefficient or None."""
-    rest = [(p, c) for p, c in task["terms"] if set(p) != {"I"}]
+    """The task's Pauli terms without the identity, and the identity's coefficient or None.
+
+    A driven string counts once, at its amplitude: its coefficient is that times a cosine of the time.
+    """
+    rest = [(p, c) for p, c in task["terms"] if set(p) != {"I"}] + [(p, a) for p, a, _, _ in task.get("drive", [])]
     identity = [c for p, c in task["terms"] if set(p) == {"I"}]
     return rest, (identity[0] if identity else None)
 
@@ -108,10 +116,13 @@ def qubit_order(task):
 
 
 EVOLUTION = "e<sup>&minus;iHt</sup>"
+TIME_ORDERED = "&#x1D4AF; exp(&minus;i &int;<sub>0</sub><sup>t</sup> H(s) ds)"
 
 
 def target(task):
     """The operator U an entry has to implement."""
+    if driven(task):
+        return TIME_ORDERED
     if task["controlled"]:
         return f"|0&#10217;&#10216;0| &otimes; I + |1&#10217;&#10216;1| &otimes; {EVOLUTION}"
     return EVOLUTION
@@ -132,7 +143,10 @@ def pass_condition(task):
             f"{task['epsilon']}</span>, where C is your circuit, U = {target(task)}"
             + (", |0&#10217; is the state its ancillas start and end in" if clean else "")
             + ", &#8214;&middot;&#8214; is the spectral norm (the worst case over input states), and m is the verifier's small "
-              "allowance for rounding.")
+              "allowance for rounding."
+            + (f" &#x1D4AF; orders the evolution in time, and the verifier integrates it with a proven bound on the truncation and "
+               f"a stated estimate of the rounding, together under {task['target_error_bound']:g}, far inside m."
+               if driven(task) else ""))
 
 
 def source_note(task, rel=""):
@@ -161,11 +175,20 @@ def evolution_times(board):
         times = sorted({m["task"]["t"] for f in families for m in f["members"]})
         out.append("<p>The size families do not follow that rule. All members of a family share one time, so that its figures "
                    f"at two sizes differ only through the system: t = {' or '.join(map(str, times))}.</p>")
+    if drives := [t for tb in board["tasks"].values() if driven(t := tb["task"])]:
+        out.append("<p>Nor do the tasks whose Hamiltonian changes with time, which has no one spectrum: "
+                   + _and([f"t = {t['t']} for the {DRIVEN_MODEL_NAME.get(t['model'], t['id'])}" for t in drives]) + ".</p>")
     if bound:
         out.append("<p>Nor do the tasks checked by a bound, whose spectrum cannot be computed. Their times are "
                    + _and([f"t = {t['t']} for the {BOUND_MODEL_NAME.get(t['model'], t['id'])}" for t in bound])
                    + ".</p>")
     return "".join(out)
+
+
+# What the Rules page calls each model whose Hamiltonian changes with time, after "the".
+DRIVEN_MODEL_NAME = {
+    "driven_heisenberg_chain": "driven Heisenberg chain, t = n as in the benchmark of Casares et al.",
+}
 
 
 # What the Rules page calls each model checked by a bound, after "the".
@@ -310,6 +333,17 @@ def _spin_example(task):
             f"probability {_probability(at[0])}, {_and(parts)}.")
 
 
+def _driven_spin_example(task):
+    """As _spin_example, from a column of the verifier's own time-ordered target."""
+    import verify
+    n = task["system_qubits"]
+    column = np.abs(np.asarray(verify.target_unitary(task))[:, 1 << (n - 1)]) ** 2
+    at = {q: float(column[1 << (n - 1 - q)]) for q in range(n)}
+    parts = [f"at site {i} with {_probability(p)}" for i, p in sorted(at.items()) if i and p >= 0.0005]
+    return (f"All spins start up except the one at site 0. After the drive the flipped spin is still there with "
+            f"probability {_probability(at[0])}, {_and(parts)}.")
+
+
 def _molecule_example(electrons, where):
     def example(task):
         n = task["system_qubits"]
@@ -445,6 +479,25 @@ PROBLEMS = {
         difficulty="Neighbouring couplings do not commute, so a circuit alternates between even and odd bonds in many short "
                    "steps. The random field leaves no symmetry between sites to use.",
         kinds=_HEISENBERG_KINDS, start="--formula S4 --steps 5 --precision 3e-6", example=_spin_example),
+    "driven_heisenberg_chain": Problem(
+        lead="Simulate a row of {n} spins, each coupled to its neighbours, while a magnetic field on each spin swings back "
+             "and forth at a frequency of its own.",
+        formula=("H(t) = (1/4n) [&Sigma;<sub>j = 0 .. n&minus;2</sub> (X<sub>j</sub> X<sub>j+1</sub> + Y<sub>j</sub> "
+                 "Y<sub>j+1</sub> + Z<sub>j</sub> Z<sub>j+1</sub>) + &Sigma;<sub>j = 0 .. n&minus;1</sub> "
+                 "cos(&phi;<sub>j</sub> + &omega;<sub>j</sub> t) Z<sub>j</sub>]"),
+        symbols=("The phases are &phi;<sub>j</sub> = 2&pi;j/n and the frequencies &omega;<sub>j</sub> = 1 + j/(n&minus;1), "
+                 "from 1 to 2. The task file lists the couplings as Pauli terms and each field as [string, amplitude, phase, "
+                 "frequency]."),
+        qubits=_HEISENBERG_QUBITS,
+        why=("Driven systems are where a Hamiltonian changes with time: a spin chain under a pulsed or oscillating field, "
+             "atoms in a laser, a molecule in light. Their evolution is a time-ordered exponential, which product formulas "
+             "can only approximate by sampling H at chosen times."),
+        difficulty=("The couplings do not commute with each other or with the field, and the field changes during a step. A "
+                    "formula has to decide where in time to sample H, and how: at midpoints, at Gauss nodes, or in weighted "
+                    "sums as commutator-free Magnus operators do. In the pilot, a fourth-order commutator-free Magnus operator "
+                    "with second-order sweeps inside took half the T gates of the best time-dependent Suzuki circuit. No "
+                    "ancillas are allowed."),
+        kinds=_HEISENBERG_KINDS, start="--order 4 --steps 7 --precision 6.7982e-06 --dry-run", example=_driven_spin_example),
     "heisenberg_ring": Problem(
         lead="Simulate a ring of {n} spins, each coupled to its neighbours and to a random magnetic field of its own, for "
              "as long as a published estimate did.",
@@ -625,6 +678,7 @@ def limits(tasks, max_total_qubits):
 # Shown to the reader, never run or opened from here: trusted code does not reach into research/.
 RUN_STARTER = "uv run --frozen python starter/example_trotter.py"
 RUN_KIT_EXAMPLE = "uv run --frozen --group dev python research/example.py"
+RUN_DRIVEN = "uv run --frozen --group dev python baselines/driven.py"
 
 
 def first_command(tasks, family=None, worked_entry=None):
@@ -642,7 +696,9 @@ def first_command(tasks, family=None, worked_entry=None):
                 f"uv run --frozen python cli/synth.py verify {worked_entry}")
     member = next(m for m in family["members"] if m["scored"]) if family else None
     task_id, out = (member["task_id"], member["label"]) if family else (tasks[0]["id"], "gates")
-    if "--formula" in problem.start:
+    if driven(tasks[0]):
+        head = RUN_DRIVEN, f"--task {task_id}"
+    elif "--formula" in problem.start:
         head = RUN_KIT_EXAMPLE, task_id
     else:
         head = RUN_STARTER, f"--task {task_id}"
@@ -657,7 +713,8 @@ def term_list(task):
         if task.get("check") != "bound":
             return p
         return "".join(f"{ch}{q}" for q, ch in enumerate(p) if ch != "I") or "I"
-    lines = "\n".join(f"{name(p)} {c!r}" for p, c in task["terms"])
+    lines = "\n".join([f"{name(p)} {c!r}" for p, c in task["terms"]]
+                      + [f"{p} {a!r} cos({ph!r} + {w!r} t)" for p, a, ph, w in task.get("drive", [])])
     return f"<pre class=terms tabindex=0 role=region aria-label='Pauli terms'>{lines}</pre>"
 
 
