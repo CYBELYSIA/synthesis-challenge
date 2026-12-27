@@ -258,7 +258,7 @@ def test_a_draft_family_takes_baselines_only(entry, family_suite, suite_dir, mon
     assert verify.verify_submission_dir(entry)["passed"]  # what the board would say of a committed one
     draft["baselines"] = ["chain-a"]
     edit_envelope(entry, lambda e: e.update(baseline=True))
-    assert verify.verify_submission_dir(entry, require_current_version=True)["passed"]
+    assert verify.verify_submission_dir(entry, new_entry=True)["passed"]
 
 
 def test_new_needs_one_circuit_for_every_member(family_suite, repo, tmp_path, gate_lists):
@@ -291,7 +291,7 @@ def rehash(d):
 
 
 def reason(d):
-    r = verify.verify_submission_dir(d, require_current_version=True)
+    r = verify.verify_submission_dir(d, new_entry=True)
     assert not r["passed"] and "sizes" not in r
     return r["reason"]
 

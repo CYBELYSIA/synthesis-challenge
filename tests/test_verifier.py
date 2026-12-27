@@ -14,6 +14,7 @@ import build_suite
 import certified
 import frontier
 import hostile
+import layout
 import verify
 from hamiltonian import hamiltonian_matrix
 
@@ -530,8 +531,9 @@ def test_submission_directory_names_are_restricted(tmp_path, valid_h2_circuit, b
 
 
 def _bumped_version(old):
-    """A version distinct from old whatever old is, so the test outlives any real bump or freeze."""
-    return f"{old}.next"
+    """The next minor version after old, whatever old is, so the test outlives any real bump or freeze."""
+    major, minor, _, _, _ = layout.version_key(old)
+    return f"{major}.{minor + 1}.0"
 
 
 def test_compatible_suite_version_handling(tmp_path, valid_h2_circuit, monkeypatch):
@@ -542,13 +544,16 @@ def test_compatible_suite_version_handling(tmp_path, valid_h2_circuit, monkeypat
     c = valid_h2_circuit
     text = verify.dumps_circuit(c["task_id"], c["n_qubits"], c["gates"])
 
-    # Historical submission recorded under a compatible prior suite version.
-    old_env = valid_envelope("old-entry", c, text)
+    # A submission naming a prior accepted version: merged, and new too, since a bump no longer
+    # invalidates open submission pull requests (CONTRIBUTING.md, "Suite versions").
+    old_env = {**valid_envelope("old-entry", c, text), "training_regime": "general"}
     old_dir = write_submission(tmp_path, "old-entry", c,
                                envelope_bytes=(json.dumps(old_env, indent=1) + "\n").encode())
     assert verify.verify_submission_dir(old_dir)["passed"]
-    strict = verify.verify_submission_dir(old_dir, require_current_version=True)
-    assert not strict["passed"] and "challenge_version" in strict["reason"]
+    new = verify.verify_submission_dir(old_dir, new_entry=True)
+    assert new["passed"], new["reason"]
+    # The receipt records the task file it was verified on, whatever version the entry names.
+    assert new["task_sha256"] == verify.task_sha256(c["task_id"]) and new["suite_version"] == new_version
 
     # Mismatched challenge_version vs task_ids suffix is always rejected.
     mismatch_env = {**old_env, "submission_id": "mismatch-entry", "challenge_version": new_version}
@@ -567,10 +572,62 @@ def test_compatible_suite_version_handling(tmp_path, valid_h2_circuit, monkeypat
     assert not unknown["passed"] and "challenge_version" in unknown["reason"]
 
 
+def test_a_new_entry_may_not_name_a_version_older_than_its_task_file(tmp_path, valid_h2_circuit, monkeypatch):
+    """The bump that changes a task's file records it as `revised`: a new entry naming an older version is refused."""
+    old_version = SUITE["version"]
+    new_version = _bumped_version(old_version)
+    c = valid_h2_circuit
+    revised = {**SUITE, "version": new_version, "compatible_versions": [old_version],
+               "tasks": [{**t, "revised": new_version} if t["id"] == c["task_id"] else t for t in SUITE["tasks"]]}
+    monkeypatch.setattr(verify, "load_suite", lambda: revised)
+    text = verify.dumps_circuit(c["task_id"], c["n_qubits"], c["gates"])
+    env = {**valid_envelope("old-entry", c, text), "training_regime": "general"}
+    d = write_submission(tmp_path, "old-entry", c, envelope_bytes=(json.dumps(env, indent=1) + "\n").encode())
+    refused = verify.verify_submission_dir(d, new_entry=True)
+    assert not refused["passed"] and f"older than {c['task_id']}'s task file" in refused["reason"]
+    assert verify.verify_submission_dir(d)["passed"]  # a merged entry keeps the version it was made at
+    env = {**env, "submission_id": "new-entry", "challenge_version": new_version,
+           "task_ids": [f"{c['task_id']}@{new_version}"]}
+    d = write_submission(tmp_path, "new-entry", c, envelope_bytes=(json.dumps(env, indent=1) + "\n").encode())
+    assert verify.verify_submission_dir(d, new_entry=True)["passed"]
+
+
+def test_a_new_entry_may_not_name_a_version_before_its_task_was_added(tmp_path, valid_h2_circuit, monkeypatch):
+    c = valid_h2_circuit
+    later = _bumped_version(SUITE["version"])
+    suite = {**SUITE, "version": _bumped_version(later), "compatible_versions": [SUITE["version"], later],
+             "tasks": [{**t, "suite_version": later} if t["id"] == c["task_id"] else t for t in SUITE["tasks"]]}
+    monkeypatch.setattr(verify, "load_suite", lambda: suite)
+    text = verify.dumps_circuit(c["task_id"], c["n_qubits"], c["gates"])
+    env = {**valid_envelope("early-entry", c, text), "training_regime": "general"}
+    d = write_submission(tmp_path, "early-entry", c, envelope_bytes=(json.dumps(env, indent=1) + "\n").encode())
+    assert "older than" in verify.verify_submission_dir(d, new_entry=True)["reason"]
+
+
 def test_committed_suite_compatible_versions_are_well_formed():
     versions = verify.accepted_suite_versions(SUITE)
     assert versions[0] == SUITE["version"]
-    assert verify.accepted_suite_versions(SUITE, require_current=True) == (SUITE["version"],)
+    # Every accepted version, and every version a task or family records, is a version: the floor compares them.
+    keys = {v: layout.version_key(v) for v in versions}
+    for entry in [*SUITE["tasks"], *SUITE["families"]]:
+        assert entry["suite_version"] in keys, entry["id"]
+        assert keys[layout.entry_floor(entry)] >= keys[entry["suite_version"]], entry["id"]
+        assert keys[layout.entry_floor(entry)] <= keys[SUITE["version"]], entry["id"]
+
+
+@pytest.mark.parametrize("v, ok", [("0.1.0", True), ("0.1.0-draft", True), ("10.20.30", True), ("0.15", False),
+                                   ("0.15.0.next", False), ("v0.1.0", False), ("01.0.0", False), (None, False)])
+def test_version_key_reads_only_suite_versions(v, ok):
+    if ok:
+        layout.version_key(v)
+    else:
+        with pytest.raises(ValueError):
+            layout.version_key(v)
+
+
+def test_version_key_orders_a_pre_release_before_its_release_and_minors_numerically():
+    order = ["0.1.0-draft", "0.1.0", "0.2.0", "0.9.0", "0.10.0", "0.15.0", "1.0.0-draft", "1.0.0"]
+    assert sorted(reversed(order), key=layout.version_key) == order
 
 
 def test_accepted_suite_versions_lists_current_first_without_repeats():
@@ -585,9 +642,6 @@ def test_malformed_compatible_versions_is_a_clear_error(bad):
     suite = {"version": "0.1.0", "compatible_versions": bad}
     with pytest.raises(ValueError, match="compatible_versions must be a list of version strings"):
         verify.accepted_suite_versions(suite)
-    # Strict mode reads the same field, so a malformed suite.json is refused there too.
-    with pytest.raises(ValueError, match="compatible_versions"):
-        verify.accepted_suite_versions(suite, require_current=True)
 
 
 @pytest.mark.parametrize("bad", [None, "", 1])
@@ -1003,10 +1057,10 @@ def test_new_entries_must_declare_a_training_regime():
     check = lambda e, **kw: verify.check_envelope(e, src.name, circ, verify.sha256_bytes(raw), verify.load_suite(), **kw)  # noqa: E731
     current = verify.load_suite()["version"]  # as a new entry would declare it, whatever version this one was made at
     env = {**env, "challenge_version": current, "task_ids": [t.partition("@")[0] + "@" + current for t in env["task_ids"]]}
-    assert check(env, require_current_version=True) is None
+    assert check(env, new_entry=True) is None
     del env["training_regime"]
     assert check(env) is None  # committed entries stay valid
-    assert "training_regime is required" in check(env, require_current_version=True)
+    assert "training_regime is required" in check(env, new_entry=True)
 
 
 @needs_baselines
@@ -1019,7 +1073,7 @@ def test_baselines_need_no_training_regime():
     version = verify.load_suite()["version"]
     env["challenge_version"], env["task_ids"] = version, [f"{env['task_ids'][0].split('@')[0]}@{version}"]
     assert verify.check_envelope(env, d.name, verify.parse_circuit_text(raw), verify.sha256_bytes(raw),
-                                 verify.load_suite(), require_current_version=True) is None
+                                 verify.load_suite(), new_entry=True) is None
 
 
 # --- baselines ---

@@ -51,6 +51,7 @@ def plan(args):
         ("submission format", "check_submissions_format.py", ["--root", root, "--base", base]),
         ("prose", "check_prose.py", ["--root", root, "--base", base, "--body-file", args.body_file,
                                      "--pr-author", args.author]),
+        ("suite versions", "check_suite_versions.py", ["--root", root, "--base", base]),
         ("validator integrity", "check_validator_integrity.py", ["--root", root]),
     ]
 

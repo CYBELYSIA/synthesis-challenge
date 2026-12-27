@@ -262,7 +262,7 @@ def main(argv=None):
             ids.remove(sid)
         if not ids:
             return 0
-    kw = {} if args.all else {"require_current_version": True}
+    kw = {} if args.all else {"new_entry": True}
     failed = 0
     done, current = 0, ids[0]
     jobs = min(jobs, len(ids))

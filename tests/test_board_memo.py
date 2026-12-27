@@ -446,8 +446,9 @@ def test_the_names_verify_py_reads_from_a_path_module_are_known():
                  for a in n.names} | {n.module for n in ast.walk(ast.parse((ROOT / rel).read_text()))
                                       if isinstance(n, ast.ImportFrom)}
         imports = names & {"certified", "mixtures"}
-        assert imports == {"verify/verify.py": {"certified", "mixtures"}, "verify/certified.py": {"mixtures"}}.get(
-            rel, set()), rel
+        # local_blocks.py imports certified.py inside the functions certified.py calls, and is held whole on every path.
+        assert imports == {"verify/verify.py": {"certified", "mixtures"}, "verify/certified.py": {"mixtures"},
+                           "verify/local_blocks.py": {"certified"}}.get(rel, set()), rel
 
 
 def test_the_schema_pin_is_the_only_one_the_verifier_reads():
@@ -473,7 +474,7 @@ def test_the_keys_the_memo_narrows_are_read_where_it_says():
         "check_envelope": {"tasks"},                     # the entry's own task
         "accepted_suite_versions": {"version", "compatible_versions"},  # whether the declared version is accepted
         "_envelope_problem": {"baselines", "method_tags"},  # whether the id is a baseline, the tags are known
-        "read_family_entry": {"baselines"},              # only with require_current_version, never on the board
+        "read_family_entry": {"baselines"},              # only for a new entry (new_entry), never on the board
         "structural_family_entry": {"baselines"},        # not on the path of verify_submission_dir
         "_verify_family_dir": {"baselines"},             # whether the id is a baseline
         "verify_submission_dir": {"baselines"},          # the same

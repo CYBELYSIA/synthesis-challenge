@@ -793,8 +793,21 @@ def write_driven_task(task, suite, out_dir, manifest):
           f"rounding estimate {parts['rounding_estimate']:.1e}) twice the steps {delta:.1e}")
 
 
+def stamp_added(suite):
+    """Record in each new task and family the suite version in force when it is added, unless it records one.
+
+    Adding a task bumps no version and reserves none (CONTRIBUTING.md, "Suite versions"), so a new entry of
+    suite.json leaves `suite_version` out and the build fills in the current one. Two pull requests that add
+    tasks side by side both write the same version, which needs no coordination. A recorded value is never
+    rewritten: it is in the task's file, whose SHA-256 every receipt of its entries records.
+    """
+    for entry in [*suite["tasks"], *suite.get("families", [])]:
+        entry.setdefault("suite_version", suite["version"])
+
+
 def main():
     suite = json.loads((SUITE / "suite.json").read_text())
+    stamp_added(suite)
     out_dir = SUITE / "tasks"
     out_dir.mkdir(exist_ok=True)
     for stale in out_dir.glob("*.json"):
@@ -858,7 +871,7 @@ def main():
             raise RuntimeError(f"{tid}: a list of dense-op caps needs one for each ancilla count from 0 to the cap")
         bundle = {
             "id": tid,
-            "suite_version": task["suite_version"],  # the version that added the task: a frozen file never changes
+            "suite_version": task["suite_version"],  # the version in force when the task was added (stamp_added)
             "track": task["track"],
             "role": task["role"],
             "description": task["description"],

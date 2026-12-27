@@ -121,9 +121,9 @@ H2_BASELINE = next((d.name for d in sorted((ROOT / "submissions").glob("baseline
 def _add(root, sub_id, src=H2_BASELINE, mutate=None, version=None):
     """Commit a copy of a committed entry as a new submission.
 
-    The copy is restamped to `version`, by default the suite's current version:
-    a new submission must name it, while the committed baselines keep the
-    version they were recorded at, which falls behind at every bump.
+    The copy is restamped to `version`, by default the suite's current version,
+    which a new submission may always name; the committed baselines keep the
+    version they were recorded at.
     """
     d = root / "submissions" / sub_id
     shutil.copytree(ROOT / "submissions" / src, d)
@@ -408,20 +408,29 @@ def test_verify_changed_second_sigterm_still_exits_124(pr_tree, tmp_path, monkey
 
 
 @pytest.mark.skipif(H2_BASELINE is None, reason="needs baselines")
-def test_verify_changed_requires_current_version_on_pr_but_allows_compatible_on_all(pr_tree, monkeypatch, capsys):
+def test_verify_changed_accepts_an_older_accepted_version_on_a_pr(pr_tree, monkeypatch, capsys):
+    """A bump no longer invalidates an open submission pull request that names the version before it."""
     base_suite = verify.load_suite()
     old_version = base_suite["version"]
-    # Distinct from the current version whatever it is, so the test outlives a real bump or freeze.
-    bumped = {**base_suite, "version": f"{old_version}.next", "compatible_versions": [old_version]}
+    major, minor = old_version.split(".")[:2]
+    new_version = f"{major}.{int(minor) + 1}.0"  # distinct from the current version, so the test outlives a bump
+    bumped = {**base_suite, "version": new_version, "compatible_versions": [*base_suite["compatible_versions"],
+                                                                          old_version]}
     monkeypatch.setattr(verify, "load_suite", lambda: bumped)
     _add(pr_tree, "legacy-entry", version=old_version)
+    assert verify_changed.main(["--root", str(pr_tree), "--base", "main"]) == 0
+    assert "ok    legacy-entry" in capsys.readouterr().out
 
-    # A new PR submission targeting the prior compatible version is refused.
+    # Once the bump changes the entry's task file, it records the task as revised, and a new entry naming an
+    # older version is refused; the --all sweep still accepts a merged entry that names it.
+    task_id = json.loads((pr_tree / "submissions" / "legacy-entry" / "submission.json").read_text())["task_ids"][0]
+    task_id = task_id.partition("@")[0]
+    revised = {**bumped, "tasks": [{**t, "revised": new_version} if t["id"] == task_id else t
+                                   for t in bumped["tasks"]]}
+    monkeypatch.setattr(verify, "load_suite", lambda: revised)
     assert verify_changed.main(["--root", str(pr_tree), "--base", "main"]) == 1
     out = capsys.readouterr().out
-    assert "FAIL  legacy-entry" in out and "challenge_version" in out
-
-    # The --all compatibility sweep accepts committed entries under compatible_versions.
+    assert "FAIL  legacy-entry" in out and "older than" in out
     assert verify_changed.main(["--root", str(pr_tree), "--all"]) == 0
     assert "ok    legacy-entry" in capsys.readouterr().out
 

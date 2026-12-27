@@ -64,6 +64,31 @@ def fingerprint(hashes):
     return hashlib.sha256(listing.encode("ascii")).hexdigest()
 
 
+_VERSION_RE = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?")
+
+
+def version_key(v):
+    """A sort key for a suite version such as "0.15.0" or "0.1.0-draft": a pre-release sorts before its release.
+
+    Raises ValueError for anything else, which in suite.json is a fault in trusted data.
+    """
+    m = _VERSION_RE.fullmatch(v) if isinstance(v, str) else None
+    if m is None:
+        raise ValueError(f"{v!r} is not a suite version of the form MAJOR.MINOR.PATCH or MAJOR.MINOR.PATCH-LABEL")
+    return int(m[1]), int(m[2]), int(m[3]), m[4] is None, m[4] or ""
+
+
+def entry_floor(meta):
+    """The oldest suite version a new entry for this task or family may name: the one whose task files it is on.
+
+    `revised` is the version whose bump last changed the task's file (or a family member's), and `suite_version`
+    the version in force when it was added; a task never revised has only the latter. Every version from the floor
+    to the current one names the same task file, the one under suite/tasks/ whose SHA-256 the receipt records.
+    None when the entry records neither (suite/generate/build_suite.py fills in `suite_version`).
+    """
+    return meta.get("revised") or meta.get("suite_version")
+
+
 def unscored_tasks(suite_file):
     """The task ids of the family members suite.json does not score. A tree without a suite has none."""
     try:

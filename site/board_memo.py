@@ -60,7 +60,7 @@ RUNTIME = ("python", "machine", "numpy", "scipy")
 # is read on every path for its magic line, the kind of a parsed formula and the class of one, mixtures.py for the
 # class of a mixture. On a path that does not run the module, the key holds those names' values, not the file.
 PATH_MODULES = {
-    "verify/certified.py": ("MAGIC", "KIND", "Formula"),
+    "verify/certified.py": ("MAGIC", "MAGICS", "KIND", "Formula"),
     "verify/mixtures.py": ("Mixture",),
 }
 
@@ -146,6 +146,8 @@ def module_is_inert(source: str) -> bool:
 def interface(module, names):
     """The values of `names` in `module` as the key holds them, or None if one is neither a constant nor a class.
 
+    A constant is None, a string, a number, a bool or a tuple of strings.
+
     A class is held by its bases and its metaclass: all the other paths do with one is isinstance.
     """
     out = {}
@@ -157,6 +159,8 @@ def interface(module, names):
             out[name] = ["class", [f"{c.__module__}.{c.__qualname__}" for c in obj.__mro__],
                          f"{type(obj).__module__}.{type(obj).__qualname__}"]
         elif obj is None or isinstance(obj, (str, int, float, bool)):
+            out[name] = ["value", repr(obj)]
+        elif isinstance(obj, tuple) and all(isinstance(x, str) for x in obj):  # certified.MAGICS
             out[name] = ["value", repr(obj)]
         else:
             return None
@@ -241,8 +245,9 @@ def _scope(sid, env_raw, circuits, ctx):
         tasks[tid] = {"manifest": ctx.manifest_tasks.get(tid), "sha256": _sha(raw) if raw is not None else None}
         bound |= task.get("check") == "bound"
         mixed |= bool(task.get("mixtures"))
-    magic = verify.certified.MAGIC.encode("ascii") + b"\n"
-    certified = bound or any(c.startswith(magic) for c in circuits.values())
+    # Either formula format (synthesis-formula 1, or 2 with local blocks) runs certified.py, on any task.
+    magics = tuple(m.encode("ascii") + b"\n" for m in verify.certified.MAGICS)
+    certified = bound or any(c.startswith(magics) for c in circuits.values())
     return {"env": env, "task_ids": task_ids, "family_id": family_id, "tasks": tasks,
             "runs": {"verify/certified.py": certified,
                      # certified.py imports mixtures.py, and parses the mixtures of a formula with it
