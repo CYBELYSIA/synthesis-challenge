@@ -47,6 +47,7 @@ uv run --frozen --group dev python research/example.py lattice-evolution.hubbard
 | [`phases`](kit/phases.py) | phase folding: the rotations on one parity merged before synthesis, then `synthesize` |
 | [`ncf`](kit/ncf.py) | Non-Clifford Fusion (arXiv:2510.13573): two or three anticommuting strings conjugated onto one qubit, their rotations merged into one word |
 | [`halving`](kit/halving.py) | a controlled symmetric formula whose second half is directionally controlled, so it needs the rotations of the uncontrolled one (arXiv:2511.13855) |
+| [`groupexp`](kit/groupexp.py) | a commuting block (one double excitation, one hopping term) with one rotation per eigenvalue size, its states marked by 4-T ANDs into clean ancillas (arXiv:2209.03478); `groupexp.product` and `groupexp.circuit` take the arguments of `formulas` |
 
 ```python
 import sys; sys.path.insert(0, "research")

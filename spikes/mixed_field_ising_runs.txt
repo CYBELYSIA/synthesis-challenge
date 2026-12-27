@@ -1,0 +1,44 @@
+# spikes/mixed_field_ising.py, run on 2026-12-27 against main at fc317ec, on a shared 8-core machine at a load of about 19.
+# Each command ran under a 2 GB memory scope with one BLAS thread.
+
+$ python spikes/mixed_field_ising.py census
+lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3: 299 terms, lambda_1 = 269, lambda_1 t = 13450.0, distinct coefficients [0.8, 0.9, 1.0]
+  groups [199, 100]
+
+$ python spikes/mixed_field_ising.py work --order 4 bm4 --t 50 --also-t 10 100   (the B,A row of bm4 from a second run with --middle 0)
+t = 50 4 order A,B: 11 factors, 1694 rotations a step; patch: work 13,232,480 (11.0% of the cap), 24 s, steps eps/2 2160, 0.98 eps 1833; Pauli: work 880,040 (0.7%), 4 s, steps eps/2 2785, 0.98 eps 2359; peak 81 MB
+    rows patch ['1.414e-12', '3.388e-11', '7.385e-09', '1.222e-07', '5.019e+10', '8.229e+12', '6.472e+15']
+    rows Pauli ['1.414e-12', '3.388e-11', '7.385e-09', '1.222e-07', '1.424e+11', '2.415e+13', '6.472e+15']
+    scaled to t = 10: patch steps eps/2 293, 0.98 eps 249; Pauli steps eps/2 375, 0.98 eps 319
+    scaled to t = 100: patch steps eps/2 5118, 0.98 eps 4341; Pauli steps eps/2 6608, 0.98 eps 5596
+t = 50 4 order B,A: 11 factors, 1595 rotations a step; patch: work 13,202,169 (11.0% of the cap), 22 s, steps eps/2 2290, 0.98 eps 1947; Pauli: work 849,729 (0.7%), 4 s, steps eps/2 2898, 0.98 eps 2456; peak 81 MB
+    rows patch ['2.125e-12', '6.776e-11', '1.509e-08', '2.278e-06', '6.282e+10', '9.997e+12', '1.683e+16']
+    rows Pauli ['2.125e-12', '6.776e-11', '1.509e-08', '2.278e-06', '1.665e+11', '2.869e+13', '1.683e+16']
+    scaled to t = 10: patch steps eps/2 312, 0.98 eps 266; Pauli steps eps/2 391, 0.98 eps 332
+    scaled to t = 100: patch steps eps/2 5423, 0.98 eps 4603; Pauli steps eps/2 6875, 0.98 eps 5824
+t = 50 bm4 order A,B: 13 factors, 1993 rotations a step; patch: work 13,435,226 (11.2% of the cap), 34 s, steps eps/2 1093, 0.98 eps 930; Pauli: work 1,082,786 (0.9%), 5 s, steps eps/2 1374, 0.98 eps 1166; peak 81 MB
+    rows patch ['7.105e-13', '2.539e-10', '2.78e-08', '2.269e-06', '3.129e+09', '3.989e+11', '2.129e+14']
+    rows Pauli ['7.105e-13', '2.539e-10', '2.78e-08', '2.269e-06', '8.24e+09', '9.664e+11', '2.129e+14']
+    scaled to t = 10: patch steps eps/2 149, 0.98 eps 128; Pauli steps eps/2 186, 0.98 eps 158
+    scaled to t = 100: patch steps eps/2 2584, 0.98 eps 2196; Pauli steps eps/2 3258, 0.98 eps 2762
+t = 50 bm4 order B,A: 13 factors, 1894 rotations a step; patch: work 13,404,915 (11.2% of the cap), 25 s, steps eps/2 1084, 0.98 eps 925; Pauli: work 1,052,475 (0.9%), 4 s, steps eps/2 1317, 0.98 eps 1119; peak 80 MB
+    rows patch ['7.105e-13', '2.087e-10', '2.773e-08', '2.478e-06', '2.942e+09', '3.213e+11', '4.16e+14']
+    rows Pauli ['7.105e-13', '2.087e-10', '2.773e-08', '2.478e-06', '6.861e+09', '7.56e+11', '4.16e+14']
+    scaled to t = 10: patch steps eps/2 149, 0.98 eps 128; Pauli steps eps/2 179, 0.98 eps 153
+    scaled to t = 100: patch steps eps/2 2556, 0.98 eps 2177; Pauli steps eps/2 3119, 0.98 eps 2647
+
+$ python spikes/mixed_field_ising.py tune --order 4 --t 50
+lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3: formula 4, expansion 6
+    middle=0: fewest steps 2487
+    middle=1: fewest steps 2389
+    middle=0 steps=2545: precision=7.752e-11 T=418621960 D=132395990
+    middle=0 steps=2544: precision=6.459e-11 T=429101568 D=135941184
+  4 order B,A: steps 2545, precision 7.752e-11, factors 11, T 418,621,960 (one step 164,488, 0.039%), T-depth 132,395,990, rotations 4,059,275, distinct angles a step 7; certified 4.4524e-04 (formula 3.239e-04, words 1.213e-04), work 13,202,169 (11.0% of the cap), passed True; tune 18 s, certify 21 s, file 451,952 bytes, peak 161 MB
+
+$ python spikes/mixed_field_ising.py tune --order bm4 --t 50
+lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3: formula bm4, expansion 6
+    middle=0: fewest steps 1133
+    middle=1: fewest steps 1181
+    middle=0 steps=1160: precision=1.487e-10 T=219926720 D=72233200
+    middle=0 steps=1159: precision=1.225e-10 T=225063892 D=72224244
+  bm4 order B,A: steps 1160, precision 1.487e-10, factors 13, T 219,926,720 (one step 189,592, 0.086%), T-depth 72,233,200, rotations 2,197,040, distinct angles a step 16; certified 5.0667e-04 (formula 3.748e-04, words 1.318e-04), work 13,404,915 (11.2% of the cap), passed True; tune 30 s, certify 28 s, file 533,607 bytes, peak 161 MB

@@ -200,7 +200,9 @@ def test_a_family_entry_goes_from_new_to_the_board(entry, repo, tmp_path, gate_l
 
 def check_family_page_and_exports(site, board, receipt, by_size):
     page = (site / "families" / f"{FAMILY}.html").read_text()
-    assert page.count("<svg class=\"chart sizechart\"") == 3 and "T-count against number of qubits" in page
+    # T-count and T-depth; every circuit here uses no ancillas, so that axis gets a sentence and no chart.
+    assert page.count("<svg class=\"chart sizechart\"") == 2 and "T-count against number of qubits" in page
+    assert "<h3>Ancillas</h3><p>Every circuit uses no ancillas at every size.</p>" in page
     assert "stroke-dasharray=&quot;" not in page  # a quoting slip would draw the key's dashes solid
     assert "cannot prove" in page and "2 qubits (not scored)" in page and "At 3 qubits the family has several" in page
     # The chart and the table carry the worst member at each size, and the unscored size is hollow.

@@ -222,6 +222,21 @@ def _git_added_order(root: pathlib.Path):
     return order
 
 
+def build_stamp(root: pathlib.Path, suite_version):
+    """What a build is made from, for the pages' footer: {"sha", "time", "suite"}.
+
+    `sha` is the full id of `root`'s HEAD commit and `time` its commit time in UTC, both None outside a git checkout.
+    The commit's own time, not the clock's, so that two builds of one commit write the same pages.
+    """
+    sha = time = None
+    if (pathlib.Path(root) / ".git").exists():
+        out = subprocess.run(["git", "-C", str(root), "show", "-s", "--format=%H %cI", "HEAD"],
+                             check=True, capture_output=True, text=True).stdout.split()
+        if len(out) == 2 and re.fullmatch(r"[0-9a-f]{40}", out[0]):
+            sha, time = out[0], _to_utc_z(out[1])
+    return {"sha": sha, "time": time, "suite": suite_version}
+
+
 def memo_key_paths():
     """The repository files a memoized receipt can depend on, besides the entry's own.
 

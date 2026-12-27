@@ -391,7 +391,8 @@ def test_the_fast_path_room_covers_the_largest_margin_with_mixtures():
         if t.get("check") == "bound":
             continue
         task, _ = verify.load_task(t["id"])
-        slack = task["max_dense_ops"] * (mixtures.WORD_SLACK + 8 * mixtures.U * mixtures.MAX_ELEMENTS) \
+        dense = task["max_dense_ops"]  # one cap, or one per ancilla count: the largest is the worst case
+        slack = (dense if isinstance(dense, int) else max(dense)) * (mixtures.WORD_SLACK + 8 * mixtures.U * mixtures.MAX_ELEMENTS) \
             + 32 * mixtures.U * task["max_gates"]
         worst = max(m["floor"], m["drift_factor"] * SUITE["numerical_unitarity_tol"] + m["per_gate"] * task["max_gates"])
         assert worst + slack < 0.001 * task["epsilon"], t["id"]

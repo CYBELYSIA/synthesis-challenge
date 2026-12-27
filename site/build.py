@@ -25,7 +25,7 @@ import site_og_image  # noqa: E402
 import site_pages  # noqa: E402
 import site_refs  # noqa: E402
 import site_render  # noqa: E402
-from site_data import ROOT, load_board  # noqa: E402
+from site_data import ROOT, build_stamp, load_board  # noqa: E402
 
 
 def write(out: pathlib.Path, rel: str, text: str, pages: list):
@@ -42,6 +42,7 @@ def build(out, root=ROOT, *, cache_dir=None, jobs=None, fonts=False, cold=False,
         shutil.rmtree(out)
     out.mkdir(parents=True)
     board = load_board(root, cache_dir=cache_dir, jobs=jobs, cold=cold, prune_memo=prune_memo)
+    site_render.BUILD = build_stamp(root, board["suite"]["version"])
     status = board["suite"].get("status")
     pages = []
     if fonts:
@@ -57,6 +58,8 @@ def build(out, root=ROOT, *, cache_dir=None, jobs=None, fonts=False, cold=False,
     write(out, "changes.html", site_pages.changes_page(board), pages)
     write(out, "significant-records.html", site_pages.significant_records_page(board), pages)
     write(out, "fieldnotes.html", site_pages.fieldnotes_page(board), pages)
+    for fn in site_pages.fieldnote_pages(board):
+        write(out, f"fieldnotes/{fn['slug']}.html", site_pages.fieldnote_page(board, fn), pages)
     write(out, "contributors.html", site_pages.contributors_page(board), pages)
     write(out, "faq.html", site_pages.faq_page(status, root=root), pages)
     write(out, "references.html", site_refs.references_page(status), pages)

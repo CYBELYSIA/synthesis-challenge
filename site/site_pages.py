@@ -20,9 +20,10 @@ from datetime import datetime
 from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, scatter_svg, size_chart_svg
 from site_data import BADGE_INFO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, layout, \
     leading_sizes, source_status
-from site_ledger import changes, figure_lines
-from site_render import REPO, SITE_NAME, SITE_URL, authors_compact, authors_html, draft_banner, formulas, head, \
-    json_for_html, md_to_html, page_footer, page_hero, safe_url
+import site_render
+from site_ledger import changes, figure_lines, ledger_records
+from site_render import REPO, REPO_ROOT, SITE_NAME, SITE_URL, authors_compact, authors_html, draft_banner, formulas, \
+    head, json_for_html, md_to_html, page_footer, page_hero, safe_url
 
 LEVEL_TEXT = {"invalid": "invalid", "valid": "valid", "record": "record", "significant_record": "significant record"}
 
@@ -335,9 +336,21 @@ SCHEDULING = (
     "other entry.</li></ul>")
 
 
+def plain(fragment, limit=300):
+    """An HTML fragment as plain text, for a meta description: tags dropped, entities read, cut at a word near `limit`."""
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", "", fragment)).split())
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
+
+
 def _shell(title, path, lead, status, rel, description=None, sub=""):
+    """The head, banner and hero of a page. Its meta description is `description`, else its lead as plain text; the
+    board's own page keeps the site's."""
+    if description is None and path:
+        description = plain(lead)
     return [head(f"{title} | Synthesis Challenge" if title != "Synthesis Challenge" else title, rel=rel,
-                 path=path, description=description), draft_banner(status), 
+                 path=path, description=description), draft_banner(status),
             page_hero(esc(title), lead, rel, esc(sub), path="index.html" if path == "" else path)]
 
 
@@ -450,7 +463,7 @@ def _filter_bar(attr, label, options):
 
 
 def dataset_markup(board):
-    """schema.org Dataset markup for the board: what it is, its licence and its exports."""
+    """schema.org Dataset markup for the board: what it is, its licence, its exports and the commit it was built from."""
     formats = (("leaderboard.json", "application/json"), ("leaderboard.csv", "text/csv"),
                ("ledger.json", "application/json"), ("stats.json", "application/json"))
     data = {
@@ -468,6 +481,12 @@ def dataset_markup(board):
         "distribution": [{"@type": "DataDownload", "encodingFormat": mime, "contentUrl": f"{SITE_URL}/{name}"}
                          for name, mime in formats],
     }
+    stamp = site_render.BUILD or {}
+    if stamp.get("sha"):
+        data["isBasedOn"] = {"@type": "SoftwareSourceCode", "codeRepository": REPO_ROOT, "version": stamp["sha"],
+                             "url": f"{REPO_ROOT}/tree/{stamp['sha']}"}
+    if stamp.get("time"):
+        data["dateModified"] = stamp["time"]
     return f"<script type='application/ld+json'>{json_for_html(data)}</script>"
 
 
@@ -479,6 +498,14 @@ PARTICIPATE = (
     ("Open a pull request.", "Add one directory, <code>submissions/&lt;id&gt;/</code>, and nothing else. When the checks "
      "pass and it merges, the board ranks it.", "5-open-the-pull-request"),
 )
+
+# What each track is called in a heading. A track missing here is named from its id.
+TRACK_NAME = {"molecular-evolution": "Molecules", "lattice-evolution": "Lattice models"}
+
+
+def track_name(track):
+    """A track's heading, such as "Molecules", or its id in words, such as "Block encoding", if it has no name here."""
+    return TRACK_NAME.get(track) or track.replace("-", " ").capitalize()
 
 
 # The home page's headline (issue 246): one task, and one figure from outside the challenge to measure it by. The
@@ -505,106 +532,40 @@ def _margin(best, target):
 
 
 def headline(board, rel=""):
-    """One line for the top of the home page: the headline task, the paper's figure and the best entry's margin to it.
+    """The home page's card for the headline task: the best certified count, the paper's estimate and its proven count.
 
-    Empty when the board has no headline task. The best entry is the lowest T-count among the task's passed entries,
-    baselines included, as on its page.
+    Empty when the board has no headline task. The best is the lowest T-count among the task's passed entries,
+    baselines included, as on its page; a baseline is called one.
     """
     tb = board["tasks"].get(HEADLINE_TASK)
     if tb is None:
         return ""
     paper = f"<a href='{rel}references.html#{HEADLINE_REF}'>Childs et al.</a> (arXiv:1711.10980)"
-    text = (f"<b>The question to beat:</b> can a certified circuit for the <a href='{task_href(HEADLINE_TASK, rel)}'>"
-            f"{esc(task_title(tb['task']))}</a> take fewer T gates than {paper} could only estimate? Their best product "
-            f"formula needs about {num(CHILDS_EMPIRICAL_BEST)} T by an empirical error estimate, and their fourth-order "
-            f"one {num(CHILDS_EMPIRICAL_FOURTH)}. ")
     passed = [e for e in tb["baselines"] + tb["submissions"] if e["receipt"].get("passed")]
     times = [e["merged_at"] for e in board["entries"].values() if e.get("merged_at")]
     when = f", as of {esc(max(times)[:10])}" if times else ""
-    t = None
+    rows, t = [], None
     if passed:  # a tie goes to a baseline, which an entry that only ties it did not beat
         e = min(passed, key=lambda e: (e["receipt"]["resources"]["t_count"], not e["baseline"], e["id"]))
         t = e["receipt"]["resources"]["t_count"]
-        text += (f"The best entry here, <a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a>, is certified at "
-                 f"{num(t)} T, {_margin(t, CHILDS_EMPIRICAL_BEST)}{when}. ")
+        who = "best on the board (a baseline)" if e["baseline"] else "best entry on the board"
+        rows.append((f"Certified here, {who}", f"<a href='{entry_href(e['id'], rel)}'>{num(t)} T</a>",
+                     f"{esc(e['id'])}{when}"))
     else:
-        text += f"No entry has passed yet{when}. "
-    text += ("Their estimate is not certified, and it averages over random fields where this task pins one: the board "
-             "proves a worst-case error bound for that one instance. "
-             f"Their proven count, {num(CHILDS_PROVEN_FOURTH)} T, is ")
-    text += (f"{round(CHILDS_PROVEN_FOURTH / t):,} times the best entry" if t else "a weaker target")
-    return f"<p class=note id=headline>{text}, mostly because the bound here is tighter.</p>"
-
-
-def participate_block():
-    """What a good entry achieves, then three steps for a newcomer, each linking to its part of SUBMIT.md."""
-    items = "".join(f"<li><b>{t}</b> {d} <a href='{REPO}/SUBMIT.md#{a}' aria-label='How to: {t}'>How</a></li>"
-                    for t, d, a in PARTICIPATE)
-    return ("<p class=goal>A good entry runs the same simulation of a molecule or a material as the others, just as "
-            "accurately, with fewer T gates: the operations expected to take most of the time and hardware on an "
-            "error-corrected quantum computer. New to the subject? <a href='background.html'>The background</a> explains "
-            "the problem and its terms in five minutes.</p>"
-            f"<section class=participate><h2>Participate</h2><ol class=steps>{items}</ol>"
-            "<p>Questions: <a href='faq.html'>FAQ</a> &middot; <a href='rules.html'>rules</a> &middot; "
-            "<a href='rules.html#glossary'>glossary</a>.</p></section>")
-
-
-def home_page(board):
-    suite = board["suite"]
-    status = suite.get("status")
-    P = _shell("Synthesis Challenge", "", "Cheaper fault-tolerant circuits for Hamiltonian evolution. Every entry is "
-               "a Clifford+T circuit, checked by a static verifier to &epsilon; = 10<sup>&minus;3</sup> and ranked on "
-               "its task's Pareto frontier of T-count, T-depth and ancillas.", status, "")
-    P.append("<main class=wrap id=main tabindex=-1>")
-    P.append(headline(board))
-    P.append(dataset_markup(board))
-    P.append(participate_block())
-    for track, desc in suite["tracks"].items():
-        P.append(f"<h2>{esc(track)}</h2><p>{prose(desc)}</p><div class=taskgrid>")
-        for tid, tb in board["tasks"].items():
-            if tb["meta"]["track"] != track:
-                continue
-            task = tb["task"]
-            n_sig = sum(1 for e in tb["submissions"] if e["level"] == "significant_record")
-            role = "smoke test, not ranked" if task["role"] != "scored" else "scored"
-            P.append("<div class=taskcard>" + site_pictures.thumbnail(task) +
-                     f"<h3><a href='{task_href(tid)}'>{esc(task_title(task))}</a></h3>"
-                     f"<p class=taskid><code>{esc(tid)}</code></p>"
-                     f"<p>{problem_lead([task]) or prose(task['description'])}</p>"
-                     "<dl class=facts>"
-                     f"<dt>Role</dt><dd>{role}</dd>"
-                     f"<dt>t</dt><dd>{esc(task['t'])}</dd>"
-                     + "".join(f"<dt>Best {frontier.AXIS_NAME[a]}</dt><dd>{num(best(tb, a))}</dd>"
-                               for a in _task_axes(task)[:2]) +
-                     f"<dt>Entries</dt><dd>{len(tb['submissions'])} submitted, {count(len(tb['baselines']), 'baseline', 'baselines')}</dd>"
-                     f"<dt>Significant records</dt><dd>{n_sig}</dd>"
-                     "</dl></div>")
-        for fid, fb in board["families"].items():
-            if fb["family"]["track"] != track:
-                continue
-            fam, sizes = fb["family"], {m["size"]: m["scored"] for m in fb["family"]["members"]}
-            of = lambda want: ", ".join(str(n) for n in sorted(sizes) if sizes[n] is want)  # noqa: E731
-            P.append("<div class=taskcard>" + site_pictures.family_thumbnail(fam) +
-                     f"<h3><a href='{family_href(fid)}'>{esc(family_title(fam))}</a></h3>"
-                     f"<p class=taskid><code>{esc(fid)}</code></p>"
-                     f"<p>{problem_lead([m['task'] for m in fam['members']], family=True) or prose(fam['description'])}</p>"
-                     "<dl class=facts>"
-                     f"<dt>Role</dt><dd>family{', draft: takes no entries yet' if fam['status'] == 'draft' else ''}</dd>"
-                     f"<dt>Scored sizes</dt><dd>{of(True)} qubits</dd>"
-                     + (f"<dt>Shown only</dt><dd>{of(False)} qubits</dd>" if of(False) else "")
-                     + f"<dt>Entries</dt><dd>{len(fb['submissions'])} submitted, {count(len(fb['baselines']), 'baseline', 'baselines')}</dd>"
-                     "</dl></div>")
-        P.append("</div>")
-    P.append(progress_table(board))
-    recent = [board["entries"][s] for s in reversed(board["merged_order"])][:8]
-    P.append("<h2>Recently added</h2>")
-    if recent:
-        P.append(table_head() + "".join(entry_row(e, about=entry_about(board, e)) for e in recent) + "</tbody></table>")
-    else:
-        P.append(f"<p>No submissions yet. The baselines are on each task's page; see "
-                 f"<a href='{REPO}/SUBMIT.md'>how to submit</a>.</p>")
-    P.append(_close())
-    return "\n".join(P)
+        rows.append(("Certified here", "none yet", f"No entry has passed yet{when}."))
+    rows.append(("Their estimate, best formula", f"{num(CHILDS_EMPIRICAL_BEST)} T",
+                 "empirical, not certified" + (f"; the best here is {_margin(t, CHILDS_EMPIRICAL_BEST)}" if t else "")
+                 + f"; fourth order {num(CHILDS_EMPIRICAL_FOURTH)} T"))
+    rows.append(("Their proven count, fourth order", f"{num(CHILDS_PROVEN_FOURTH)} T",
+                 f"{round(CHILDS_PROVEN_FOURTH / t):,} times the best here, mostly because the bound here is tighter"
+                 if t else "a weaker target"))
+    cells = "".join(f"<div><dt>{name}</dt><dd><b>{value}</b> <span class=statnote>{note}</span></dd></div>"
+                    for name, value, note in rows)
+    return (f"<div class='statcard wide' id=headline><p class=statlabel><a href='{task_href(HEADLINE_TASK, rel)}'>"
+            f"{esc(task_title(tb['task']))}</a> against {paper}</p><dl class=statdl>{cells}</dl>"
+            "<p class=statnote>Can a certified circuit take fewer T gates than the paper could only estimate? Their "
+            "estimate averages over random fields where this task pins one, and the board proves a worst-case error "
+            "bound for that one instance.</p></div>")
 
 
 def _merge_date(e):
@@ -614,16 +575,20 @@ def _merge_date(e):
     return f"merge {e['merge_index'] + 1}"
 
 
-def progress_table(board, rel=""):
-    """For each scored task and open family: the best baseline, the best entry and the reduction on the default axis,
-    and when the best entry merged. A family's figures are at its largest scored size, as on its page."""
-    rows = []
-    boards = [(tb, _task_axes(tb["task"])[0], None, task_title(tb["task"]), task_href(tid, rel))
+def baseline_progress(board, rel=""):
+    """For each scored task and open family, in board order: its best baseline and best submitted entry on its first
+    ranked axis, and the cut from one to the other. A family's figures are at its largest scored size, as on its page.
+
+    Each item is a dict: title, href, track, axis, size (None for a task), base and top (entries or None), base_value,
+    top_value and cut, the fraction (base - top) / base, or None without both. Display only: nothing ranks by it.
+    """
+    out = []
+    boards = [(tb, _task_axes(tb["task"])[0], None, task_title(tb["task"]), task_href(tid, rel), tb["task"]["track"])
               for tid, tb in board["tasks"].items() if tb["task"]["role"] == "scored"]
     boards += [(fb, _family_axes(fb["family"])[0], max(m["size"] for m in fb["family"]["members"] if m["scored"]),
-                family_title(fb["family"]), family_href(fid, rel))
+                family_title(fb["family"]), family_href(fid, rel), fb["family"]["track"])
                for fid, fb in board["families"].items() if fb["family"]["status"] != "draft"]
-    for b, axis, size, title, href in boards:
+    for b, axis, size, title, href, track in boards:
         def value(e):
             if size is None:
                 return e["receipt"]["resources"][axis]
@@ -635,25 +600,261 @@ def progress_table(board, rel=""):
         # `subs` is in merge order and min keeps the first of equals, so `top` is the entry that set the figure shown,
         # on this axis and at this size, and its merge is the row's last change.
         top = min(subs, key=value, default=None)
-        cut = "-"
+        cut = None
         if base and top:
-            low, high = value(top), value(base)
-            cut = f"{(high - low) / high * 100:.1f}%" if low < high else "none"
-        rows.append(f"<tr><td data-label='Task or family'><a href='{href}'>{esc(title)}</a></td>"
-                    f"<td data-label=Axis>{esc(_axis_label(axis))}{f' at {size} qubits' if size else ''}</td>"
-                    f"<td class=num data-label='Best baseline'>{num(value(base)) if base else '-'}</td>"
+            cut = Fraction(value(base) - value(top), value(base)) if value(base) else Fraction(0)
+        out.append({"title": title, "href": href, "track": track, "axis": axis, "size": size, "base": base, "top": top,
+                    "base_value": value(base) if base else None, "top_value": value(top) if top else None, "cut": cut})
+    return out
+
+
+OPEN_CHIP = "<span class=openchip>no entry yet: be the first</span>"
+
+
+def progress_table(board, rel=""):
+    """Where each scored task and open family stands against its baselines, from baseline_progress, with the tasks that
+    have no valid entry yet last."""
+    rows = []
+    items = baseline_progress(board, rel)
+    for r in [r for r in items if r["top"]] + [r for r in items if not r["top"]]:
+        top, base = r["top"], r["base"]
+        cut = "-" if r["cut"] is None else f"{float(r['cut']) * 100:.1f}%" if r["cut"] > 0 else "none"
+        rows.append(f"<tr{'' if top else ' class=open'}><td data-label='Task or family'><a href='{r['href']}'>"
+                    f"{esc(r['title'])}</a></td>"
+                    f"<td data-label=Axis>{esc(_axis_label(r['axis']))}{f' at {r['size']} qubits' if r['size'] else ''}</td>"
+                    f"<td class=num data-label='Best baseline'>{num(r['base_value']) if base else '-'}</td>"
                     f"<td class=num data-label='Best entry'>"
-                    + (f"<a href='{entry_href(top['id'], rel)}'>{num(value(top))}</a>" if top else "-") + "</td>"
+                    + (f"<a href='{entry_href(top['id'], rel)}'>{num(r['top_value'])}</a>" if top else OPEN_CHIP) + "</td>"
                     f"<td class=num data-label=Reduction>{cut}</td>"
                     f"<td data-label='Last change'>{_merge_date(top) if top else '-'}</td></tr>")
     if not rows:
         return ""
-    return ("<h2 id=progress>Progress against the baselines</h2><p>For each task and family, the best baseline and the "
+    return ("<h2 id=progress>Where each task stands</h2><p>For each task and family, the best baseline and the "
             "best submitted entry on its first ranked axis, and how far the entry is below the baseline. Last change is "
             "when the best entry merged: the first to reach that figure, on that axis and, for a family, at that size. "
-            "A family's figures are at its largest scored size.</p><table class=board><thead><tr><th>Task or family</th>"
-            "<th>Axis</th><th class=num>Best baseline</th><th class=num>Best entry</th><th class=num>Reduction</th>"
-            "<th>Last change</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
+            "A family's figures are at its largest scored size. Tasks with no valid entry yet come last. Each task is "
+            "measured against its own baseline: this is not a ranking across tasks.</p><table class=board><thead><tr>"
+            "<th>Task or family</th><th>Axis</th><th class=num>Best baseline</th><th class=num>Best entry</th>"
+            "<th class=num>Reduction</th><th>Last change</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
+
+
+def stat_band(board, rel=""):
+    """The home page's highlights, chosen by STAT_RULE and never by hand, the headline card and a census of the board."""
+    items = baseline_progress(board, rel)
+    cards = []
+    for track in board["suite"]["tracks"]:
+        mine = [r for r in items if r["track"] == track]
+        cut = [r for r in mine if r["cut"] is not None and r["cut"] > 0]
+        name = esc(track_name(track))
+        if not cut:
+            if mine:
+                cards.append(f"<div class=statcard><p class=statlabel>{name}</p><p class=statfig>open</p><p>No entry is "
+                             f"below a baseline yet in this track. <a href='#track-{esc(track)}'>Be the first</a>."
+                             "</p></div>")
+            continue
+        r = max(cut, key=lambda r: r["cut"])  # the first of equals, in board order
+        axis = frontier.AXIS_NAME[r["axis"]]
+        at = f" at {r['size']} qubits" if r["size"] else ""
+        cards.append(f"<div class=statcard><p class=statlabel>{name}: largest cut below a baseline</p>"
+                     f"<p class=statfig>&minus;{float(r['cut']) * 100:.1f}%</p>"
+                     f"<p><a href='{r['href']}'>{esc(r['title'])}</a>: {axis}{at} "
+                     f"<a href='{entry_href(r['top']['id'], rel)}'>{num(r['top_value'])}</a> against the best "
+                     f"baseline's {num(r['base_value'])}.</p></div>")
+    cards.append(headline(board, rel))
+    merged = board["merged_order"]
+    tasks = sum(tb["task"]["role"] == "scored" for tb in board["tasks"].values())
+    families = sum(fb["family"]["status"] != "draft" for fb in board["families"].values())
+    moved = sum(1 for s in merged if board["entries"][s].get("board_advancing"))
+    times = [board["entries"][s]["merged_at"] for s in merged if board["entries"][s].get("merged_at")]
+    census = [count(tasks, "scored task", "scored tasks"), count(families, "open family", "open families"),
+              count(len(merged), "entry merged", "entries merged"),
+              count(len(board.get("contributors") or []), "contributor", "contributors"),
+              f"<a href='{rel}changes.html'>{count(moved, 'frontier move', 'frontier moves')}</a>"]
+    if times:
+        census.append(f"last merge <time datetime='{esc(max(times))}'>{esc(max(times)[:10])}</time>")
+    return ("<section class=statsbar aria-labelledby=highlights><h2 id=highlights>Highlights</h2>"
+            f"<p class=statrule>{STAT_RULE}</p><div class=statcards>{''.join(cards)}</div>"
+            f"<p class=census>{' &middot; '.join(census)}</p></section>")
+
+
+STAT_RULE = ("Chosen by a rule, never by hand: for each track, the task or family whose best submitted entry is furthest "
+             "below its best baseline, on its first ranked axis, as in <a href='#progress'>the table below</a>. Each is "
+             "measured against its own baseline, so this is not a ranking across tasks.")
+
+
+def quickstart(board):
+    """The Participate block's commands, from a fresh clone to a drafted pull request on the smoke task.
+
+    The circuit comes from site_problems.first_command, the line the smoke task's own page shows, and the tests parse
+    the synth.py lines with its own argument parser.
+    """
+    smoke = board["suite"].get("smoke_task")
+    tb = board["tasks"].get(smoke)
+    command = site_problems.first_command([tb["task"]]) if tb else None
+    if command is None:
+        return []
+    return [f"git clone {REPO_ROOT}", "cd synthesis-challenge", "uv sync --frozen --group dev", command[1],
+            f"uv run --frozen python cli/synth.py new {smoke} my-first-entry --gates gates.json \\\n"
+            "  --author @you --method \"Trotter steps from the starter\" --tag trotter-product --training-regime general",
+            "uv run --frozen python cli/synth.py submit my-first-entry"]
+
+
+def participate_block(board=None):
+    """What a good entry achieves, then three steps for a newcomer, each linking to its part of SUBMIT.md, the commands
+    to run and the files to give a coding agent."""
+    items = "".join(f"<li><b>{t}</b> {d} <a href='{REPO}/SUBMIT.md#{a}' aria-label='How to: {t}'>How</a></li>"
+                    for t, d, a in PARTICIPATE)
+    lines = quickstart(board) if board else []
+    start = ("<p><b>Quickstart.</b> From a clone to a drafted pull request on the H&#8322; smoke test, in a terminal:</p>"
+             "<pre class=quickstart tabindex=0 role=region aria-label='Quickstart commands'>"
+             + html.escape("\n".join(lines)) + "</pre>"
+             "<p class=hint><code>submit</code> only drafts the pull request: it changes nothing until you add "
+             "<code>--yes</code>. A circuit that an entry already matches adds nothing, so compare with "
+             "<code>cli/synth.py frontier</code> first.</p>") if lines else ""
+    return ("<p class=goal>A good entry runs the same simulation of a molecule or a material as the others, just as "
+            "accurately, with fewer T gates: the operations expected to take most of the time and hardware on an "
+            "error-corrected quantum computer. New to the subject? <a href='background.html'>The background</a> explains "
+            "the problem and its terms in five minutes.</p>"
+            f"<section class=participate><h2>Participate</h2><ol class=steps>{items}</ol>{start}"
+            f"<p>Using a coding agent? Point it at <a href='{REPO}/AGENTS.md'>AGENTS.md</a>; the search playbook is "
+            # One %-formatted string, so that no string constant here starts with the kit's path (test_research_kit).
+            + "<a href='%s/research/AUTORESEARCH.md'>research/AUTORESEARCH.md</a>.</p>" % REPO +
+            "<p>Questions: <a href='faq.html'>FAQ</a> &middot; <a href='rules.html'>rules</a> &middot; "
+            "<a href='rules.html#glossary'>glossary</a>.</p></section>")
+
+
+def _largest(ok, high):
+    """The largest n in [0, high] with ok(n), for an `ok` true at 0 and false past some point; None if ok(0) is false."""
+    if not ok(0):
+        return None
+    low = 0
+    while low < high:
+        mid = (low + high + 1) // 2
+        low, high = (mid, high) if ok(mid) else (low, mid - 1)
+    return low
+
+
+def record_target(board, tb):
+    """The loosest box on the T-count (or rotation-count) axis that clears the significance bar on a scored task.
+
+    (k, box), with box = {"axis", "max_<count>", "max_<depth>", "witness", "sure"} as `cli/synth.py targets` gives it:
+    against the significance point `witness`, a circuit with k ancillas (the witness's own) and both figures within the
+    limits is significant, and `sure` says that the whole box also moves the frontier. The limits are read off
+    verify/frontier.py's significance_verdict, the function that judges every entry, by asking it about trial
+    figures, so the site holds no copy of the rule. The box with the largest count limit wins, the smallest k and the
+    first point in board order on a tie. None for a task that is not scored or has no significance point.
+    """
+    task = tb["task"]
+    if task["role"] != "scored":
+        return None
+    ents = {e["id"]: e for e in tb["baselines"] + tb["submissions"]}
+
+    def as_entry(e):
+        return {**e["receipt"], "submission_id": e["id"], "baseline": e["baseline"]}
+
+    points = frontier.board_order([as_entry(ents[s]) for s in tb.get("significance_frontier") or [] if s in ents])
+    if not points:
+        return None
+    bar = frontier.exact_bar(board["suite"]["significance_bar"])
+    count_axis, depth_axis = _task_axes(task)[:2]
+    cells = frontier.cell_frontiers([as_entry(e) for e in ents.values()], task["max_ancillas"])
+    found = []
+    for i, p in enumerate(points):
+        t, d, k = frontier.vector(p)
+
+        def clears(count_, depth_, p=p, k=k):
+            trial = {"passed": True, "resources": {count_axis: count_, depth_axis: depth_, "ancillas": k}}
+            return count_axis in frontier.significance_verdict(trial, [p], bar)["advances_by"]
+
+        max_d = _largest(lambda n: clears(0, n), 2 * d + 1)
+        max_t = None if max_d is None else _largest(lambda n: clears(n, max_d), t)
+        if max_t is None or k > task["max_ancillas"]:
+            continue
+        corner = (max_t, max_d, k)
+        sure = not any(frontier.weakly_dominates(frontier.vector(e), corner) for e in cells[k])
+        found.append((-max_t, k, i, {"axis": count_axis, f"max_{count_axis}": max_t, f"max_{depth_axis}": max_d,
+                                     "witness": p["submission_id"], "sure": sure}))
+    if not found:
+        return None
+    _, k, _, box = min(found, key=lambda f: f[:3])
+    return k, box
+
+
+def target_text(task, found):
+    """record_target's box as one line of HTML, or an empty string."""
+    if not found:
+        return ""
+    k, box = found
+    a, d = _task_axes(task)[:2]
+    text = (f"Significant record at {frontier.AXIS_NAME[a]} &le; {num(box[f'max_{a}'])} and {frontier.AXIS_NAME[d]} "
+            f"&le; {num(box[f'max_{d}'])}" + (f", with {count(k, 'ancilla', 'ancillas')} or more" if k else "")
+            + ("" if box["sure"] else ", if it also moves the frontier"))
+    return (f"<span title='against {esc(box['witness'])}; cli/synth.py targets lists every ancilla budget'>"
+            f"{text}</span>")
+
+
+def home_page(board):
+    suite = board["suite"]
+    status = suite.get("status")
+    P = _shell("Synthesis Challenge", "", "Cheaper fault-tolerant circuits for Hamiltonian evolution. Every entry is "
+               "a Clifford+T circuit, checked by a static verifier to &epsilon; = 10<sup>&minus;3</sup> and ranked on "
+               "its task's Pareto frontier of T-count, T-depth and ancillas.", status, "")
+    P.append("<main class=wrap id=main tabindex=-1>")
+    P.append(stat_band(board))
+    P.append(dataset_markup(board))
+    P.append(participate_block(board))
+    P.append(progress_table(board))
+    for track, desc in suite["tracks"].items():
+        P.append(f"<h2 id='track-{esc(track)}'>{esc(track_name(track))}</h2><p class=trackid><code>{esc(track)}</code></p>"
+                 f"<p>{prose(desc)}</p><div class=taskgrid>")
+        for tid, tb in board["tasks"].items():
+            if tb["meta"]["track"] != track:
+                continue
+            task = tb["task"]
+            n_sig = sum(1 for e in tb["submissions"] if e["level"] == "significant_record")
+            role = "smoke test, not ranked" if task["role"] != "scored" else "scored"
+            is_open = not any(e["receipt"].get("passed") for e in tb["submissions"])
+            target = target_text(task, record_target(board, tb))
+            P.append("<div class=taskcard>" + site_pictures.thumbnail(task) +
+                     f"<h3><a href='{task_href(tid)}'>{esc(task_title(task))}</a></h3>"
+                     f"<p class=taskid><code>{esc(tid)}</code></p>"
+                     + (f"<p>{OPEN_CHIP}</p>" if is_open else "") +
+                     f"<p>{problem_lead([task]) or prose(task['description'])}</p>"
+                     "<dl class=facts>"
+                     f"<dt>Role</dt><dd>{role}</dd>"
+                     f"<dt>t</dt><dd>{esc(task['t'])}</dd>"
+                     + "".join(f"<dt>Best {frontier.AXIS_NAME[a]}</dt><dd>{num(best(tb, a))}</dd>"
+                               for a in _task_axes(task)[:2]) +
+                     f"<dt>Entries</dt><dd>{len(tb['submissions'])} submitted, {count(len(tb['baselines']), 'baseline', 'baselines')}</dd>"
+                     f"<dt>Significant records</dt><dd>{n_sig}</dd>"
+                     "</dl>" + (f"<p class=target>{target}</p>" if target else "") + "</div>")
+        for fid, fb in board["families"].items():
+            if fb["family"]["track"] != track:
+                continue
+            fam, sizes = fb["family"], {m["size"]: m["scored"] for m in fb["family"]["members"]}
+            of = lambda want: ", ".join(str(n) for n in sorted(sizes) if sizes[n] is want)  # noqa: E731
+            is_open = fam["status"] != "draft" and not any(e["receipt"].get("passed") for e in fb["submissions"])
+            P.append("<div class=taskcard>" + site_pictures.family_thumbnail(fam) +
+                     f"<h3><a href='{family_href(fid)}'>{esc(family_title(fam))}</a></h3>"
+                     f"<p class=taskid><code>{esc(fid)}</code></p>"
+                     + (f"<p>{OPEN_CHIP}</p>" if is_open else "") +
+                     f"<p>{problem_lead([m['task'] for m in fam['members']], family=True) or prose(fam['description'])}</p>"
+                     "<dl class=facts>"
+                     f"<dt>Role</dt><dd>family{', draft: takes no entries yet' if fam['status'] == 'draft' else ''}</dd>"
+                     f"<dt>Scored sizes</dt><dd>{of(True)} qubits</dd>"
+                     + (f"<dt>Shown only</dt><dd>{of(False)} qubits</dd>" if of(False) else "")
+                     + f"<dt>Entries</dt><dd>{len(fb['submissions'])} submitted, {count(len(fb['baselines']), 'baseline', 'baselines')}</dd>"
+                     "</dl></div>")
+        P.append("</div>")
+    recent = [board["entries"][s] for s in reversed(board["merged_order"])][:8]
+    P.append("<h2>Recently added</h2>")
+    if recent:
+        P.append(table_head() + "".join(entry_row(e, about=entry_about(board, e)) for e in recent) + "</tbody></table>")
+    else:
+        P.append(f"<p>No submissions yet. The baselines are on each task's page; see "
+                 f"<a href='{REPO}/SUBMIT.md'>how to submit</a>.</p>")
+    P.append(_close())
+    return "\n".join(P)
 
 
 def reference_comparison(tb, axes, rel=""):
@@ -778,6 +979,9 @@ def progress(board, b, axes, sizes=None):
          + ". A point's tooltip names its entry.</p>"]
     for axis in axes:
         name = frontier.AXIS_NAME[axis]
+        if axis == "ancillas" and all(figure(e, axis, size) == 0 for e in bases + subs for size in sizes or [None]):
+            P.append("<p>Every circuit here uses no ancillas, so there is no ancilla chart.</p>")
+            continue
         series = []
         for i, size in enumerate(sizes or [None]):
             dash, shape = ("", "circle") if size is None else SIZE_STYLES[i % len(SIZE_STYLES)]
@@ -904,6 +1108,67 @@ def lower_is_better(axes):
     return f"Lower is better on {', '.join(names[:-1])} and {names[-1]}."
 
 
+def _best_on(tb, axis):
+    """(value, the first frontier entry in board order with it) on one axis, or None without a valid entry."""
+    ents = {e["id"]: e for e in tb["baselines"] + tb["submissions"]}
+    held = [ents[s] for s in tb["frontier"] if s in ents]
+    if not held:
+        return None
+    e = min(held, key=lambda e: e["receipt"]["resources"][axis])
+    return e["receipt"]["resources"][axis], e
+
+
+def _best_baseline(tb, axis):
+    vals = [e["receipt"]["resources"][axis] for e in tb["baselines"] if e["receipt"].get("passed")]
+    return min(vals) if vals else None
+
+
+def task_description(tb):
+    """A task page's meta description: its name and its best figures."""
+    task = tb["task"]
+    text = task_title(task)
+    best_ = [(a, _best_on(tb, a)) for a in _task_axes(task)]
+    if all(b for _, b in best_):
+        lowest = {"ancillas": "fewest ancillas"}
+        text += (": best verified Clifford+T circuits, " + ", ".join(f"{lowest.get(a, 'lowest ' + frontier.AXIS_NAME[a])} "
+                                                                     f"{b[0]:,}" for a, b in best_))
+    n = len(tb["submissions"])
+    return text + f"; {count(n, 'submitted entry', 'submitted entries')} and {count(len(tb['baselines']), 'baseline', 'baselines')}."
+
+
+def _fig_cell(name, value, *notes):
+    return (f"<div class=figcell><span class=figname>{name}</span><span class=fignum>{value}</span>"
+            + "".join(f"<span class=fignote>{n}</span>" for n in notes if n) + "</div>")
+
+
+def task_strip(board, tb, rel="../"):
+    """The task page's first lines: the best figure on each ranked axis and who holds it, the best baseline's, the
+    significant-record line and the entry counts. The same figures as the frontier below; nothing new is ranked."""
+    task = tb["task"]
+    cells = []
+    for axis in _task_axes(task):
+        found = _best_on(tb, axis)
+        if found is None:
+            return ""
+        value, e = found
+        base = _best_baseline(tb, axis)
+        cells.append(_fig_cell(("Fewest ancillas" if axis == "ancillas" else f"Best {frontier.AXIS_NAME[axis]}"),
+                               num(value), f"<a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a>"
+                               + (" (a baseline)" if e["baseline"] else ""),
+                               f"best baseline {num(base)}" if base is not None else ""))
+    lines = []
+    if task["role"] == "scored":
+        target = target_text(task, record_target(board, tb))
+        lines.append(f"<b>To clear the bar:</b> {target}." if target else "")
+    passed = sum(1 for e in tb["submissions"] if e["receipt"].get("passed"))
+    lines.append(f"{count(len(tb['submissions']), 'submitted entry', 'submitted entries')}"
+                 + (f", {passed} valid" if passed != len(tb["submissions"]) else "")
+                 + f", and {count(len(tb['baselines']), 'baseline', 'baselines')}. "
+                 "<a href='#frontier'>Pareto frontier</a> &middot; <a href='#entries'>all entries</a>")
+    return ("<section class=figstrip aria-label='Best figures'><div class=figcells>" + "".join(cells) + "</div>"
+            + "".join(f"<p>{x}</p>" for x in lines if x) + "</section>")
+
+
 def task_page(board, tid):
     tb = board["tasks"][tid]
     task = tb["task"]
@@ -913,8 +1178,10 @@ def task_page(board, tid):
     axes = _task_axes(task)
     all_entries = tb["baselines"] + list(reversed(tb["submissions"]))
     ents = {e["id"]: e for e in all_entries}
-    P = _shell(task_title(task), f"tasks/{tid}.html", problem_lead([task]) or prose(task["description"]), status, rel, sub=tid)
+    P = _shell(task_title(task), f"tasks/{tid}.html", problem_lead([task]) or prose(task["description"]), status, rel,
+               description=task_description(tb), sub=tid)
     P.append("<main class=wrap id=main tabindex=-1>")
+    P.append(task_strip(board, tb, rel))
     if task.get("mixtures"):
         parent = task["mixed_variant_of"]
         P.append(f"<p class=note><b>Mixed-unitary task.</b> This is <a href='{task_href(parent, rel)}'>{esc(parent)}</a> "
@@ -1009,7 +1276,7 @@ def compiler_reference(family, rel=""):
             f"goes over the cap of {member['task']['max_gates']:,} gates at the {member['size']}-qubit member, and an entry "
             "needs a circuit within the caps for every member. An open family's caps never change.</p>"
             "<p>The runs are not entries, so the verifier has not checked them. Their figures are in "
-            f"<a href='{rel}fieldnotes.html#{slug}'>fieldnotes/{slug}.md</a>. Fourth-order steps were not tried with these "
+            f"<a href='{fieldnote_href(slug, rel)}'>fieldnotes/{slug}.md</a>. Fourth-order steps were not tried with these "
             "compilers. They need fewer steps, so they may fit.</p>")
 
 
@@ -1021,10 +1288,9 @@ def family_page(board, fid):
     axes = _family_axes(family)
     scored = {m["size"]: m["scored"] for m in family["members"]}
     sizes = sorted(scored)
-    P = _shell(family_title(family), f"families/{fid}.html",
-               problem_lead([m["task"] for m in family["members"]], family=True) or prose(family["description"]),
-               board["suite"].get("status"), rel,
-               sub=fid)
+    lead = problem_lead([m["task"] for m in family["members"]], family=True) or prose(family["description"])
+    P = _shell(family_title(family), f"families/{fid}.html", lead, board["suite"].get("status"), rel,
+               description=f"{family_title(family)}: {plain(lead)}", sub=fid)
     P.append("<main class=wrap id=main tabindex=-1>")
     if family["status"] == "draft":
         P.append("<p><b>Draft family:</b> its members and caps can still change, and it takes no entries yet. Only the "
@@ -1093,6 +1359,9 @@ def family_page(board, fid):
             f"{dashed if s['baseline'] else ''} /></svg>{esc(name)}</li>" for s, name in key)
                  + "</ul><p>Dashed lines are baselines. Hollow points are sizes that are not scored.</p>")
         for axis in axes:
+            if axis == "ancillas" and all(figures[s["id"]][n][axis] == 0 for s in series for n in sizes):
+                P.append("<h3>Ancillas</h3><p>Every circuit uses no ancillas at every size.</p>")
+                continue
             for s in series:
                 s["points"] = [(n, figures[s["id"]][n][axis]) for n in sizes]
             P.append(f"<h3>{_axis_label(axis)}</h3>" + chart_box(size_chart_svg(series, axis, _axis_label(axis), scored)))
@@ -1169,12 +1438,13 @@ def entry_page(board, sid):
     elif e.get("family_id"):
         name = family_title(board["families"][e["family_id"]]["family"]) if e["family_id"] in board["families"] else e["family_id"]
         lead = f"Entry for the family <a href='{family_href(e['family_id'], rel)}'>{esc(name)}</a>"
-    P = _shell(sid, f"entries/{sid}.html", lead, status, rel)
+    P = _shell(sid, f"entries/{sid}.html", lead, status, rel, description=entry_description(board, e))
     P.append("<main class=wrap id=main tabindex=-1>")
     badges = badge_chips(e)
     P.append(f"<p>{level_chip(e)}{' ' + badges if badges else ''}</p>")
     if not r.get("passed"):
         P.append(f"<p><b>Not valid:</b> {esc(r.get('reason'))}</p>")
+    P.append(entry_strip(board, e, rel))
     res = r.get("resources") or {}
     if e.get("family_id"):
         P.append(_family_figures(r))
@@ -1252,8 +1522,111 @@ def entry_page(board, sid):
              + f"<a href='{REPO}/submissions/{esc(sid)}/submission.json'>submission.json</a> &middot; "
              f"<a href='{rel}receipts/{esc(sid)}.json'>verifier receipt</a>"
              + "</p>")
+    P.append(cite_block(sid))
     P.append(_close(rel))
     return "\n".join(P)
+
+
+def _entry_board(board, e):
+    """The task's or family's lists an entry is on, with the size its row figures are at (None for a task)."""
+    if e["task_id"] in board["tasks"]:
+        return board["tasks"][e["task_id"]], None
+    if e.get("family_id") in board["families"]:
+        shown = family_row_figures(e["receipt"])
+        return board["families"][e["family_id"]], (shown[0] if shown else None)
+    return None, None
+
+
+def _figures_at(e, size):
+    r = e["receipt"]
+    return r.get("resources") or {} if size is None else next(
+        (s["resources"] for s in r.get("sizes") or [] if s["size"] == size), {})
+
+
+_PUSHED = {"board": None, "by": {}}
+
+
+def pushed_off(board):
+    """{entry id: the ledger record of the merge that pushed it off its frontier}, from the ledger the Changes page uses."""
+    if _PUSHED["board"] is not board:
+        by = {}
+        for rec in ledger_records(board):
+            for sid in rec["removed_from_frontier"]:
+                by.setdefault(sid, rec)
+        _PUSHED.update(board=board, by=by)
+    return _PUSHED["by"]
+
+
+def entry_description(board, e):
+    """An entry page's meta description: what it is for, its ranked figures and its level."""
+    about = entry_about(board, e) or "an unknown task"
+    r = e["receipt"]
+    if not r.get("passed"):
+        return f"{e['id']}: an entry for {about}, not valid."
+    b, size = _entry_board(board, e)
+    res = family_row_figures(r)[1] if size is not None else r.get("resources") or {}
+    axes = frontier.objectives(res)
+    figs = ", ".join(f"{frontier.AXIS_NAME[a]} {res[a]:,}" for a in axes if a in res)
+    level = "a baseline" if e["baseline"] else f"a {LEVEL_TEXT.get(e.get('level'), 'valid')}"
+    return f"{e['id']}: {figs} for {about}; {level}."
+
+
+def entry_strip(board, e, rel="../"):
+    """An entry's ranked figures first, each against the best baseline, and where it stands on its frontier now."""
+    r = e["receipt"]
+    b, size = _entry_board(board, e)
+    if not r.get("passed") or b is None:
+        return ""
+    mine = _figures_at(e, size)
+    bases = [x for x in b["baselines"] if x["receipt"].get("passed")]
+    cells = []
+    for axis in frontier.objectives(mine):
+        if axis not in mine:
+            return ""
+        value = mine[axis]
+        base = min((_figures_at(x, size).get(axis) for x in bases), default=None)
+        if base is None:
+            note = ""
+        elif base == 0 or value == base:
+            note = f"best baseline {num(base)}"
+        else:
+            pct = (value - base) / base * 100
+            note = f"{'&minus;' if pct < 0 else '+'}{abs(pct):.1f}% against the best baseline, {num(base)}"
+        cells.append(_fig_cell(_axis_label(axis) + (f" at {size} qubits" if size else ""), num(value), note))
+    if e["id"] in b["frontier"]:
+        where = "On the Pareto frontier now."
+    elif rec := pushed_off(board).get(e["id"]):
+        when = f" on {_merge_date(board['entries'][rec['submission_id']])}" if rec.get("merged_at") else ""
+        where = (f"Pushed off the frontier by <a href='{entry_href(rec['submission_id'], rel)}'>"
+                 f"{esc(rec['submission_id'])}</a>{when}.")
+    else:
+        where = "Not on the Pareto frontier."
+    if e.get("merge_index") is not None:
+        where += f" Merge {e['merge_index'] + 1} of {len(board['merged_order'])}."
+    elif e["baseline"]:
+        where += " A pinned baseline."
+    return ("<section class=figstrip aria-label='Ranked figures'><div class=figcells>" + "".join(cells) + "</div>"
+            f"<p>{where}</p></section>")
+
+
+def _citation():
+    """(title, author) of the board as CITATION.cff gives them."""
+    text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
+    title = re.search(r'^title: "(.+)"$', text, re.M)[1]
+    author = re.search(r'^authors:\n  - name: "(.+)"$', text, re.M)[1]
+    return title, author
+
+
+def cite_block(sid):
+    """How to cite an entry, as CITATION.cff and AGENTS.md ask: the board, the entry's path and the commit read."""
+    title, author = _citation()
+    stamp = site_render.BUILD or {}
+    commit = f"board at commit {stamp['sha']}" if stamp.get("sha") else "and the commit or date you read the board at"
+    text = (f"{author}, \u201c{title}\u201d, entry submissions/{sid}/, {commit}. "
+            f"{SITE_URL}/entries/{sid}.html")
+    return (f"<h2 id=cite>Cite this entry</h2><p>As <a href='{REPO}/CITATION.cff'>CITATION.cff</a> asks: the board, the "
+            "entry by its <code>submissions/&lt;id&gt;/</code> path, and the commit the board was built from.</p>"
+            f"<pre class=cite tabindex=0 role=region aria-label='Citation'>{esc(text)}</pre>")
 
 
 def entry_links(board, ids, rel=""):
@@ -1467,16 +1840,36 @@ def changes_page(board):
     return "\n".join(P)
 
 
-# A link to a note, such as fieldnotes.html#<slug>, opens it.
+# An old link to a note, such as fieldnotes.html#<slug>, goes on to the note's own page. The target is the link in the
+# index's item with that id, so the script can only ever open a page the index already links to.
 OPEN_NOTE_SCRIPT = (
-    "<script>(function(){function show(){var id;try{id=decodeURIComponent(location.hash.slice(1));}catch(e){return;}"
-    "var n=id&&document.getElementById(id);if(n&&n.tagName==='DETAILS'){n.open=true;n.scrollIntoView();}}"
-    "addEventListener('hashchange',show);show();})();</script>"
+    "<script>(function(){function go(){var id;try{id=decodeURIComponent(location.hash.slice(1));}catch(e){return;}"
+    "var n=id&&document.getElementById(id),a=n&&n.tagName==='LI'&&n.querySelector('a[data-note]');"
+    "if(a)location.replace(a.href);}addEventListener('hashchange',go);go();})();</script>"
 )
+
+_SAFE_NOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def fieldnote_pages(board):
+    """The notes that get a page of their own: those whose slug is safe as a file name, which is every one in practice."""
+    return [fn for fn in board.get("fieldnotes") or [] if _SAFE_NOTE.fullmatch(fn["slug"])]
+
+
+def fieldnote_href(slug, rel=""):
+    """Where a note is read: its own page, or the index's anchor for a note that has none."""
+    return f"{rel}fieldnotes/{esc(slug)}.html" if _SAFE_NOTE.fullmatch(slug) else f"{rel}fieldnotes.html#{esc(slug)}"
+
+
+def _note_tasks(board, meta, rel=""):
+    return [task_title(board["tasks"][t]["task"]) if t in board["tasks"] else t for t in frontmatter.task_ids(meta)]
 
 
 def fieldnotes_page(board):
-    """Every note, collapsed to its title, date and tasks, so that the closed page is the index."""
+    """The index of the notes: each one's title, date, tasks and author, linking to its own page.
+
+    Each item keeps the note's slug as its id, so an old fieldnotes.html#<slug> link still finds it, and goes on to it.
+    """
     P = _shell("Fieldnotes", "fieldnotes.html", "Dated research notes on synthesis attempts, including approaches "
                "that did not advance the frontier.", board["suite"].get("status"), "")
     P.append("<main class=wrap id=main tabindex=-1>")
@@ -1484,26 +1877,41 @@ def fieldnotes_page(board):
     if not notes:
         P.append("<p>No fieldnotes yet. See <a href='" + REPO + "/SUBMIT.md'>SUBMIT.md</a> for how to add one.</p>")
     else:
-        P.append(f"<p>{count(len(notes), 'note', 'notes')}, newest first. Select a title to read one.</p>")
+        P.append(f"<p>{count(len(notes), 'note', 'notes')}, newest first. Each has a page of its own.</p><ol class=fnindex>")
+        paged = {fn["slug"] for fn in fieldnote_pages(board)}
         for fn in notes:
             meta, slug = fn["meta"], esc(fn["slug"])
-            title = meta.get("title") or fn["slug"]
-            tasks = [task_title(board["tasks"][t]["task"]) if t in board["tasks"] else t for t in frontmatter.task_ids(meta)]
-            about = [b for b in (meta.get("date"), "; ".join(tasks)) if b]
-            bits = []
+            title = esc(meta.get("title") or fn["slug"])
+            about = [esc(b) for b in (meta.get("date"), "; ".join(_note_tasks(board, meta))) if b]
             if meta.get("author"):
-                bits.append(authors_html([meta["author"]]))
-            for tid in frontmatter.task_ids(meta):
-                code = f"<code>{esc(tid)}</code>"
-                bits.append(f"<a href='{task_href(tid)}'>{code}</a>" if tid in board["tasks"] else code)
-            bits.append(f"<a href='#{slug}'>link to this note</a>")
-            P.append(f"<details class=fieldnote id='{slug}'><summary><h2>{esc(title)}</h2>"
-                     + (f"<span class=fnmeta>{' &middot; '.join(map(esc, about))}</span>" if about else "")
-                     + f"</summary><p class=fnmeta>{' &middot; '.join(bits)}</p>"
-                     + md_to_html(fn["body"])
-                     + "</details>")
-        P.append(OPEN_NOTE_SCRIPT)
+                about.append(authors_html([meta["author"]]))
+            link = (f"<a data-note href='{fieldnote_href(fn['slug'])}'>{title}</a>" if fn["slug"] in paged
+                    else f"<span>{title}</span>")
+            P.append(f"<li id='{slug}'><h2>{link}</h2>"
+                     + (f"<span class=fnmeta>{' &middot; '.join(about)}</span>" if about else "") + "</li>")
+        P.append("</ol>" + OPEN_NOTE_SCRIPT)
     P.append(_close())
+    return "\n".join(P)
+
+
+def fieldnote_page(board, fn):
+    """One note on a page of its own, with its date, author and tasks."""
+    meta, rel = fn["meta"], "../"
+    title = meta.get("title") or fn["slug"]
+    of = f" of {meta['date']}" if meta.get("date") else ""
+    P = _shell(title, f"fieldnotes/{fn['slug']}.html", f"Fieldnote{esc(of)}. <a href='{rel}fieldnotes.html'>All fieldnotes</a>",
+               board["suite"].get("status"), rel, description=f"Fieldnote{of}: {title}")
+    P.append("<main class=wrap id=main tabindex=-1>")
+    bits = []
+    if meta.get("author"):
+        bits.append(authors_html([meta["author"]]))
+    for tid in frontmatter.task_ids(meta):
+        code = f"<code>{esc(tid)}</code>"
+        bits.append(f"<a href='{task_href(tid, rel)}'>{code}</a>" if tid in board["tasks"] else code)
+    source = fn.get("path") or f"fieldnotes/{fn['slug']}.md"
+    bits.append(f"<a href='{REPO}/{esc(source)}'>source on GitHub</a>")
+    P.append(f"<p class=fnmeta>{' &middot; '.join(bits)}</p><article class=fnbody>{md_to_html(fn['body'])}</article>")
+    P.append(_close(rel))
     return "\n".join(P)
 
 
@@ -1535,7 +1943,7 @@ def contributors_page(board):
                 f"<a href='{entry_href(s)}#write-up'>{esc(s)}</a>" for s in p["notes"]) + "</dd>")
         if p["fieldnotes"]:
             rows.append("<dt>Fieldnotes</dt><dd>" + ", ".join(
-                f"<a href='fieldnotes.html#{esc(s)}'>{esc(titles.get(s, s))}</a>" for s in p["fieldnotes"]) + "</dd>")
+                f"<a href='{fieldnote_href(s)}'>{esc(titles.get(s, s))}</a>" for s in p["fieldnotes"]) + "</dd>")
         firsts = [(s, entries[s]["first_with_tags"]) for s in p["entries"] if entries[s].get("first_with_tags")]
         if firsts:
             rows.append("<dt>First with a tag</dt><dd>" + "; ".join(
@@ -1545,6 +1953,39 @@ def contributors_page(board):
                  f"<p class=fnmeta>{' &middot; '.join(parts)}</p><dl class=facts>{''.join(rows)}</dl></section>")
     P.append(_close())
     return "\n".join(P)
+
+
+_FAQ_QUESTION = re.compile(r"^\*\*(.+?)\*\*[ \t]*(.*)$", re.M)
+
+
+def _anchor(text, taken):
+    """A short, unique, readable id for a heading: its words in lower case, joined by hyphens."""
+    words = re.sub(r"[^a-z0-9]+", "-", re.sub(r"`|\[|\]\([^)]*\)", "", text).lower()).strip("-")
+    slug = words[:60].rsplit("-", 1)[0] if len(words) > 60 else words
+    slug, base, n = slug or "q", slug or "q", 2
+    while slug in taken:
+        slug, n = f"{base}-{n}", n + 1
+    taken.add(slug)
+    return slug
+
+
+def faq_questions(body, taken):
+    """A FAQ section, with each bold question that opens a paragraph set as an <h3> with its own anchor."""
+    marks = []
+
+    def heading(m):
+        marks.append(_anchor(m.group(1), taken))
+        return f"# {m.group(1)}\n\n{m.group(2)}"
+
+    out = md_to_html(_FAQ_QUESTION.sub(heading, body), ugc=False)
+    it = iter(marks)
+
+    def anchored(m):
+        slug = next(it)
+        return (f"<h3 id='{slug}'>{m.group(1)} <a class=anchor href='#{slug}' aria-label='Link to this question'>#</a>"
+                "</h3>")
+
+    return re.sub(r"<h3>(.*?)</h3>", anchored, out)
 
 
 def faq_page(status, root=ROOT):
@@ -1559,9 +2000,10 @@ def faq_page(status, root=ROOT):
                                        "measured, and how to submit and cite a circuit.")
     P.append("<main class=wrap id=main tabindex=-1><div class=faqpage>")
     P.append(md_to_html(intro.split("\n", 1)[1], ugc=False))  # without the title, which the hero shows
+    taken = set()
     for section in sections:
         title, body = section.split("\n", 1)
-        P.append(f"<h2>{esc(title.strip())}</h2>{md_to_html(body, ugc=False)}")
+        P.append(f"<h2 id='{_anchor(title, taken)}'>{esc(title.strip())}</h2>{faq_questions(body, taken)}")
     P.append("</div>" + _close())
     return "\n".join(P)
 
