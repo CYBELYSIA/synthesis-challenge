@@ -12,7 +12,7 @@
  "target_qubits": 9,
  "max_ancillas": 3,
  "max_gates": 400000,
- "max_dense_ops": 2500,
+ "max_dense_ops": 1880,
  "t": 0.28,
  "epsilon": 0.001,
  "ground_state_energy": -2.875942809,

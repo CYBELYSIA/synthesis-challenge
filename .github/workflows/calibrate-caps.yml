@@ -4,11 +4,12 @@ name: calibrate-caps
 # runner (never on a workstation) and record the measured gate/dense-op caps in
 # the job summary for suite freeze or new-task calibration. Read-only, no secrets.
 #
-# Runner speed varies by up to about 45% between runs, and caps are set from the
-# slowest of several runs, so one dispatch runs three calibrations side by side,
-# each on its own runner, and the last job reports the slowest figure per task
-# (calibration/slowest_caps.py). There is no concurrency group: a group lets one
-# run go and one wait, and a newer waiting run cancels the older one.
+# Runner speed varies by up to 2.7 times between runs on one image (issue #355),
+# and a cap must fit in the slowest of at least six runs, so one dispatch runs six
+# calibrations side by side, each on its own runner, and the last job reports the
+# slowest figure per task and the cap the rule gives (calibration/slowest_caps.py).
+# There is no concurrency group: a group lets one run go and one wait, and a newer
+# waiting run cancels the older one.
 on:
   workflow_dispatch:
     inputs:
@@ -29,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [1, 2, 3]
+        run: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,7 +53,7 @@ jobs:
           rc=$?
           set -e
           {
-            echo "### Calibrated caps, run ${{ matrix.run }} of 3 (pinned ubuntu-24.04 runner)"
+            echo "### Calibrated caps, run ${{ matrix.run }} of 6 (pinned ubuntu-24.04 runner)"
             echo ""
             if [ "$rc" -ne 0 ]; then
               echo "**At least one draft dense-op cap does not fit the budget (exit $rc).**"
@@ -72,7 +73,7 @@ jobs:
           if-no-files-found: warn
 
   slowest:
-    # Runs after the three calibrations, also when one failed or timed out, and
+    # Runs after the six calibrations, also when one failed or timed out, and
     # combines the caps.json files it finds.
     needs: calibrate
     if: always()
