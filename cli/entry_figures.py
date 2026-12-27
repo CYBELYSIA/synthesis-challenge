@@ -34,7 +34,7 @@ def structural_entry(d, suite, tasks_by_id):
 def _task_entry(d, suite, tasks_by_id):
     sid = d.name
     raw_env = verify._read_regular(d / verify.ENVELOPE_FILE, verify.MAX_ENVELOPE_BYTES, verify.ENVELOPE_FILE)
-    raw = verify._read_regular(d / verify.CIRCUIT_FILE, verify.MAX_CIRCUIT_BYTES, verify.CIRCUIT_FILE)
+    raw = verify._read_regular(d / verify.CIRCUIT_FILE, verify.MAX_RECIPE_BYTES, verify.CIRCUIT_FILE)
     if isinstance(raw_env, str) or isinstance(raw, str):
         return None
     artifact = verify.sha256_bytes(raw)
@@ -44,6 +44,8 @@ def _task_entry(d, suite, tasks_by_id):
         task = tasks_by_id.get(circuit["task_id"])
         if task is None or verify.check_envelope(env, sid, circuit, artifact, suite):
             return None
+        if task.get("track") == verify.BLOCK_ENCODING_TRACK:
+            return _block_entry(d, task, artifact, suite)
         n_qubits, n_anc, parsed = verify.validate_circuit_structure(circuit, task, suite)
     except (ValueError, RecursionError):
         return None
@@ -57,13 +59,23 @@ def _task_entry(d, suite, tasks_by_id):
     }
 
 
+def _block_entry(d, task, artifact, suite):
+    """A block-encoding entry's figures. They come out of the check itself (alpha x T needs the alpha it proves), so
+    the entry is verified in full: seconds on a hydrogen chain, and the result is kept like any other."""
+    receipt = verify.verify_submission_dir(d)
+    if not receipt.get("passed"):
+        return None
+    return {"submission_id": d.name, "task_id": task["id"], "baseline": d.name in suite["baselines"], "passed": True,
+            "artifact_sha256": artifact, "resources": receipt["resources"]}
+
+
 def declared_target(d):
     """The task or family an entry says it is for, from its headers alone, or None if they do not say."""
     raw_env = verify._read_regular(d / verify.ENVELOPE_FILE, verify.MAX_ENVELOPE_BYTES, verify.ENVELOPE_FILE)
     if isinstance(raw_env, bytes) and verify.is_family_envelope(raw_env):
         family = verify.parse_strict_json(raw_env).get("family_id")
         return family if isinstance(family, str) else None
-    raw = verify._read_regular(d / verify.CIRCUIT_FILE, verify.MAX_CIRCUIT_BYTES, verify.CIRCUIT_FILE)
+    raw = verify._read_regular(d / verify.CIRCUIT_FILE, verify.MAX_RECIPE_BYTES, verify.CIRCUIT_FILE)
     lines = raw.split(b"\n", 2) if isinstance(raw, bytes) else []
     if len(lines) < 3 or not lines[1].startswith(b"task "):
         return None

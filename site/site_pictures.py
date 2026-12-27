@@ -829,7 +829,77 @@ def _graph_panels(task, graph, small=False):
     return drawing, caption
 
 
+# ---- The block-encoding track ----
+
+# The block-encoding models drawn, by the start of the model's name, and why the others are not.
+BLOCK_DRAWN = ("hydrogen_chain",)
+BLOCK_NOT_DRAWN = {
+    "femoco": "FeMoco has no drawing yet: its task file pins the integrals of an active space, not the positions of its "
+              "atoms, and a drawing of the cluster would have to be typed here without a file to check it against.",
+}
+
+
+def chain_atoms(task):
+    """[(element, across, up)] in angstrom for a hydrogen chain of the block-encoding track, from its integrals file."""
+    import site_block  # site_block imports site_data, as this module does; imported here to keep the order of loading
+
+    data = site_block.source(task)
+    if data is None or data.get("model") != "hydrogen_chain":
+        raise ValueError(f"{task['id']}: no hydrogen-chain integrals file to draw from")
+    return [("H", i * data["spacing_angstrom"], 0.0) for i in range(data["atoms"])]
+
+
+def chain_text(k, n):
+    return (f"Below each atom, the two qubits of its orbital: qubits 2p and 2p + 1 for atom p, one for each spin, "
+            f"{n} in all.")
+
+
+def chain_qubits_svg(placed):
+    """The two qubits of each atom's orbital, in a box under the atom, at the x of molecule_svg's full-size drawing."""
+    reach = RADIUS["H"]
+    across = max(x for _, x, _ in placed) - min(x for _, x, _ in placed)
+    scale = min(SCALE, (W - 2 * reach - 36) / across)
+    width = across * scale + 2 * reach + 36
+    mid = (min(x for _, x, _ in placed) + max(x for _, x, _ in placed)) / 2
+    xs = [width / 2 + (x - mid) * scale for _, x, _ in placed]
+    r = min(12, (scale - 6) / 2) if len(placed) > 1 else 12
+    out = []
+    for p, x in enumerate(xs):
+        out.append(f"<rect class=site x={_n(x - r - 4)} y=6 width={_n(2 * r + 8)} height={_n(4 * r + 14)} rx=6 />")
+        out.append(_qubit(x, 10 + r, 2 * p, r=r) + _qubit(x, 16 + 3 * r, 2 * p + 1, r=r))
+    return _svg("orbitals", width, 4 * r + 26, chain_text(len(placed), 2 * len(placed)), "".join(out))
+
+
+def _block_panels(task, small=False):
+    model = task.get("model") or ""
+    if not model.startswith(BLOCK_DRAWN):
+        return "", ""
+    placed = chain_atoms(task)
+    bonds = [(i, i + 1) for i in range(len(placed) - 1)]
+    k = len(placed)
+    name = f"the row of {NUMBER[k] if k < len(NUMBER) else k} hydrogen atoms"
+    drawing = molecule_svg(placed, bonds, name, small=small)
+    if small:
+        return drawing, ""
+    lengths = sorted({_length(d) for d in bond_lengths(placed, bonds)})
+    caption = (f"<p>In {name}, neighbouring nuclei are {site_problems._and(lengths)} apart. Distances are drawn to scale, "
+               "the sizes of the atoms are not.</p><p>Each atom has one orbital, its 1s orbital of the STO-3G basis made "
+               "orthogonal to its neighbours' (L\u00f6wdin orbitals), so the orbitals are not ordered by energy as a "
+               f"molecule's are. {chain_text(k, 2 * k)} An electron in orbital p with spin &sigma; is a 1 on qubit 2p + "
+               "&sigma;. The qubits outside the system, the block's label, work and phase gradient qubits, are not "
+               "drawn.</p>")
+    return drawing + chain_qubits_svg(placed), caption
+
+
+def block_missing_reason(task):
+    """Why a block-encoding task has no picture, or an empty string where it has one or is not of that track."""
+    model = task.get("model") or ""
+    return next((why for prefix, why in BLOCK_NOT_DRAWN.items() if model.startswith(prefix)), "")
+
+
 def _panels(task, small=False):
+    if task.get("track") == verify.BLOCK_ENCODING_TRACK:
+        return _block_panels(task, small)
     drawer = spec(task)
     if drawer is None or task.get("model") not in site_problems.PROBLEMS:  # the caption points at the text's example
         return "", ""

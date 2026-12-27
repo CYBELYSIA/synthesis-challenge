@@ -475,7 +475,8 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None):
             e["level"] = lv["level"]
             e["board_advancing"] = lv["board_advancing"]
             e["significance"] = lv
-        cells = frontier.cell_frontiers(listed, max_ancillas)
+        cells = (frontier.cell_frontiers(listed, max_ancillas) if max_ancillas is not None else
+                 qubit_cells(listed))
         return {
             "baselines": bases,
             "submissions": subs,
@@ -487,7 +488,8 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None):
     tasks, families = {}, {}
     for t in suite["tasks"]:
         task, _ = verify.load_task(t["id"])
-        tasks[t["id"]] = {"id": t["id"], "task": task, "meta": t, **judge("task_id", t["id"], task["max_ancillas"])}
+        # A block-encoding task has no ancilla cap: its budget axis is the logical qubits (see qubit_cells).
+        tasks[t["id"]] = {"id": t["id"], "task": task, "meta": t, **judge("task_id", t["id"], task.get("max_ancillas"))}
     for f in suite.get("families", []):
         family = verify.load_family(suite, f["id"])
         families[f["id"]] = {"id": f["id"], "family": family, **judge(
@@ -509,6 +511,25 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None):
         "fieldnotes": fieldnotes,
         "contributors": contributors(entries, merged_ids, fieldnotes),
     }
+
+
+def is_block_encoding(task):
+    """Whether a task is of the block-encoding track (issue 381), ranked on frontier.BLOCK_AXES."""
+    return task.get("track") == verify.BLOCK_ENCODING_TRACK
+
+
+def qubit_cells(listed):
+    """The budget cells of a block-encoding task: {k: frontier of passed entries with at most k logical qubits}.
+
+    The budget axis there is the logical qubits, which run to hundreds or thousands, so a cell for every k up to the cap
+    would be mostly empty. There is one cell for each count that a passed entry uses, and the cells nest as the ancilla
+    cells do: an entry competes in every cell whose budget it meets. A count no entry uses would only repeat the cell
+    below it.
+    """
+    valid = [e for e in listed if e.get("passed")]
+    budgets = sorted({frontier.ancilla_budget(e) for e in valid})
+    return {k: frontier.board_order(frontier.pareto_frontier([e for e in valid if frontier.ancilla_budget(e) <= k]))
+            for k in budgets}
 
 
 def _declared_tags(e):

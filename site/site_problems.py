@@ -143,10 +143,12 @@ def lowest_energy(task):
 
 def evolution_times(board):
     """The Rules page's account of t: which tasks follow the spectral rule, and what the others use."""
-    ruled = [t for tb in board["tasks"].values() if follows_spectral_rule(t := tb["task"])]
-    bound = [t for tb in board["tasks"].values() if (t := tb["task"]).get("check") == "bound"]
+    # A block-encoding task has no time: it asks for a block encoding, not an evolution.
+    evolution = [tb["task"] for tb in board["tasks"].values() if "t" in tb["task"]]
+    ruled = [t for t in evolution if follows_spectral_rule(t)]
+    bound = [t for t in evolution if t.get("check") == "bound"]
     families = [fb["family"] for fb in board["families"].values()]
-    out = [f"<p>{len(ruled)} of the {len(board['tasks'])} single tasks use t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), the extreme "
+    out = [f"<p>{len(ruled)} of the {len(evolution)} single evolution tasks use t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), the extreme "
            "eigenvalues of H on the full qubit space, rounded to two significant figures. The eigenphases of "
            f"{EVOLUTION} then span half the unit circle.</p>"]
     if families:
