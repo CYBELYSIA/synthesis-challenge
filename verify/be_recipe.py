@@ -53,7 +53,6 @@ import math
 import re
 
 import numpy as np
-from mpmath.ctx_mp import MPContext
 
 import block_encoding as be
 from block_encoding import Refused, need
@@ -66,8 +65,18 @@ INVERSE = {"S": "Sdg", "Sdg": "S", "T": "Tdg", "Tdg": "T", "AND": "AND_UNC", "AN
            "BEGIN": "END", "END": "BEGIN"}  # a COMPARE mark is its own inverse: the second on a coin undoes the first
 LETTERS = {"H": "H", "S": "S", "s": "Sdg", "X": "X", "Y": "Y", "Z": "Z", "T": "T", "t": "Tdg"}
 SWAP_T = {"clean": 8, "kept": 4}
-_M = MPContext()  # a context of its own, so no other code's precision can change these numbers
-_M.prec = 80
+_CONTEXTS = {}
+
+
+def _mp(prec):
+    """A private mpmath context at `prec` bits, so no other code's precision can change these numbers. Made on first
+    use, so that importing this module (as the scope check of the pull-request workflow does) needs no mpmath."""
+    got = _CONTEXTS.get(prec)
+    if got is None:
+        from mpmath.ctx_mp import MPContext
+        got = _CONTEXTS[prec] = MPContext()
+        got.prec = prec
+    return got
 
 
 def reverse(ops):
@@ -80,14 +89,16 @@ def reverse(ops):
 
 def cos_sin(v, bits):
     """cos and sin of 2 pi v / 2^bits, each the double nearest an 80-bit mpmath value."""
-    t = 2 * _M.pi * _M.mpf(v) / (1 << bits)
-    return float(_M.cos(t)), float(_M.sin(t))
+    M = _mp(80)
+    t = 2 * M.pi * M.mpf(v) / (1 << bits)
+    return float(M.cos(t)), float(M.sin(t))
 
 
 def quantised_atan2(y, x, b):
     """round(-atan2(y, x) 2^b / (4 pi)) mod 2^b, the integer angle of `spikes/double_factorization.quantise`."""
-    t = _M.atan2(_M.mpf(y), _M.mpf(x))
-    return int(_M.nint(-t * (1 << b) / (4 * _M.pi))) % (1 << b)
+    M = _mp(80)
+    t = M.atan2(M.mpf(y), M.mpf(x))
+    return int(M.nint(-t * (1 << b) / (4 * M.pi))) % (1 << b)
 
 
 def givens_planes(n):
@@ -103,8 +114,6 @@ def givens_planes(n):
 # a wide margin. So they return exactly what the definitions return, on every input.
 
 _MARGIN = 2.0 ** -73   # cos_sin: |float(cos_80) - cos| < 2^-74 (t at 80 bits is off by < 2^-75), the fast value < 2^-96
-_DD = MPContext()
-_DD.prec = 120
 _DD_TABLES = {}
 
 
@@ -145,8 +154,9 @@ def _dd_table(bits, shift, values):
         key = (bits, shift, u)
         got = _DD_TABLES.get(key)
         if got is None:
-            t = 2 * _DD.pi * _DD.mpf(u << shift) / (1 << bits)
-            c, s = _DD.cos(t), _DD.sin(t)
+            D = _mp(120)
+            t = 2 * D.pi * D.mpf(u << shift) / (1 << bits)
+            c, s = D.cos(t), D.sin(t)
             ch, sh = float(c), float(s)
             got = _DD_TABLES[key] = (ch, float(c - ch), sh, float(s - sh))
         out[i] = got

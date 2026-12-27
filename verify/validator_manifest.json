@@ -31,7 +31,7 @@
     "schemas/block_encoding_declaration.schema.json": "9e6fe49562a9d74669dd6ab2835de15cd6ff7093f4c94ee94ee3869c929847bc",
     "schemas/submission.schema.json": "f1bc7da995a7b7f706e2f9ecb967a0bdbfddd117b31c53fee182b17eb9083079",
     "verify/attribution.py": "0edff6d0aa978763362964892a36fce8a70fb0d9e4a36d33dead4b999b45b313",
-    "verify/be_recipe.py": "89cbcead74738ab8eeb65920e8789ef324f285cedef7433210085e302a0357b7",
+    "verify/be_recipe.py": "24e511d37a3d616d4b51d21e6fa978d9c4cfead8ef39f23202d0e596f6765e51",
     "verify/be_staged.py": "7ba49b01bd2bbcca16526b6fbeaa0f48dd07381782b7056014065526bba36a64",
     "verify/block_encoding.py": "0ccd9617921176fe4518f9f2c2ade527e98f03c653ea4f6aaba6fc5195c0cc13",
     "verify/certified.py": "4da087b275647d926e94828ac84aa24e186d138703b2331ec30fb8e290377dcf",
