@@ -411,9 +411,10 @@ def parse_circuit_text(raw: bytes, what: str = CIRCUIT_FILE):
     lines = text[:-1].split("\n")
     if lines[0] == certified.MAGIC:  # a formula, for a task that is checked by a bound
         return certified.parse(text, what)
-    if lines[0] in (block_encoding.MAGIC, be_recipe.MAGIC):  # a block-encoding entry, parsed by its own check
+    if lines[0] in (block_encoding.MAGIC, be_recipe.MAGIC):  # a block-encoding entry: its grammar now, its check later
         if len(lines) < 2 or not lines[1].startswith("task ") or not TASK_ID_RE.fullmatch(lines[1][5:]):
             raise ValueError("line 2: expected 'task <task id>'")
+        (block_encoding.parse if lines[0] == block_encoding.MAGIC else be_recipe.parse)(text)  # Refused is a ValueError
         return {"kind": block_encoding.KIND, "task_id": lines[1][5:], "text": text,
                 "form": "recipe" if lines[0] == be_recipe.MAGIC else "gates"}
     if len(lines) < 3:

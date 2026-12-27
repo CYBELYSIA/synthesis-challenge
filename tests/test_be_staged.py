@@ -247,3 +247,37 @@ def test_the_feed_counts_and_hashes_the_plain_gate_list():
     assert feed.result(roles["n"]) == be.resources(c)
     assert feed.sha.hexdigest() == be.built_sha256("x", c, dec)
     assert [o for op in items for o in (br.expand_fanouts(op[1].ops()) if op[0] == "LOOKUP" else [op])] == ops
+
+
+# --- the track, wired into the verifier ---
+
+def test_a_baseline_verifies_through_the_verifier_and_ranks_on_the_track_axes():
+    import frontier
+    import verify
+    d = ROOT / "submissions" / "baseline-be-h4-chain-8q-df-reflected"
+    r = verify.verify_submission_dir(d)
+    assert r["passed"] and r["track_id"] == "block-encoding" and r["baseline"], r.get("reason")
+    assert r["block_encoding"]["entry_form"] == "recipe" and r["block_encoding"]["check"] == "staged"
+    assert frontier.objectives(r["resources"]) == ("alpha_x_t", "t_depth", "logical_qubits")
+    assert r["resources"]["alpha_x_t"] == r["resources"]["alpha"] * r["resources"]["t_per_use"]
+    assert r["error"]["achieved_error"] <= r["error"]["delta_target"]
+
+
+def test_the_caps_of_a_circuit_file_follow_its_kind():
+    import verify
+    recipe_head, gates_head = (br.MAGIC + "\ntask x\n").encode(), (be.MAGIC + "\ntask x\n").encode()
+    assert verify.circuit_cap(recipe_head) == 16 * 1024 * 1024 == br.MAX_FILE_BYTES
+    assert verify.circuit_cap(gates_head) == 8 * 1024 * 1024 == be.MAX_FILE_BYTES
+    with pytest.raises(ValueError, match="over the 8388608-byte cap"):
+        verify.parse_circuit_text(gates_head + b"X 0\n" * (2 * 1024 * 1024))
+    import check_pre_commit
+    assert (check_pre_commit.BLOCK_MAGIC, check_pre_commit.RECIPE_MAGIC) == (be.MAGIC, br.MAGIC)
+    assert check_pre_commit.MAX_RECIPE_BYTES == br.MAX_FILE_BYTES
+
+
+def test_a_task_refuses_a_shift_it_does_not_allow():
+    task = {"id": "x", "system_qubits": 4, "electrons": 2, "shift": {"polynomial": False, "one_body": True}}
+    dec = {"shift": {"f": [0.1, 0.2, 0.0], "f_at_electrons": 0.5}}
+    with pytest.raises(be.Refused, match="no f1 N"):
+        be.task_shift(dec, task)
+    assert be.task_shift({"shift": {"f": [0.1, 0, 0], "f_at_electrons": 0.1}}, task)["value"] == 0.1
