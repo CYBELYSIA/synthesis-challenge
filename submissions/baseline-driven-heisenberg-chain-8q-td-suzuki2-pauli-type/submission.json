@@ -28,16 +28,16 @@
  },
  "self_reported": {
   "rotations": 1231,
-  "achieved_over_epsilon": 0.9488173281408278
+  "achieved_over_epsilon": 0.9506698685111122
  },
  "artifact": {
   "kind": "synthesis-circuit",
   "path": "circuit.txt",
-  "sha256": "5363febc1ac01c5c293e21c69de20982f2fc91631ae00da85e91d93b8ac39bcc"
+  "sha256": "908983326cefeef2fae2bfe6ab6eb5a256bc411041d11fd9686b47c6103c5a95"
  },
  "provenance": {
   "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
-  "source_revision": "649ea5053384067cbb1e162811df2e90840ed17b"
+  "source_revision": "8c5baf36cbac2db61787f5cb56ef4b8faa57074b"
  },
  "training_regime": "general"
 }

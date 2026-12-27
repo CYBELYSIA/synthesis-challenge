@@ -23,22 +23,22 @@
   "script": "baselines/driven.py",
   "variant": "td-suzuki4-pauli-type",
   "steps": 7,
-  "rotation_precision": 6.98e-06,
+  "rotation_precision": 6.7982e-06,
   "pygridsynth": "2.0.0",
   "max_error_over_epsilon": 0.98
  },
  "self_reported": {
   "rotations": 1267,
-  "achieved_over_epsilon": 0.8456133093158639
+  "achieved_over_epsilon": 0.8616849572174281
  },
  "artifact": {
   "kind": "synthesis-circuit",
   "path": "circuit.txt",
-  "sha256": "7ef18de29f62e0c5801b20ade82f84dfb813d0c1d93a3edc69dc33fdfe721aff"
+  "sha256": "804e3a05d39764aee0a64da8617431341ea017aae294891d6f494a127ecbff9c"
  },
  "provenance": {
   "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
-  "source_revision": "649ea5053384067cbb1e162811df2e90840ed17b"
+  "source_revision": "8c5baf36cbac2db61787f5cb56ef4b8faa57074b"
  },
  "training_regime": "general"
 }

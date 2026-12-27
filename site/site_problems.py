@@ -482,7 +482,7 @@ PROBLEMS = {
                     "sums as commutator-free Magnus operators do. In the pilot, a fourth-order commutator-free Magnus operator "
                     "with second-order sweeps inside took half the T gates of the best time-dependent Suzuki circuit. No "
                     "ancillas are allowed."),
-        kinds=_HEISENBERG_KINDS, start="--order 4 --steps 7 --precision 6.98e-06 --dry-run", example=_driven_spin_example),
+        kinds=_HEISENBERG_KINDS, start="--order 4 --steps 7 --precision 6.7982e-06 --dry-run", example=_driven_spin_example),
     "heisenberg_ring": Problem(
         lead="Simulate a ring of {n} spins, each coupled to its neighbours and to a random magnetic field of its own, for "
              "as long as a published estimate did.",
