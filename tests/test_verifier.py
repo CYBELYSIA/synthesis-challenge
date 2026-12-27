@@ -1068,6 +1068,13 @@ def test_baseline_submissions_verify_and_fit_their_caps(baseline_receipts):
             continue
         assert r["dense_ops"] <= verify.dense_op_cap(task, r["resources"]["ancillas"]), d.name
         rec = env["recipe"]
+        if task["id"] in DRIVEN:  # baselines/driven.py, which names its own
+            import driven
+            assert rec["script"] == "baselines/driven.py" and rec["variant"] in driven.VARIANTS.values()
+            order = next(o for o, v in driven.VARIANTS.items() if v == rec["variant"])
+            assert d.name == driven.baseline_id(task, order)
+            assert r["error"]["achieved_error"] <= baselines.MAX_ERROR_OVER_EPSILON * task["epsilon"], d.name
+            continue
         assert d.name == (baselines.baseline_id(task["id"], rec["variant"]) if "variant" in rec else
                           baselines.layered_baseline_id(task, rec["grouping"], rec["ancillas"]))
         assert env["recipe"]["max_error_over_epsilon"] == baselines.MAX_ERROR_OVER_EPSILON
