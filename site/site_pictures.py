@@ -101,6 +101,7 @@ GRAPHS = (
     ("heisenberg_ring", Graph(name="a ring", layout="ring")),
     ("heisenberg_grid", Graph(name="a 6 \u00d7 6 grid", layout="grid", shape=(6, 6))),
     ("heisenberg", Graph(name="a row", layout="row")),
+    ("ising_mixed_chain", Graph(name="a row", layout="row")),
     ("tfim_grid", Graph(name="a 10 \u00d7 10 grid", layout="grid", shape=(10, 10))),
     ("hubbard_grid", Graph(name="a 10 \u00d7 5 grid", layout="grid", shape=(10, 5), fermions=True)),
     ("hubbard_honeycomb", Graph(name="a honeycomb, drawn as a brick wall", layout="brick", shape=(10, 5), fermions=True)),

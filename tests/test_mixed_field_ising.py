@@ -63,3 +63,15 @@ def test_bound_is_above_the_exact_error_at_eight_qubits(order, middle):
     exact = (V * np.exp(-1j * t * w)) @ V.conj().T
     error = np.linalg.norm(np.linalg.matrix_power(S, steps) - exact, 2)
     assert 1e-9 < error <= spike.bound_at(patch, steps) <= spike.bound_at(pauli, steps) * (1 + 1e-6)
+
+
+def test_the_suites_builder_gives_the_piloted_model():
+    """The task lists the spike's terms in the same order, with the windows, time and cap the pilot measured."""
+    import verify
+    task, _ = verify.load_task("lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3")
+    pilot = spike.task()
+    assert task["terms"] == pilot["terms"]
+    assert (task["t"], task["epsilon"], task["max_work"], task["lambda1_t"], task["patch_windows"]) == (
+        pilot["t"], pilot["epsilon"], pilot["max_work"], pilot["lambda1_t"], pilot["patch_windows"])
+    assert spike.baselines.CERTIFIED_GROUPING[task["model"]] == spike.GROUPING
+    assert spike.baselines.certified_expansion(task) == spike.EXPANSION
