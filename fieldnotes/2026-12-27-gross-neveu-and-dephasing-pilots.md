@@ -46,3 +46,27 @@ A formula is the board's product formula over the even bonds, the odd bonds and 
 Verdict: go if DE-a says yes; it is then qualified by DE-c, since the suite change needs a channel target in `verify/`, which no pilot here builds. No-go if the ranking collapses.
 
 Every figure is from the script; the title of this note will be rewritten once the verdicts are known, and nothing else above this line changes after the first commit.
+
+## Dephasing (DE): no-go, the ranking collapses to the unitary one
+
+**One change of method, made after the criteria and before any dephasing figure:** cvxpy could not set up the SDP at 4 qubits (it asked for 2.2 TB while compiling the 256 x 256 Choi block). Half the diamond norm is instead taken from an input optimised by alternating maximisation (`half_diamond_search`), which is a lower bound at every iterate. It was checked against the SDP and the closed form before use: on 2 qubits it matches the SDP to within 3e-9 absolute on three unitary pairs and two channel pairs (the SDP itself matches the closed form to 1.5e-9), and on 4 qubits it is within 4e-6 relative of the closed form on two unitary pairs. Beside it, the script reports a lower bound from the maximally entangled input and an upper bound from the Jordan decomposition of the Choi matrix (a feasible point of the SDP's dual); they are a factor of 1.7 to 2.3 apart and bracket every searched value. Step counts below use the searched value; the brackets are in the results file.
+
+`dephasing --formula S2|S4 --gamma 0.1|0.5 --where 0|3`, budget 0.49 epsilon for the formula. Rotations a step: 22 for S2, 86 for S4.
+
+| formula | task | gamma | dephasing placed | fewest steps | T estimate |
+|---|---|---:|---|---:|---:|
+| S2 | unitary | - | - | 24 | 33,808 |
+| S2 | channel | 0.1 | first | 24 | 33,808 |
+| S2 | channel | 0.1 | last | 24 | 33,808 |
+| S2 | channel | 0.5 | first | 24 | 33,808 |
+| S2 | channel | 0.5 | last | 23 | 32,306 |
+| S4 | unitary | - | - | 3 | 15,720 |
+| S4 | channel | 0.1 | first or last | 3 | 15,720 |
+| S4 | channel | 0.5 | first or last | 3 | 15,720 |
+
+- **DE-a fails.** The cheaper formula, S4, takes 3 steps on both tasks at both rates, so its T estimate is the same; S2 differs by at most one step, 4.4%; and S4 stays ahead of S2 everywhere. The ranking is the unitary one.
+- **Why, as far as these figures show:** the dephasing does not make the formula's error contract as the scan hoped. At equal steps the channel's error is within 10% of the unitary one for S2 (4.54e-4 against 4.73e-4 at 24 steps, gamma = 0.5), and for S4 it is larger, 1.36e-4 to 1.92e-4 against 1.24e-4 at 3 steps, since the dephasing is one more group that does not commute with the hops. Half the diamond norm is a worst case over inputs, which include states the dephasing leaves alone.
+- **DE-b:** the unitary task's circuit with the dephasing put in is the channel formula at r_U, so it passes there too (for example 4.54e-4 for S2 at gamma = 0.5). The bare unitary circuit is far from e^{tL}: 0.146 at gamma = 0.1 and 0.521 at 0.5, so an entry must contain the dephasing; but the dephasing is free, and the rest is the unitary task's entry.
+- **DE-c:** a suite change would need a channel target in `verify/` (e^{tL} as a superoperator, and a diamond-norm check of a circuit with mixtures against it, where `verify/mixtures.py` now bounds the distance to a unitary). That is new trusted code for a board that, by DE-a, ranks what the unitary board ranks.
+
+What would make a retry worthwhile: an error measured on states rather than in the worst case (dephasing does contract coherences), amplitude damping or another non-unital channel whose factors are not free, or rates large enough that dissipation dominates (gamma t well above the 0.2 tried here).

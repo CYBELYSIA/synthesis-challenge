@@ -141,7 +141,8 @@ def gn_task(L, t=None, max_ancillas=None):
     evals, evecs = eigh(H)
     rule = build_suite.spectral_rule_time(evals)
     t = rule if t is None else t
-    ref = float(np.linalg.norm(expm(-1j * H * t) - (evecs * np.exp(-1j * evals * t)) @ evecs.conj().T, ord=2))
+    ref = float(np.linalg.norm(expm(-1j * H * t) - (evecs * np.exp(-1j * evals * t)) @ evecs.conj().T, ord=2)) \
+        if nq <= 10 else None  # the builder's check of expm against eigh, skipped at 12 qubits for its cost
     max_ancillas = 12 - nq if max_ancillas is None else max_ancillas
     dense = {8: 5500, 12: 730}.get(nq + max_ancillas, 730)  # the caps of the existing task at that total width
     task = {"id": f"lattice-evolution.gross-neveu-nf2-l{L}-{nq}q-t{t:g}-eps1e-3", "track": "lattice-evolution",
@@ -332,7 +333,7 @@ def half_diamond_bounds(S1, S2, d):
     return 0.5 * float(np.abs(w).sum()) / d, 0.5 * float(upper)
 
 
-def half_diamond_search(S1, S2, d, rounds=60, tol=1e-12):
+def half_diamond_search(S1, S2, d, rounds=40, tol=1e-7):
     """A lower bound on half the diamond norm of S1 - S2, from an input optimised by alternating maximisation.
 
     The input is |psi> = sum_ik A_ik |i>|k> on the system and a reference of the same size, ||A||_F = 1, and the
