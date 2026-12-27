@@ -679,6 +679,21 @@ def spectral_rule_time(evals):
     return float(f"{math.pi / float(evals[-1] - evals[0]):.2g}")
 
 
+def expm_vs_eigh_check(H, t):
+    """Cross-check scipy.linalg.expm(-iHt) against Hermitian eigendecomposition.
+
+    Uses divide-and-conquer (`driver="evd"`) rather than SciPy's default MRRR
+    driver (`evr`): on 10-qubit Hamiltonians with degenerate spectra, `zheevr`
+    can lose eigenvector orthogonality (||V^H V - I||_2 > 1e-12, and up to
+    ~5e-11 under multi-threaded BLAS), causing spurious disagreements even when
+    expm(-iHt) is accurate to ~1e-15.
+    """
+    U_expm = expm(-1j * H * t)
+    evals, evecs = eigh(H, driver="evd")
+    U_eigh = (evecs * np.exp(-1j * evals * t)) @ evecs.conj().T
+    return evals, float(np.linalg.norm(U_expm - U_eigh, ord=2))
+
+
 def sector_ground_energy(n_qubits, H, sector, tapered=None):
     """Lowest eigenvalue of H on the computational states with the given (electrons, 2*Sz).
 
@@ -896,8 +911,7 @@ def main():
         H = hamiltonian_matrix(n_sys, terms)
         # Cross-check expm(-iHt) vs Hermitian eigendecomposition to certify reference target.
         t = task["t"]
-        U_expm = expm(-1j * H * t)
-        evals, evecs = eigh(H)
+        evals, ref_delta = expm_vs_eigh_check(H, t)
         if not member and task.get("time_rule") != "fixed" and t != spectral_rule_time(evals):
             raise RuntimeError(f"{tid}: t = {t} does not follow the spectral rule, which gives "
                                f"{spectral_rule_time(evals)}")
@@ -905,8 +919,6 @@ def main():
             raise RuntimeError(f"{tid}: time_rule 'fixed' requires a non-empty time_reason")
         if f"-t{t:g}-" not in tid:
             raise RuntimeError(f"{tid}: the task id does not carry t = {t:g}")
-        U_eigh = (evecs * np.exp(-1j * evals * t)) @ evecs.conj().T
-        ref_delta = float(np.linalg.norm(U_expm - U_eigh, ord=2))
         reference_tol = FAMILY_REFERENCE_TOL if member else REFERENCE_TOL
         if ref_delta > reference_tol:
             raise RuntimeError(f"{tid}: expm vs eigh disagreement {ref_delta:.3e}")
