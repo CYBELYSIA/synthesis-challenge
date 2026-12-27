@@ -11,7 +11,12 @@ constant, since an entry's declared shift f0 takes any constant (README, "The bl
 formulas are those of `hydrogen_chain` in `spikes/double_factorization.py`, which the fieldnotes of issue
 381 used.
 
+FeMoco: the active space of Reiher et al. (arXiv:1605.03590), 54 orbitals and 54 electrons, from the FCIDUMP of
+Zenodo record 17066718 (CC BY 4.0), file FeMoCo_reiher_dense.fcidump. Its h and its 1,103,355 unique (pq|rs) are
+written as an .npz (one_body, two_body), with the FCIDUMP's SHA-256 recorded; the task pins the .npz by its own.
+
     python suite/generate/make_be_targets.py chains      # suite/hamiltonians/h{4,8}_chain_sto3g_integrals.json
+    python suite/generate/make_be_targets.py femoco PATH/FeMoCo_reiher_dense.fcidump
 """
 
 import json
@@ -80,7 +85,40 @@ def chain_data(n):
     }
 
 
+def read_fcidump(path):
+    """(h, g, constant, orbitals, electrons) of an FCIDUMP with 8-fold symmetric real integrals."""
+    text = pathlib.Path(path).read_text()
+    head, body = text.split("&END", 1) if "&END" in text else text.split("/", 1)
+    n = int(head.split("NORB=")[1].split(",")[0])
+    electrons = int(head.split("NELEC=")[1].split(",")[0])
+    h, g, constant = np.zeros((n, n)), np.zeros((n,) * 4), 0.0
+    for line in body.split("\n"):
+        f = line.split()
+        if len(f) != 5:
+            continue
+        v, (p, q, r, s) = float(f[0]), (int(x) - 1 for x in f[1:])
+        if p < 0:
+            constant = v
+        elif r < 0:
+            h[p, q] = h[q, p] = v
+        else:
+            for a, b, c, d in ((p, q, r, s), (q, p, r, s), (p, q, s, r), (q, p, s, r)):
+                g[a, b, c, d] = g[c, d, a, b] = v
+    return h, g, constant, n, electrons
+
+
+def femoco(path):
+    import hashlib
+    h, g, constant, n, electrons = read_fcidump(path)
+    out = OUT / "femoco_reiher_integrals.npz"
+    np.savez_compressed(out, one_body=h, two_body=g, constant=np.array(constant), electrons=np.array(electrons),
+                        fcidump_sha256=np.array(hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()))
+    print(out.relative_to(ROOT), n, "orbitals", electrons, "electrons")
+
+
 def main(argv):
+    if argv[1:2] == ["femoco"] and len(argv) == 3:
+        return femoco(argv[2])
     if argv[1:] != ["chains"]:
         sys.exit(__doc__)
     for n in CHAINS:
