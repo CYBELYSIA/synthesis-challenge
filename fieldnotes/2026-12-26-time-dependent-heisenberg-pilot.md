@@ -128,7 +128,7 @@ The suite change is #410. It holds:
 - **`verify/verify.py`**: `target_unitary` calls it for a task whose file says `"target": "time-ordered"`, and refuses a drive without that field or the field without a drive. The circuit side, the error routine and the margin are unchanged.
 - **The task file** gains `target`, `drive` (one `[pauli, amplitude, phase, frequency]` per driven string, diagonal strings only), `integrator` (steps, Taylor degree and order, pinned in `suite/suite.json`) and `target_error_bound`. `terms` holds the static part. There is no `spectral_spread_t` or ground-state energy, since H has no one spectrum.
 - **`suite/generate/build_suite.py`** builds the model, and refuses the task unless the bound is at most a tenth of the margin's floor, the same integrator at twice the steps agrees within the two bounds, and the identity clears the non-triviality floor.
-- **Baselines** from a new script among the baselines, `driven.py`: the time-dependent second- and fourth-order Suzuki circuits of this pilot, by the same tuning rule.
+- **Baselines** from a new script among the baselines, `driven.py`: the time-dependent second- and fourth-order Suzuki formulas of this pilot at its step counts. Each term there is its own Pauli gadget, since the baselines may not import `research/`. That leaves the T-counts within 0.04% of the table above: 72,556 and 69,442.
 - **Calibration**: `calibration/calibrate_caps.py` adds the target's integration time to the error computation of a driven task.
 - **A method tag**, `time-quadrature`, for where and how a formula samples H in time.
 - **The board**: the task's problem, purpose and picture, the time-ordered target in its pass condition, the drive in its term list, and the rules page's account of times.
