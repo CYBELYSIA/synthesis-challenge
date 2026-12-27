@@ -5,8 +5,6 @@
 #     SYNTH_CSS appended for the draft banner, level chips, task facts and the charts
 """Static assets of the site: the palette, the inline SVG marks and icons, and the shared CSS."""
 
-import re
-
 # Palette (single source of truth; the CSS :root and the inline SVGs all draw
 # from these). Adopts the Unitary Foundation brand: deep purple as the readable
 # primary accent, signature bright yellow as the highlight (records, hero glow,
@@ -14,7 +12,7 @@ import re
 # signal (certified exact) for chart and badge legibility.
 ACCENT = "#36006c"  # UF deep purple (links, accents, stars) — reads on white
 HILITE = "#ffff00"  # UF signature yellow (highlight node, hero glow, records)
-EXACT = "#059669"  # certified-exact green, on light backgrounds
+EXACT = "#047857"  # certified-exact green, on light backgrounds: 5.0:1 on the badge tint, past the 4.5:1 of WCAG AA
 GREEN_BRIGHT = HILITE  # marks on the dark surface (logo highlight) — now yellow
 DARK = "#111111"  # near-black surface: hero background + logo/UI tiles
 
@@ -85,100 +83,6 @@ UF_LOGO = (
     "</svg>"
 )
 
-# Small inline copy of the site mark (the hexagon graph), without the dark
-# tile and recoloured to the accent so it reads on a light row. Used to flag a
-# code as submitted through the challenge, the way the star flags the frontier.
-HEX_MARK = (
-    '<svg class=hexmark viewBox="0 0 64 64" width="15" height="15" '
-    'aria-hidden="true">'
-    '<g stroke="currentColor" stroke-width="5" stroke-linecap="round">'
-    '<line x1="32" y1="14" x2="16" y2="23"/><line x1="16" y1="23" x2="16" y2="41"/>'
-    '<line x1="16" y1="41" x2="32" y2="50"/><line x1="32" y1="50" x2="48" y2="41"/>'
-    '<line x1="48" y1="41" x2="48" y2="23"/><line x1="48" y1="23" x2="32" y2="14"/></g>'
-    '<g fill="currentColor"><circle cx="16" cy="23" r="6"/>'
-    '<circle cx="16" cy="41" r="6"/><circle cx="32" cy="50" r="6"/>'
-    '<circle cx="48" cy="41" r="6"/><circle cx="48" cy="23" r="6"/></g>'
-    f'<circle cx="32" cy="14" r="6.5" fill="{GREEN_BRIGHT}"/></svg>'
-)
-
-# a person glyph, shown in the model column for classical (human) constructions
-# that were not produced by an AI model.
-HUMAN_MARK = (
-    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" '
-    'fill="none" stroke="currentColor" stroke-width="1.4" '
-    'stroke-linecap="round" stroke-linejoin="round">'
-    '<circle cx="8" cy="5" r="2.6"/>'
-    '<path d="M2.8 14c0-3 2.4-4.6 5.2-4.6S13.2 11 13.2 14"/></svg>'
-)
-
-# Claude mark (the sunburst), shown in the model column for codes a contributor
-# reports were produced with Claude. Official brand mark, in brand coral.
-CLAUDE_MARK = (
-    '<svg class=modelicon viewBox="0 0 24 24" width="15" height="15" '
-    'role="img" aria-label="Claude"><title>Claude</title>'
-    '<path fill="#D97757" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275'
-    "h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215"
-    "-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514"
-    ".0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356"
-    "l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225"
-    ".8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457"
-    "-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17"
-    "-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336"
-    ".419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091"
-    ".255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764"
-    "-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021"
-    "-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85"
-    "-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414"
-    "-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396"
-    "-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136"
-    "-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522"
-    ".4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h"
-    "-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218"
-    ".4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432"
-    ".6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721"
-    "-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703"
-    "-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53"
-    ".2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446"
-    "-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357"
-    " 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457"
-    '-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg>'
-)
-
-
-def prune_sprite(page):
-    """Drop the sprite's <symbol>s that the page never references.
-
-    Every page inlines MARK_SPRITE; a detail page uses at most one or two
-    marks, and the unused ones cost ~2 KB on each of thousands of pages.
-    """
-
-    def keep(m):
-        return m.group(0) if f'href="#{m.group(1)}"' in page else ""
-
-    return re.sub(r'<symbol id="([\w-]+)".*?</symbol>', keep, page, count=0, flags=re.S)
-
-
-def _svg_inner(svg):
-    return svg[svg.index(">") + 1 : svg.rindex("</svg>")]
-
-
-MARK_SPRITE = (
-    '<svg style="display:none" aria-hidden="true">'
-    f'<symbol id="mark-hex" viewBox="0 0 64 64">{_svg_inner(HEX_MARK)}</symbol>'
-    '<symbol id="mark-human" viewBox="0 0 16 16" fill="none" stroke="currentColor" '
-    'stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'
-    f"{_svg_inner(HUMAN_MARK)}</symbol>"
-    f'<symbol id="mark-claude" viewBox="0 0 24 24">{_svg_inner(CLAUDE_MARK)}</symbol>'
-    "</svg>"
-)
-HEX_MARK_USE = '<svg class=hexmark width="15" height="15" aria-hidden="true"><use href="#mark-hex"/></svg>'
-HUMAN_MARK_USE = '<svg width="14" height="14" aria-hidden="true"><use href="#mark-human"/></svg>'
-CLAUDE_MARK_USE = (
-    '<svg class=modelicon width="15" height="15" role="img" aria-label="Claude">'
-    '<title>Claude</title><use href="#mark-claude"/></svg>'
-)
-
-
 # GitHub mark (official octocat silhouette), inherits the link color.
 GH_ICON = (
     '<svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" '
@@ -191,45 +95,6 @@ GH_ICON = (
     "2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07"
     "-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 "
     '.21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>'
-)
-
-# share icons (monochrome, currentColor). Brand glyphs for X / Bluesky /
-# LinkedIn; a link glyph for copy.
-LINK_ICON = (
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"'
-    ' aria-hidden="true"><path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7'
-    "c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1z"
-    "M8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1"
-    ' 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"/></svg>'
-)
-X_ICON = (
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" '
-    'aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 '
-    "11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08"
-    'l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>'
-)
-BSKY_ICON = (
-    '<svg viewBox="0 0 568 501" width="18" height="18" '
-    'fill="currentColor" aria-hidden="true"><path d="M123.121 33.664C'
-    "188.241 82.553 258.281 181.68 284 234.873c25.719-53.193 95.759"
-    "-152.32 160.879-201.21C491.866-1.611 568-28.906 568 57.947c0 "
-    "17.346-9.945 145.713-15.778 166.555-20.275 72.453-94.155 90.933"
-    "-159.875 79.748C507.222 323.8 536.444 388.56 473.333 453.32c"
-    "-119.86 122.992-172.272-30.859-185.702-70.281-2.462-7.227-3.614"
-    "-10.608-3.631-7.733-.017-2.875-1.169.506-3.631 7.733-13.43 39.422"
-    "-65.842 193.273-185.702 70.281-63.111-64.76-33.889-129.52 80.986"
-    "-149.071-65.72 11.185-139.6-7.295-159.875-79.748C9.945 203.66 0 "
-    '75.293 0 57.947 0-28.906 76.135-1.611 123.121 33.664Z"/></svg>'
-)
-LI_ICON = (
-    '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" '
-    'aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328'
-    "-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351"
-    "V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 "
-    "4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 "
-    "2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H"
-    "1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C"
-    '23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.225 0z"/></svg>'
 )
 
 CSS = f"""
@@ -377,6 +242,60 @@ main:focus{{outline:none}}
 .participate h2{{margin-top:10px}}
 .steps{{margin:8px 0;padding-left:22px;line-height:1.6}}
 .steps li{{margin:4px 0}}
+pre.quickstart,pre.cite{{background:var(--soft);border:1px solid #e5e5e5;border-radius:8px;padding:10px 12px;
+ font-size:13px;margin:6px 0;white-space:pre;overflow-x:auto;max-width:100%}}
+pre.cite{{white-space:pre-wrap;overflow-wrap:anywhere}}
+.participate p.hint{{font-size:13px;color:#666;margin:0 0 6px}}
+/* The home page's highlights: a few figures, each in a card, picked by the rule the page states. */
+.statsbar{{margin:22px 0 8px}}
+.statsbar h2{{margin:0 0 4px}}
+.statrule{{font-size:13px;color:#666;margin:0 0 10px;max-width:90ch}}
+.statcards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}}
+.statcard{{border:1px solid #e5e5e5;border-radius:10px;padding:12px 14px;background:#fff;min-width:0}}
+.statcard.wide{{grid-column:1/-1}}
+.statcard p{{margin:0 0 4px;font-size:14px}}
+.statcard p.statlabel{{font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.03em}}
+.statcard p.statfig{{font-family:'Space Grotesk','Manrope',system-ui,sans-serif;font-size:30px;font-weight:700;
+ line-height:1.15;margin:2px 0 6px;color:{DARK}}}
+.statdl{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 16px;margin:6px 0}}
+.statdl dt{{font-size:12px;color:#555}}
+.statdl dd{{margin:0;font-size:14px;overflow-wrap:anywhere}}
+.statdl dd b{{display:block;font-size:20px;font-family:'Space Grotesk','Manrope',system-ui,sans-serif}}
+.statnote{{font-size:12.5px;color:#666}}
+.census{{font-size:14px;color:#444;margin:10px 0 0}}
+.openchip{{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;
+ background:#fff8c5;color:{DARK};border:1px dashed #b59f00}}
+table.board tr.open td{{color:#555}}
+.taskcard p.target{{font-size:12.5px;margin:8px 0 0;color:#333}}
+.trackid{{margin:-12px 0 4px;font-size:12px}}
+.trackid code{{background:none;padding:0;color:#666}}
+/* Task and entry pages open on their figures: one cell per ranked axis. */
+.figstrip{{border:1px solid #e5e5e5;border-radius:10px;padding:12px 14px;margin:18px 0;background:#fff}}
+.figstrip p{{margin:8px 0 0;font-size:14px}}
+.figcells{{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 16px}}
+.figcell{{display:flex;flex-direction:column;min-width:0}}
+.figname{{font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.03em}}
+.fignum{{font-family:'Space Grotesk','Manrope',system-ui,sans-serif;font-size:24px;font-weight:700;color:{DARK};
+ font-variant-numeric:tabular-nums;overflow-wrap:anywhere}}
+.fignote{{font-size:12.5px;color:#555;overflow-wrap:anywhere}}
+a.anchor{{font-size:.8em;color:#999;text-decoration:none;margin-left:4px}}
+a.anchor:hover{{color:{ACCENT}}}
+.buildstamp{{max-width:1080px;margin:0 auto;padding:0 24px 12px;font-size:12.5px;color:var(--mut);text-align:center}}
+.buildstamp code{{background:none;padding:0}}
+/* The navigation's groups: a small label, then its links, kept together where the row wraps. */
+.navgroup{{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}}
+.navname{{font-family:'Space Mono',ui-monospace,monospace;font-size:11px;color:#a1a1aa;text-transform:uppercase;
+ letter-spacing:.06em;margin:0 2px 0 6px}}
+/* Phones: the links become plain underlined text in two or three short lines, not four rows of pills. */
+@media(max-width:560px){{header.hero p{{font-size:15px}}
+.topnav{{gap:4px 14px;margin-top:14px;align-items:baseline}}
+.topnav a{{font-family:'Manrope',system-ui,sans-serif;font-size:14px;font-weight:600;padding:2px 0;border:0;
+ background:none;text-decoration:underline;text-underline-offset:3px;gap:5px}}
+.topnav a[aria-current]{{background:none;color:{HILITE};text-decoration:none}}
+.topnav a svg{{width:14px;height:14px}}
+.navgroup{{display:contents}}
+.navname{{margin:0}}
+.statcard p.statfig{{font-size:26px}}}}
 .faqpage{{max-width:72ch}}
 /* The Background page (site_background.py): a text column, and one pipeline drawn for a wide and for a narrow screen. */
 .bgtext{{max-width:72ch}}
@@ -518,8 +437,8 @@ table.trace .num{{text-align:center;font-variant-numeric:tabular-nums}}
 dl.glossary{{max-width:72ch}}
 dl.glossary dt{{font-weight:700;margin-top:14px}}
 dl.glossary dd{{margin:2px 0 0}}
-dl.glossary dt:target,h2:target{{background:#fff59d}}
-.selfrep{{color:#777;font-style:italic}}
+dl.glossary dt:target,h2:target,h3:target{{background:#fff59d}}
+.selfrep{{color:#666;font-style:italic}}
 .badge{{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;
  background:#eef7f2;color:{EXACT};border:1px solid #b8e3cd;white-space:nowrap;margin:1px 2px 1px 0}}
 .tagpill{{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;
@@ -532,13 +451,14 @@ table.board .source{{border:1px dashed #bbb;color:#666}}
 .tagfilter button{{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid #ccc;
  background:#fff;color:#222;cursor:pointer}}
 .tagfilter button.active{{background:{ACCENT};color:#fff;border-color:{ACCENT}}}
-.note,.fieldnote{{border:1px solid #e5e5e5;border-radius:10px;padding:14px 18px;margin:14px 0;background:#fafafa}}
-details.fieldnote{{margin:10px 0}}
-.fieldnote summary{{color:inherit}}
-.fieldnote summary h2{{display:inline;font-size:16px;margin:0}}
-.fieldnote summary:hover h2{{color:{ACCENT}}}
-.fieldnote summary .fnmeta{{display:block;margin:4px 0 0 18px}}
-.fieldnote[open] summary{{margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid #e5e5e5}}
+.note,.fnbody{{border:1px solid #e5e5e5;border-radius:10px;padding:14px 18px;margin:14px 0;background:#fafafa}}
+.fnbody{{max-width:80ch}}
+/* The fieldnotes index: one line per note, linking to its own page. */
+.fnindex{{list-style:none;margin:12px 0;padding:0}}
+.fnindex li{{padding:10px 0;border-bottom:1px solid #e5e5e5;scroll-margin-top:16px}}
+.fnindex li:target{{background:#fff59d}}
+.fnindex h2{{font-size:16px;margin:0}}
+.fnindex .fnmeta{{display:block;margin:4px 0 0}}
 .fnmeta{{font-size:12.5px;color:#666;margin:0 0 10px}}
 .contributor{{margin:22px 0}}
 .contributor h2{{font-size:18px;margin:0 0 4px}}
@@ -552,9 +472,9 @@ table.board td{{flex-wrap:wrap;gap:2px 16px;overflow-wrap:anywhere;text-align:ri
 table.board td>*{{min-width:0}}
 table.board td:first-child{{min-width:0;font-weight:700}}
 }}
-h1,h2,h3,main p,dl.facts dd,code,.note,.fieldnote{{overflow-wrap:anywhere}}
+h1,h2,h3,main p,dl.facts dd,code,.note,.fnbody{{overflow-wrap:anywhere}}
 dl.facts dd{{min-width:0;margin-left:0}}
-.note pre,.fieldnote pre{{overflow-x:auto}}
+.note pre,.fnbody pre{{overflow-x:auto}}
 /* A Markdown table scrolls sideways in its own box on a narrow screen, so it never widens the page. Its cells wrap
    only at spaces: breaking a figure anywhere would squeeze each column to one character. */
 .mdtable{{overflow-x:auto;max-width:100%;margin:10px 0}}
