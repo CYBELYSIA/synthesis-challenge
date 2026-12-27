@@ -49,3 +49,70 @@ The instances and times are not moved after measuring. A longer or shorter time,
 A shared machine with about 5 GB free: heavy runs one at a time under the shared lock, and anything over ten minutes through the queue.
 
 The section above is unchanged since that commit. Everything below was written after the measurements.
+
+## Verdict
+
+- **SU(2), 4 x 4 x 4, 81 qubits: no-go on N, the term cap.** The expansion has 82,992 terms, 4.1 times the cap of 20,000. Criterion R was not measured (see below), and N fails whatever R gives.
+- **Z2 with matter, 4 x 4 x 2, 96 qubits: provisional go.** N holds (320 terms), and W and B hold on untuned formulas: Suzuki 4 and BM4 need 9% to 11% of the work cap and 27 to 57 steps. S (soundness on 12 qubits) and the tuned baselines with real words were queued and had not run when this note was written, so the go is conditional on them.
+
+The spike is `spikes/gauge_3d.py`, tested in `tests/test_gauge_3d.py`. Nothing under `suite/`, `verify/` or `baselines/` changed. The bound is `verify/certified.py` at fc317ec.
+
+## SU(2): the expansion
+
+The geometry is read off equation (17) of the paper alone. Each link's list of plaquettes there gives every a, b and c loop as a set of links, and d, alpha and beta follow from (9). Checked (`tests/test_gauge_3d.py`):
+
+- every a, b, c and d loop has 10 links and every alpha and beta loop 12, as (5) says;
+- equations (10) and (12) hold as identities of link sets;
+- the external links of (19) never lie on their own loop;
+- with fixed boundaries, the plaquettes inside the lattice span exactly the qubits of Table 1, and those qubits are all inside and independent: 5, 9, 16, 28 and 81 qubits at 2 x 2 x 2, 2 x 2 x 3, 2 x 3 x 3, 3 x 3 x 3 and 4 x 4 x 4, matching (14);
+- after expanding the controls (20) every coefficient is real (largest imaginary part 0), as it must be since an even number of external links is excited round any loop.
+
+A first reading, with the Z side of the derived type-c plaquettes taken by the same relation as the X side, gave Z strings that anticommute with their own plaquette; that reading is wrong, and the construction above replaces it. The parity of a link is Z on every qubit whose loop holds it.
+
+| lattice | qubits | terms | diagonal | lambda_1 t at t = 0.4 | heaviest string |
+|---|---:|---:|---:|---:|---:|
+| 2 x 2 x 3 | 9 | 488 | 24 | 62.2 | 8 |
+| 2 x 3 x 3 | 16 | 3,221 | 45 | 190.5 | 13 |
+| 3 x 3 x 3 | 28 | 15,249 | 81 | 491.2 | 15 |
+| 4 x 4 x 4 | 81 | 82,992 | 240 | 1,878.2 | 21 |
+
+Almost all terms come from the controls: a loop with k excited-link parities in its control expands into up to 2^(k-1) strings (512 for a 10-link loop in the bulk, 2,048 for a 12-link loop). At 81 qubits the median string weighs about 10.
+
+**R was not run.** The check on 2 x 3 x 3 (spectral width against 126.4, energies at 40% and 60% against 2.63 and 9.09, 615 eigenvalues in [5.7, 6]) needs a kernel polynomial estimate on 65,536 states, a heavy job that was queued behind the shared lock. It would tell whether the expansion is the paper's, which matters for any later SU(2) task, not for this verdict.
+
+## Z2: the bound
+
+Two groups: every Z term (32 stars, 96 fields) and every X term (96 plaquettes, 96 fields). Stars and plaquettes share 0 or 2 links, so only the fields fail to commute with them. Expansion order 4, untuned formulas with exact rotations (`work --model z2`), both orders of the two groups:
+
+| formula | Z group | factors | rotations a step | work | of the cap | steps, bound <= eps/2 | steps, <= 0.98 eps | T estimate |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Suzuki 4 | outer | 11 | 1,728 | 5,240,512 | 8.7% | 57 | 48 | 8.5e6 |
+| Suzuki 4 | inner | 11 | 1,792 | 5,380,448 | 9.0% | 55 | 47 | 8.5e6 |
+| BM4 | outer | 13 | 2,048 | 6,460,288 | 10.8% | 32 | 28 | 5.6e6 |
+| BM4 | inner | 13 | 2,112 | 6,600,224 | 11.0% | 32 | 27 | 5.8e6 |
+
+- **W:** both formulas at about a tenth of the cap, far under the 80% rule, so much longer formulas fit too. Expansion order 6 did not finish within two minutes and was not measured.
+- **B:** at least 27 steps, so one step is at most 3.7% of the T-count.
+- **For information:** each factor has two angles (stars and Z field, or plaquettes and X field), so word reuse is trivial, as on the Ising lattice; the task ranks the formula, the step count and the precision on terms of weight 4 and 6. lambda_1 t = 220.16.
+
+## What is still to run
+
+All queued as one job, `nq` 147 (`run_all.sh` in `synthesis-challenge-archive/pilots-scan-five/gauge3d/`, output in its `out/`):
+
+- the work table above, again under the lock;
+- the Suzuki 4 and BM4 baselines with real gridsynth words, seeded with `baselines/baselines.py --certified` on the suite branch;
+- S: `exact --order 4 bm4 --steps 4 16 64` on the open Z2 2 x 2 x 2 cube (12 qubits) and SU(2) 2 x 2 x 3 and 3 x 2 x 2 (9 qubits);
+- R: `check-su2 --moments 8000 --vectors 24`.
+
+On tiny lattices (SU(2) 2 x 2 x 2, Z2 open 2 x 2 x 1) the bound was 10 to 150 times the exact error for both formulas at 1, 4 and 16 steps, with no violation; that is a smoke test, not criterion S.
+
+## What this does not show
+
+- That the board's SU(2) expansion is the paper's Hamiltonian (R).
+- Any tuned T-count, or a certified baseline.
+- Whether a contributor can do better than the formula, steps and precision on Z2.
+
+## What would make a retry worthwhile
+
+- **SU(2):** a term format that takes a diagonal control times an X string as one term, so that a loop costs one entry, not up to 2,048; or a smaller lattice (3 x 3 x 3, 28 qubits, 15,249 terms, inside the cap), which is under the 36 qubits of the smallest bound task and has lambda_1 t = 491 at t = 0.4.
+- **Z2:** the queued checks, then a suite pull request.
