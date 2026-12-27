@@ -951,7 +951,7 @@
     "polynomial": true,
     "one_body": true
    },
-   "max_label_bits": 24,
+   "max_label_bits": 20,
    "system_qubits": 8,
    "electrons": 4,
    "target_source": "h4_chain_sto3g_integrals.json",
@@ -975,7 +975,7 @@
     "polynomial": true,
     "one_body": true
    },
-   "max_label_bits": 24,
+   "max_label_bits": 20,
    "system_qubits": 16,
    "electrons": 8,
    "target_source": "h8_chain_sto3g_integrals.json",
@@ -987,7 +987,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "99110440ee4da70eb323a41894004af80bfe25041e08c11f09571f0957ca6092",
+ "tasks_manifest_sha256": "48c2d7aff3c33d898051d24286c16d324113408879e33aed77662399780c2ace",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1049,7 +1049,10 @@
   "baseline-schwinger-truncated-100q-bm4-certified-mixed",
   "baseline-schwinger-truncated-100q-suzuki4-certified",
   "baseline-tfim-10x10-100q-suzuki4-certified",
-  "baseline-tfim-10x10-100q-suzuki4-certified-mixed"
+  "baseline-tfim-10x10-100q-suzuki4-certified-mixed",
+  "baseline-be-h4-chain-8q-pauli-lcu",
+  "baseline-be-h4-chain-8q-df-plain",
+  "baseline-be-h4-chain-8q-df-reflected"
  ],
  "baselines_status": "the only submission ids that are baselines; a submission's \"baseline\" flag must agree with this list",
  "evolution_time_rule": "t = pi / (lambda_max - lambda_min) of the task Hamiltonian on the full qubit space, rounded to two significant figures",

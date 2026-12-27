@@ -25,6 +25,10 @@ ROW_FIELDS = {
     "gate_cap_without_dense_cap": min, "dense_op_cap_with_draft_gate_cap": min,
     "draft_dense_op_cap_fits": all, "worst_case_s_at_draft_caps": max,
 }
+BLOCK_FIELDS = {
+    "seconds_per_operation": max, "walk_seconds_per_operation_at_label_cap": max, "gate_list_seconds_at_caps": max,
+    "seconds_at_draft_cap": max, "operation_cap_within_budget": min, "draft_caps_fit": all,
+}
 BOUND_FIELDS = {
     "seconds_at_draft_cap": max, "mixture_seconds_at_size_cap": max, "work_units_per_second": min,
     "work_cap_within_budget": min, "draft_work_cap_fits": all,
@@ -47,12 +51,14 @@ def _combine(groups, fields):
 
 def slowest(runs):
     """The slowest figure per task over a list of loaded caps.json documents."""
-    rows, bounds, families = {}, {}, {}
+    rows, bounds, blocks, families = {}, {}, {}, {}
     for run in runs:
         for r in run.get("rows", []):
             rows.setdefault((r["task"], r["ancillas"]), []).append(r)
         for r in run.get("bound_rows", []):
             bounds.setdefault(r["task"], []).append(r)
+        for r in run.get("block_rows", []):
+            blocks.setdefault(r["task"], []).append(r)
         for fid, total in (run.get("family_worst_case_s") or {}).items():
             families[fid] = max(families.get(fid, 0.0), total)
     return {
@@ -64,6 +70,8 @@ def slowest(runs):
         "bound_budget_seconds": sorted({run.get("bound_budget_seconds") for run in runs}, key=str),
         "family_worst_case_s": families,
         "bound_rows": _combine(bounds, BOUND_FIELDS),
+        "block_budget_seconds": sorted({run.get("block_budget_seconds") for run in runs}, key=str),
+        "block_rows": _combine(blocks, BLOCK_FIELDS),
         "rows": _combine(rows, ROW_FIELDS),
     }
 
@@ -72,6 +80,7 @@ def misfits(result):
     """The ids of tasks and families whose draft cap does not fit in the slowest run."""
     bad = [f"{r['task']} ({r['ancillas']} ancillas)" for r in result["rows"] if not r["draft_dense_op_cap_fits"]]
     bad += [r["task"] for r in result["bound_rows"] if not r["draft_work_cap_fits"]]
+    bad += [r["task"] for r in result.get("block_rows", []) if not r["draft_caps_fit"]]
     budget = max((b for b in result["family_budget_seconds"] if isinstance(b, (int, float))), default=None)
     if budget is not None:
         bad += [fid for fid, total in result["family_worst_case_s"].items() if total > budget]
@@ -100,6 +109,15 @@ def summary(result):
         lines += [f"| {r['task']} | {r['runs']} | {r['work_cap_within_budget']} | {r['draft_work_cap']} | "
                   f"{'yes' if r['draft_work_cap_fits'] else 'NO'} | {r['seconds_at_draft_cap']} |"
                   for r in sorted(result["bound_rows"], key=lambda r: r["task"])]
+        lines.append("")
+    if result.get("block_rows"):
+        lines += ["| Block-encoding task | Runs | us per operation (baselines) | us per walked gate at label cap | "
+                  "Operation cap within budget | Draft operation cap | Fits | Seconds at draft cap |",
+                  "|---|---:|---:|---:|---:|---:|---|---:|"]
+        lines += [f"| {r['task']} | {r['runs']} | {r['seconds_per_operation'] * 1e6:.2f} | "
+                  f"{r['walk_seconds_per_operation_at_label_cap'] * 1e6:.1f} | {r['operation_cap_within_budget']} | "
+                  f"{r['draft_operation_cap']} | {'yes' if r['draft_caps_fit'] else 'NO'} | {r['seconds_at_draft_cap']} |"
+                  for r in sorted(result["block_rows"], key=lambda r: r["task"])]
         lines.append("")
     if result["family_worst_case_s"]:
         lines += ["| Family | Worst case for all members (s) |", "|---|---:|"]

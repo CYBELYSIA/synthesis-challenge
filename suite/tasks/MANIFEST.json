@@ -341,7 +341,7 @@
    "epsilon": 0.001
   },
   "block-encoding.h4-chain-sto3g-8q-delta1e-2": {
-   "sha256": "6260ab0e35160701cc9721d6d4f37866be8b27ea39c6225c5cf65b69e0229783",
+   "sha256": "ee8644d17bc1ddddb628e15e0383aa7bff31c2c123423b416369b4f09b6f3584",
    "track": "block-encoding",
    "role": "scored",
    "system_qubits": 8,
@@ -356,10 +356,10 @@
    },
    "max_qubits": 2000,
    "max_operations": 1000000,
-   "max_label_bits": 24
+   "max_label_bits": 20
   },
   "block-encoding.h8-chain-sto3g-16q-delta1e-2": {
-   "sha256": "b8fd244febed808e8e0d073848476d98992c1630dbe5d5ecb004fdda17bf03c2",
+   "sha256": "86daf113733c8d92109424b5335b30113816fe3830adbcef39c811dafb0ae199",
    "track": "block-encoding",
    "role": "scored",
    "system_qubits": 16,
@@ -374,7 +374,7 @@
    },
    "max_qubits": 2000,
    "max_operations": 1000000,
-   "max_label_bits": 24
+   "max_label_bits": 20
   },
   "lattice-evolution.heisenberg-chain-4q-t0.4-eps1e-3": {
    "sha256": "83c343ffcf073bf0b7849d9389ea7ac2d50605e248e2b456ad1ff0445c1788e2",

@@ -110,7 +110,7 @@ def tune(task, kind, log=print):
 
 
 def submission_id(task, kind):
-    return "baseline-" + task["id"].split(".", 1)[1].split("-delta")[0].replace("-sto3g", "") + "-" + kind
+    return "baseline-be-" + task["id"].split(".", 1)[1].split("-delta")[0].replace("-sto3g", "") + "-" + kind
 
 
 def write(task, kind, mu, b, text, dec, source_revision):
