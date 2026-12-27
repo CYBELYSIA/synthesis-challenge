@@ -1,0 +1,35 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3@0.16.0"
+ ],
+ "submission_id": "hubbard-10x5-100q-o4-catalogue",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "Ostmeyer's fourth-order splitting (O4) over the hopping colours, certified by a commutator bound",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "ce664032b177636fb0ea5cd0b2829e22abcfac27f5f70bcc5946930821bea4ee"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "DeepSeek V4.1 Flash",
+  "agent_harness": "OpenCode",
+  "references": [
+   "arXiv:2211.02691"
+  ]
+ },
+ "training_regime": "instance_specific"
+}
