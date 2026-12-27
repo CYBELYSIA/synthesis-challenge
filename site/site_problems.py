@@ -670,12 +670,18 @@ def ask(tasks, family=False):
     return f"{each} a Clifford+T circuit for U = {target(task)} with t = {task['t']}. {goal}"
 
 
+# The rows of "The problem" that block() folds into one disclosure: why the task matters and where it comes from.
+FOLDED = ("Why it matters", "Where it comes from", "Why this instance", "Where it is hard", "Read more")
+
+
 def block(tasks, *, max_total_qubits, best="", related="", family=None, worked_entry=None, rel="../", picture="",
           purpose=()):
     """The "The problem" section. `best` and `related` are HTML from the board; `family` is given on a family's page.
 
     `picture` is the drawing of site_pictures, shown above the facts, and `purpose` the rows of site_purpose: where the
     model comes from and why this instance follow "Why it matters", and the reading list follows "Where it is hard".
+    Those background rows (FOLDED) are folded into one disclosure under the facts, so that the figures come sooner; they
+    stay in the page.
     """
     purpose = dict(purpose)
     task, problem = tasks[0], PROBLEMS.get(tasks[0].get("model", ""))
@@ -711,9 +717,15 @@ def block(tasks, *, max_total_qubits, best="", related="", family=None, worked_e
         rows.extend((name, purpose[name]) for name in ("Read more",) if name in purpose)
     if related:
         rows.append(("Not to confuse with", related))
+    def facts(rows):
+        return "<dl class=facts>" + "".join(f"<dt>{name}</dt><dd>{text}</dd>" for name, text in rows) + "</dl>"
+
+    folded = [r for r in rows if r[0] in FOLDED]
     out = [f"<section class=problem><h2 id=problem>The problem</h2><p>{ask(tasks, bool(family))} <a href='#{'cost' if family else 'frontier'}'>"
-           f"Go straight to the {'costs' if family else 'frontier'}</a>.</p>{picture}<dl class=facts>"
-           + "".join(f"<dt>{name}</dt><dd>{text}</dd>" for name, text in rows) + "</dl>"]
+           f"Go straight to the {'costs' if family else 'frontier'}</a>.</p>{picture}"
+           + facts([r for r in rows if r[0] not in FOLDED])
+           + (f"<details class=more id=background><summary>Background and sources: "
+              f"{_and([{'Read more': 'further reading'}.get(name, name.lower()) for name, _ in folded])}</summary>{facts(folded)}</details>" if folded else "")]
     in_a_clone = ""
     if command := first_command(tasks, family, worked_entry):
         what, line = command

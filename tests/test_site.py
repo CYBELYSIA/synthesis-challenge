@@ -313,10 +313,14 @@ def test_tag_filter_badges_regime_notes_and_fieldnotes(tmp_path, smoke_circuit, 
     assert "<h2 id=write-up>Write-up</h2>" in entry_html and "<b>Trotter</b>" in entry_html
     assert "<script>alert(2)</script>" not in entry_html
 
-    # Fieldnotes page: rendered & escaped; orphan note does not create a page or crash
+    # Fieldnotes: the index names the note, its own page renders it, both escaped; an orphan note makes no page
     fn_html = (out / "fieldnotes.html").read_text()
-    assert "qDRIFT attempt" in fn_html and "<b>high T-count</b>" in fn_html
-    assert "<img src=x" not in fn_html and "<script>alert(4)</script>" not in fn_html
+    note_html = (out / "fieldnotes" / "2026-04-01-qdrift.html").read_text()
+    assert "qDRIFT attempt" in fn_html and "href='fieldnotes/2026-04-01-qdrift.html'" in fn_html
+    assert "qDRIFT attempt" in note_html and "<b>high T-count</b>" in note_html
+    for page in (fn_html, note_html):
+        assert "<img src=x" not in page and "<script>alert(4)</script>" not in page
+    assert "fieldnotes/2026-04-01-qdrift.html" in (out / "sitemap.xml").read_text()
     assert not (out / "entries" / "ghost-entry.html").exists()
 
     # leaderboard.json exports badges, method_tags, and training_regime
@@ -364,6 +368,14 @@ def test_every_style_names_a_class_the_site_can_emit():
     assert set(re.findall(r"\.([A-Za-z_][\w-]*)", selectors)) - set(re.findall(r"[A-Za-z_][\w-]*", source)) == set()
 
 
+def test_navigation_is_grouped_and_reaches_every_page_in_one_click():
+    hero = site_render.page_hero("Title", "Lead")
+    assert [n for n, _ in site_render.NAV_GROUPS] == [None, "Learn", "Results"]
+    assert hero.count("class=navname") == 2 and len(site_render.NAV) == 9
+    for path, label in site_render.NAV:
+        assert f'<a href="{path}">{label}</a>' in hero
+
+
 def test_navigation_marks_the_current_page():
     for path, _ in site_render.NAV:
         hero = site_render.page_hero("Title", "Lead", path=path)
@@ -392,15 +404,28 @@ def test_ancilla_budgets_show_only_the_frontiers_that_differ():
     assert "<h3>No ancillas</h3>" in show({0: ["none"], 1: ["none", "two"]})
 
 
-def test_fieldnotes_are_collapsed_and_each_has_an_anchor():
-    notes = [{"slug": "2026-01-02-b", "meta": {"title": "B <i>", "date": "2026-01-02", "task": SMOKE}, "body": "Text."},
-             {"slug": "2026-01-01-a", "meta": {}, "body": "Text."}]
+def test_the_fieldnotes_page_is_an_index_and_each_note_has_its_own_page():
+    notes = [{"slug": "2026-01-02-b", "meta": {"title": "B <i>", "date": "2026-01-02", "task": SMOKE, "author": "@alice"},
+              "body": "Text **b**.", "path": "fieldnotes/2026-01-02-b.md"},
+             {"slug": "2026-01-01-a", "meta": {}, "body": "Text."},
+             {"slug": "bad/../slug", "meta": {"title": "Odd"}, "body": "Text."}]
     task = verify.load_task(SMOKE)[0]
-    page = site_pages.fieldnotes_page({"suite": {"status": "frozen"}, "fieldnotes": notes, "tasks": {SMOKE: {"task": task}}})
-    assert page.count("<details class=fieldnote id=") == 2 and "<details open" not in page and "2 notes" in page
-    assert "id='2026-01-02-b'" in page and "href='#2026-01-02-b'" in page and "B &lt;i&gt;" in page
-    summary = page.split("<summary>")[1].split("</summary>")[0]
-    assert "2026-01-02" in summary and site_pages.esc(site_pages.task_title(task)) in summary and "<a " not in summary
+    board = {"suite": {"status": "frozen"}, "fieldnotes": notes, "tasks": {SMOKE: {"task": task}}}
+    page = site_pages.fieldnotes_page(board)
+    assert "3 notes" in page and "<details" not in page and "Text" not in page  # titles only: the bodies are elsewhere
+    # An old fieldnotes.html#<slug> link still lands on the note's item, which links to its page; the script follows it.
+    item = page.split("<li id='2026-01-02-b'>")[1].split("</li>")[0]
+    assert "<a data-note href='fieldnotes/2026-01-02-b.html'>B &lt;i&gt;</a>" in item
+    assert "2026-01-02" in item and site_pages.esc(site_pages.task_title(task)) in item and "@alice" in item
+    assert site_pages.OPEN_NOTE_SCRIPT in page and "a[data-note]" in site_pages.OPEN_NOTE_SCRIPT
+    # A slug that is not safe as a file name gets no page and no link, only its title.
+    assert [fn["slug"] for fn in site_pages.fieldnote_pages(board)] == ["2026-01-02-b", "2026-01-01-a"]
+    assert "<span>Odd</span>" in page and "bad/../slug.html" not in page
+    note = site_pages.fieldnote_page(board, notes[0])
+    assert "<b>b</b>" in note and "href='../fieldnotes.html'" in note and "href='../tasks/" in note
+    assert f"{site_pages.REPO}/fieldnotes/2026-01-02-b.md" in note
+    assert '<link rel=canonical href="https://unitaryfoundation.github.io/synthesis-challenge/fieldnotes/2026-01-02-b.html">' in note
+    assert '<meta name=description content="Fieldnote of 2026-01-02: B &lt;i&gt;">' in note
 
 
 def test_t_depth_example_follows_the_verifier():
@@ -483,6 +508,7 @@ def test_fieldnote_with_repeated_or_case_variant_keys_is_not_rendered(tmp_path, 
     build.build(out, root=root)
     fn_html = (out / "fieldnotes.html").read_text()
     assert "victim" not in fn_html and "Spoofed" not in fn_html and "Fine" in fn_html
+    assert sorted(p.name for p in (out / "fieldnotes").iterdir()) == ["2026-04-04-ok.html"]
 
 
 @pytest.mark.parametrize("md, html_out", [
@@ -957,8 +983,8 @@ def test_a_fieldnote_links_each_of_its_tasks():
     import site_pages
     board = {"suite": {"status": "frozen"}, "tasks": {"t.one": {"task": {"id": "t.one"}}},
              "fieldnotes": [{"slug": "s", "meta": {"task": "t.one, <b>"}, "body": "x"}]}
-    page = site_pages.fieldnotes_page(board)
-    assert "<a href='tasks/t.one.html'><code>t.one</code></a>" in page
+    page = site_pages.fieldnote_page(board, board["fieldnotes"][0])
+    assert "<a href='../tasks/t.one.html'><code>t.one</code></a>" in page
     assert "<code>&lt;b&gt;</code>" in page and "tasks/<b>" not in page
 
 
@@ -1052,7 +1078,10 @@ def test_participate_and_faq_links_point_at_real_places(built):
     assert home.index("class=participate") < home.index("class=taskgrid") and "href='faq.html'" in home
     faq = (out / "faq.html").read_text()
     questions = re.findall(r"^\*\*(.+?)\*\*", (ROOT / "FAQ.md").read_text(), re.M)
-    assert faq.count("<p><b>") == len(questions) > 10
+    # Every question is a heading with an anchor of its own, and a link to it.
+    ids = re.findall(r"<h3 id='([a-z0-9-]+)'>", faq)
+    assert len(ids) == len(set(ids)) == len(questions) > 10 and "<p><b>" not in faq
+    assert all(f"<a class=anchor href='#{i}'" in faq for i in ids) and "how-do-i-cite-a-result" in ids
     assert "`" not in faq and 'rel="nofollow ugc"' not in faq
     for path in re.findall(re.escape(site_pages.REPO) + r"/([^\"'#]+)", faq):
         assert (ROOT / path).exists(), path
@@ -1067,6 +1096,11 @@ def test_every_task_and_family_has_a_readable_name_and_no_raw_formula(built):
     home = (out / "index.html").read_text()
     for tid in [*board["tasks"], *board["families"]]:
         assert f"<p class=taskid><code>{tid}</code></p>" in home
+    # Tracks are headed by name, with their id below.
+    for track in board["suite"]["tracks"]:
+        assert f"<h2 id='track-{track}'>{site_pages.track_name(track)}</h2><p class=trackid><code>{track}</code>" in home
+    assert site_pages.track_name("molecular-evolution") == "Molecules"
+    assert site_pages.track_name("block-encoding") == "Block encoding"
     assert " 1 baselines" not in home
     for page in [*(out / "tasks").glob("*.html"), *(out / "families").glob("*.html")]:
         assert "e<sup>&minus;iHt</sup>" in page.read_text(), page
@@ -1156,7 +1190,12 @@ def test_the_best_so_far_chart_has_a_key_for_what_it_draws(built):
     chart = page.split("<h3>Best T-count so far</h3>")[1].split("<h3")[0]
     assert all(s in chart for s in ("best so far, now 200", "best baseline, 1,000", "significant record when", "other entry"))
     assert chart.count("<title>") == 2 and "first: T-count 200, merge 1, a significant record" in chart
-    assert "<h3>Best T-depth so far</h3>" in page and "<h3>Fewest ancillas so far</h3>" in page
+    # Every figure on the ancilla axis is 0, so it gets a sentence and no chart.
+    assert "<h3>Best T-depth so far</h3>" in page and "<h3>Fewest ancillas so far</h3>" not in page
+    assert "uses no ancillas, so there is no ancilla chart" in page
+    some = {**_board_entry("some", 300, 100), "receipt": {"passed": True, "resources": {"t_count": 300, "t_depth": 100,
+                                                                                       "ancillas": 1}}}
+    assert "<h3>Fewest ancillas so far</h3>" in _task_page(built, [base], [first, some], ["first", "some"])[0]
     alone = _task_page(built, [], [worse], ["worse"])[0].split("<h2 id=progress>")[1].split("<h2")[0]
     assert "baseline" not in alone and "nan" not in alone
 
