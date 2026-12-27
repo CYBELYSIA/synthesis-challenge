@@ -1017,11 +1017,17 @@ class MajoranaForm:
         """
         poly = Poly(pauli_poly(items, self.n))
         S = math.fsum(abs(w) for w in items.values()) * (1 + gamma(len(items) + 2))
-        if basis is None:
-            poly.nrm, poly.L, poly.err = S, S, gamma(4) * S
+        size = 2 * self.n
+        if basis is None or (basis.m == np.eye(size)).all():
+            # `rotate` is a no-op when O == I (zero tensor contractions, so L stays S). If a sequence
+            # of rotations returned numerically to I with Frobenius residual e = basis.err, every
+            # factor in F^dag (g_{a1}...g_{ad}) F - g_{a1}...g_{ad} is unitary, giving linear error
+            # at most d * sqrt(2n) * e by telescoping instead of rho^d.
+            d = max((m.bit_count() for m in poly), default=0)
+            e = 0.0 if basis is None else up(d * math.sqrt(size) * basis.err, 4)
+            poly.nrm, poly.L, poly.err = S, up(S, 4), up(S * (e + gamma(4)), 2)
             return poly
         d = max((m.bit_count() for m in poly), default=0)
-        size = 2 * self.n
         rho = math.sqrt(size) * (1 + basis.err)
         out = rotate(poly, basis)
         out.nrm, out.L = S, S * rho ** d
