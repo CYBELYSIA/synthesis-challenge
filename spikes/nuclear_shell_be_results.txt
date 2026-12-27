@@ -1,0 +1,42 @@
+# python spikes/nuclear_shell_be.py USDB_MSNT census
+file SHA-256 8b880547df3374c95e76693e93d7cb553836e4518647f9fc0adc84e0c3ada27e
+modes 24, listed two-body elements 4858, nonzero 4858
+one-body 1-norm sum |e_p| = 76.8336 (paper 76.83)
+M   file: sum|V| s, count      paper (per sign): sum, count
+-5      3.963     1          3.96     1
+-4     21.176    19         29.23    16
+-3     66.330   106         90.72    73
+-2    159.506   522        211.51   261
+-1    274.844  1045        339.17   453
++0    385.878  1472        462.37   592
++1    274.844  1045        339.17   453
++2    159.506   522        211.51   261
++3     66.330   106         90.72    73
++4     21.176    19         29.23    16
++5      3.963     1          3.96     1
+two-body sum s|V| over the file's (ab)<=(cd): 1437.517; paper's Table 3, both signs: 1811.55
+fermionic 1-norm, the paper's formula sum|e|/2 + sum|V|: 1475.934 MeV
+
+# python spikes/nuclear_shell_be.py USDB_MSNT spectrum   (3 min 55 s, one thread)
+file SHA-256 8b880547df3374c95e76693e93d7cb553836e4518647f9fc0adc84e0c3ada27e
+M = 0: dimension 28503, lowest -87.1044, -85.6021, -82.9883 MeV
+M = 1: dimension 27342, lowest -85.6021, -82.9883, -82.7320 MeV
+M = 2: dimension 24246, lowest -85.6021, -82.9883, -82.7320 MeV
+M = 4: dimension 14760, lowest -82.7320, -81.2219, -79.3076 MeV
+ground -87.1044; lowest M=1 +1.5023; lowest M=2 1.5023 (2+ measured 1.369); lowest M=4 4.3724 (4+ measured 4.123) MeV above the ground state
+[exited with code 0]
+
+# python spikes/nuclear_shell_be.py USDB_MSNT pauli
+file SHA-256 8b880547df3374c95e76693e93d7cb553836e4518647f9fc0adc84e0c3ada27e
+Pauli terms 12892 besides the identity (-90.5608); Pauli 1-norm alpha_P = 912.635 MeV; weight max 24, median 9
+Pauli LCU: L = 12892, mu = 18: T per use ~ 155,204 (SELECT 51,564, PREPARE 51,820 twice); alpha x T = 1.416e+08 MeV
+paper whole H, Table 1(a) best, x = 0.5: alpha x T per use ~ 1.927e+07 MeV at 4 T a Toffoli; x2 for unitary uncomputation 3.853e+07; ratio Pauli / paper 3.68
+paper whole H, Table 1(a) best, x = 0.9: alpha x T per use ~ 2.585e+07 MeV at 4 T a Toffoli; x2 for unitary uncomputation 5.170e+07; ratio Pauli / paper 2.74
+paper M-blocks, all, Table 1(a), x = 0.5: alpha x T per use ~ 1.714e+07 MeV at 4 T a Toffoli; x2 for unitary uncomputation 3.428e+07; ratio Pauli / paper 4.13
+paper M-blocks, all, Table 1(a), x = 0.9: alpha x T per use ~ 2.300e+07 MeV at 4 T a Toffoli; x2 for unitary uncomputation 4.600e+07; ratio Pauli / paper 3.08
+fermionic LCU: d = 4882, lambda_F = 1475.934: T per use ~ 39,960; alpha x T = 5.898e+07 MeV; Pauli / fermionic = 2.40
+operations, Pauli LCU: SELECT ~168,920, PREPARE ~264,926 each way, total ~698,772 against the grammar's 1,000,000
+operations, fermionic LCU: ~220,818; qubits ~116
+
+# cross-check: on the 12 proton modes with Z = 4, the Jordan-Wigner terms and the determinant Hamiltonian
+# give the same five lowest eigenvalues, -23.135052 and -21.496292 (four times), to 1e-6
