@@ -231,6 +231,22 @@ def tfim_grid(rows, cols, J=1.0, g=3.0):
     return terms
 
 
+def ising_mixed_chain(n, J=1.0, hx=0.8, hz=0.9):
+    """The mixed-field Ising chain of Sun et al. (arXiv:2607.16116), Eq. S14 of its supplement, open boundaries:
+
+    H = h_x sum_j X_j + h_z sum_j Z_j + J sum_j X_j X_{j+1}, site j on qubit j - 1.
+
+    The couplings come first, then the X fields, then the Z fields, so the paper's two groups, A (X X and X) and
+    B (Z), are contiguous in the file but for the order of A's two parts.
+    """
+    def pauli(ops):
+        return "".join(ops.get(q, "I") for q in range(n))
+    terms = [(pauli({q: "X", q + 1: "X"}), J) for q in range(n - 1)]
+    terms += [(pauli({q: "X"}), hx) for q in range(n)]
+    terms += [(pauli({q: "Z"}), hz) for q in range(n)]
+    return terms
+
+
 def hubbard_grid(rows, cols, t_hop=1.0, U=2.0):
     """Spinful Fermi-Hubbard on an open rows x cols lattice: the terms of fermi_hubbard_jw for the bonds of grid_bonds.
 
@@ -505,6 +521,15 @@ def _heisenberg_6x6(task):
     return heisenberg_grid(6, 6, J=1.0, fields=task["field"])
 
 
+ISING_MIXED = {"J": 1.0, "hx": 0.8, "hz": 0.9}  # Sun et al., arXiv:2607.16116, Sec. IV and Eq. S14
+
+
+def _ising_mixed_100(task):
+    if task["system_qubits"] != 100:
+        raise ValueError("ising_mixed_chain is the 100-site chain")
+    return ising_mixed_chain(100, **ISING_MIXED)
+
+
 def _schwinger_50(task):
     if task["system_qubits"] != 100:
         raise ValueError("schwinger_truncated is the 50-site lattice")
@@ -520,6 +545,7 @@ BOUND_BUILDERS = {
     "hubbard_grid": _hubbard_10x5,
     "hubbard_honeycomb": _honeycomb_50,
     "schwinger_truncated": _schwinger_50,
+    "ising_mixed_chain": _ising_mixed_100,
 }
 
 
