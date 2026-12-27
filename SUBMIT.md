@@ -227,7 +227,7 @@ The cheapest mixtures make the mean exact: the elements' errors cancel on averag
 
 ### Entries for a block-encoding task
 
-No block-encoding task is open yet; [the README](README.md#the-block-encoding-track) states the track's rules. An entry there is a circuit U whose block ⟨0|U|0⟩ encodes (H + shift) / α. As a gate list, `circuit.txt` reads:
+The open tasks are the hydrogen chains `block-encoding.h4-chain-sto3g-8q-delta1e-2` and `block-encoding.h8-chain-sto3g-16q-delta1e-2`; [the README](README.md#the-block-encoding-track) states the track's rules. Write the file below with your own tool, then run `cli/synth.py new` as for any task, giving the file with `--block-encoding FILE` in place of `--gates`: it verifies the entry and writes it. An entry there is a circuit U whose block ⟨0|U|0⟩ encodes (H + shift) / α. As a gate list, `circuit.txt` reads:
 
 ```text
 synthesis-block-encoding 1
@@ -275,7 +275,8 @@ data basis <count> <bits> <base64>
 
 - **The builder** is one the verifier knows. Today there is one, `reflected-df-one-orbital-1`: double factorization with the reflection, one orbital rotated at a time, lean, with select-swap lookups. [`verify/be_recipe.py`](verify/be_recipe.py) states what each array holds.
 - **The data** are packed unsigned integers, most significant bit first, in standard base64. The arrays are `outer_alt`, `outer_keep`, `inner_alt`, `inner_keep`, `coef_negative`, `active`, `factor_negative` and `basis`, in that order, each with the count and bit width the layout implies.
-- **The bases** are each factor's Givens angles at `basis_bits`. The verifier rebuilds every label's angles from them and quantises them to `angle_bits`, so the file stays small: about 8.1 MB for FeMoco at 28 basis bits, under the 8 MiB cap.
+- **The bases** are each factor's Givens angles at `basis_bits`. The verifier rebuilds every label's angles from them and quantises them to `angle_bits`, so the file stays small: about 8.1 MB for FeMoco at 28 basis bits. A recipe may take 16 MiB, twice the cap of a gate list.
+- **The check of a recipe is staged** ([`verify/be_staged.py`](verify/be_staged.py)): the same proof, with each lookup proven on its own gates and applied to all labels at once, in place of a walk over each of its gates. Every figure is still counted on the gate list as it is built.
 - **Nothing in it is trusted:** a wrong table, sign or basis builds a circuit whose block is not (H + shift) / α, and the check fails it. The receipt records the SHA-256 of the gate list the verifier built.
 - **The writer** of [`spikes/be_recipe_writer.py`](spikes/be_recipe_writer.py) makes a recipe from integrals, as an entrant's own tool would.
 
