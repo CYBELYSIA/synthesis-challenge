@@ -360,7 +360,7 @@ def cmd_target(args):
     sec = time.perf_counter() - t0
     U2, bound2, parts2 = target(inst, 2 * args.steps)
     diff = float(np.linalg.norm(U - U2, 2))
-    diff_ref = {str(r): float(np.linalg.norm(U - reference_cf4(inst, r), 2)) for r in (256, 512, 1024)}
+    diff_ref = {str(r): float(np.linalg.norm(U - reference_cf4(inst, r), 2)) for r in (64, 128, 256)}
     drift = float(np.linalg.norm(U.conj().T @ U - np.eye(U.shape[0]), 2))
     eig = np.linalg.eigvalsh(np.real(__import__("hamiltonian").hamiltonian_matrix(inst["n"], hamiltonian_terms(inst, 0.0))))
     row = {"bound": bound, **parts, "seconds": round(sec, 2), "bound_at_double_steps": bound2,
