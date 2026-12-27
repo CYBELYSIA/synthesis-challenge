@@ -28,6 +28,14 @@ make test
 
 A new task or family usually starts as a pilot in `fieldnotes/`. When a pilot's verdict is go and it proposes one, open an issue labelled `task-proposal` at once and name it by number in the note; a contributor who cannot set labels asks the maintainer to add it. The suite change follows as a maintainer's pull request, as below, without waiting for outside demand. The label stays until that pull request lands, or until the maintainer declines the proposal with the reason on the issue.
 
+When setting go/no-go criteria for a pilot, avoid rules that turn viable tasks or tracks into false no-gos:
+
+- **A one-step leader is not by itself a reason to refuse a task.** On small simulated tasks the spectral rule often yields one or two steps (including on existing scored tasks such as stretched BeH₂, LiH, and the 8-qubit Hubbard tasks). If grouping, ordering, or compilation levers still separate methods clearly, document the step count transparently or pilot a fixed non-spectral time rather than imposing a hard three-step veto.
+- **Do not fold pilot discoveries into the baseline used to judge headroom.** Benchmark a candidate track against real published single-paper constructions, not an unpublished combination of every technique discovered during the pilot. Judge a track by whether distinct methods compete on the Pareto frontier, not whether a short follow-up search beats a freshly maxed-out super-baseline.
+- **Apply cap and headroom checks to frontier or competitive constructions, not dominated baselines.** For bound-checked tasks, judge `max_work` against the calibrated runner budget in `suite/suite.json` (about 200 million units within the 300 s check budget) rather than an uncalibrated guess.
+- **Separate parameter selection from model viability.** Pre-commit a sensible parameter grid (such as field strength, lattice size, or expansion order) when an initial parameter choice is known to risk degeneracy or cap overflow, so a bad default does not look like a no-go for the whole model.
+- **Test new metrics and scoring rules on metric-native methods and sensitive regimes.** Do not reject a new cost model, sector restriction, or channel rule solely by re-scoring circuits already tuned for the old metric or by testing only the instance least sensitive to the change.
+
 A frozen task's Hamiltonian, time and error never change. Its caps and certification fields may change, with a [suite version bump](#suite-versions), when every merged entry keeps its verdict and ranked figures. Replacing the Hamiltonian, the time or the error means adding a new task under a new id. Keep the old task in `suite/suite.json` and under `suite/tasks/` for as long as any merged entry names it: entries are immutable, and the verifier refuses one whose task it does not know. To add a task:
 
 1. **Define it in `suite/suite.json`.** Give it its track, model, qubits, whether it is controlled, its caps and its time `t`.
