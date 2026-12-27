@@ -1,0 +1,41 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.phi4-2x4-8q-uncontrolled-t0.081-eps1e-3@0.16.0"
+ ],
+ "submission_id": "baseline-phi4-2x4-8q-split-operator",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "second-order split-operator (QFT + merged diagonal phases) + gridsynth (Ross-Selinger)",
+  "tags": [
+   "trotter-product",
+   "phase-gadget-optimization",
+   "rotation-merging"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/bosonic.py",
+  "variant": "split-operator",
+  "order": 2,
+  "steps": 12,
+  "rotation_precision": 6.4511711817355885e-06,
+  "merge": true,
+  "pygridsynth": "2.0.0",
+  "max_error_over_epsilon": 0.98
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "487d9d4024e214e9f8e3ae07fb6f98b9023684d3f8e85b971b127991e13b74c1"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "07288b0ebfe27109871b594fd63a72d606c153cb"
+ }
+}

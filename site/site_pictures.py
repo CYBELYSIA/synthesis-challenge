@@ -67,6 +67,14 @@ class Lattice:
     sites: tuple  # ((column, row), ...) of site 0, 1, ...
 
 
+@dataclasses.dataclass(frozen=True)
+class BosonicChain:
+    """An open chain of bosonic field sites, each encoded on `qubits_per_site` qubits."""
+
+    sites: int
+    qubits_per_site: int
+
+
 PICTURES = {
     "h2_sto3g_jw": Molecule(name="the hydrogen molecule", active=("lower", "upper"), electrons=2,
                             geometry=(("H", (0.0, 0.0, 0.0)), ("H", (0.0, 0.0, 0.7414)))),
@@ -81,6 +89,7 @@ PICTURES = {
         active=("2\u03c3_g", "1\u03c3_u", "3\u03c3_g", "1\u03c0_x", "1\u03c0_y")),
     "hubbard_2x2_jw": Lattice(name="a ring", sites=((0, 0), (1, 0), (1, 1), (0, 1))),
     "hubbard_1x4_jw": Lattice(name="a row", sites=((0, 0), (1, 0), (2, 0), (3, 0))),
+    "phi4_2x4": BosonicChain(sites=2, qubits_per_site=4),
 }
 
 
@@ -203,7 +212,7 @@ def hubbard_strengths(task):
 
 
 def spec(task):
-    """What draws the task's model: a Molecule, a Lattice or a Graph, or None for a model with no picture."""
+    """What draws the task's model: a Molecule, a Lattice, a BosonicChain or a Graph, or None for a model with no picture."""
     model = task.get("model", "")
     if model in PICTURES:
         return PICTURES[model]
@@ -831,6 +840,39 @@ def _graph_panels(task, graph, small=False):
     return drawing, caption
 
 
+def _bosonic_panels(task, chain, small=False):
+    sites, nq = chain.sites, chain.qubits_per_site
+    levels = 1 << nq
+    alt = (f"{sites} bosonic scalar-field sites in an open chain, {nq} qubits per site."
+           if small else
+           f"{sites} bosonic scalar-field sites in an open chain, {nq} qubits per site ({levels} field values each): "
+           + ", ".join(f"site {s} on qubits {s * nq} to {(s + 1) * nq - 1}" for s in range(sites)) + ".")
+    width, height = THUMB if small else (W, 130)
+    bw = 26 if small else 112
+    bh = 24 if small else 68
+    gap = 16 if small else 56
+    total = sites * bw + (sites - 1) * gap
+    left = (width - total) / 2
+    top = (height - bh) / 2
+    body = []
+    for s in range(sites - 1):
+        x1 = left + s * (bw + gap) + bw
+        x2 = x1 + gap
+        ym = top + bh / 2
+        body.append(f'<line class="link c0" x1={_n(x1)} y1={_n(ym)} x2={_n(x2)} y2={_n(ym)}/>')
+    for s in range(sites):
+        x = left + s * (bw + gap)
+        body.append(f'<rect class=site x={_n(x)} y={_n(top)} width={_n(bw)} height={_n(bh)} rx=4/>')
+        if not small:
+            body.append(_text(x + bw / 2, top + 24, f"site {s}", "name"))
+            body.append(_text(x + bw / 2, top + 48, f"q{s * nq}..q{(s + 1) * nq - 1}", "sub"))
+    drawing = _svg("thumb" if small else "graph", width, height, alt, "".join(body))
+    caption = (f"<p>{sites} sites in an open chain, {nq} qubits per site ({levels} discrete field values), "
+               "coupled by the nearest-neighbour link term (&phi;<sub>0</sub> &minus; &phi;<sub>1</sub>)<sup>2</sup> / 2.</p>"
+               f"<p>{START_NOTE}</p>")
+    return drawing, caption
+
+
 def _panels(task, small=False):
     drawer = spec(task)
     if drawer is None or task.get("model") not in site_problems.PROBLEMS:  # the caption points at the text's example
@@ -839,6 +881,8 @@ def _panels(task, small=False):
         return _molecule_panels(task, small)
     if isinstance(drawer, Lattice):
         return _lattice_panels(task, drawer, small)
+    if isinstance(drawer, BosonicChain):
+        return _bosonic_panels(task, drawer, small)
     return _graph_panels(task, drawer, small)
 
 

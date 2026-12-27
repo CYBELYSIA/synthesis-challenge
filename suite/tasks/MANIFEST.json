@@ -380,6 +380,21 @@
    "identity_circuit_error": 1.9192245616,
    "target_error_bound": 3.9e-12
   },
+  "lattice-evolution.phi4-2x4-8q-uncontrolled-t0.081-eps1e-3": {
+   "sha256": "e508138a6de8ddb94160d419c4dc2773a29fe4c9984a3d6955d2401a93cff33b",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "target_qubits": 8,
+   "max_ancillas": 4,
+   "max_gates": 400000,
+   "max_dense_ops": 4610,
+   "num_terms": 83,
+   "t": 0.081,
+   "epsilon": 0.001,
+   "ground_state_energy": 1.49812276,
+   "identity_circuit_error": 1.994591484,
+   "expm_vs_eigh_below": 1e-12
+  },
   "lattice-evolution.heisenberg-chain-4q-t0.4-eps1e-3": {
    "sha256": "83c343ffcf073bf0b7849d9389ea7ac2d50605e248e2b456ad1ff0445c1788e2",
    "track": "lattice-evolution",

@@ -59,10 +59,14 @@ _SUN = ("This is the chain of <a href='{rel}references.html#sun2026quantum'>Sun 
         "transverse field, while in Eq. S14 it lies along the coupling; the task follows Eq. S14. Their error target is an "
         "additive error of 0.1 or 0.01 on one observable from the state |0&hellip;0&#10217;, not &epsilon; in the spectral "
         "norm on every state, and they give no T-count, so their figures do not compare with these.")
+_HARIPRAKASH = ("The field digitization follows <a href='{rel}references.html#hariprakash2024strategies'>Hariprakash et al.</a> "
+                "(Eqs. 121 to 128) with the symmetric Fourier transform of <a href='{rel}references.html#klco2019digitization'>Klco and Savage</a>, "
+                "open boundaries, m = 1 and &lambda; = 1. The time t = {t} is nine times the spectral rule's time so second-order "
+                "formulas take 12 steps rather than one.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
                "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
-               "ising_mixed_chain": _SUN}
+               "ising_mixed_chain": _SUN, "phi4_2x4": _HARIPRAKASH}
 
 
 def follows_spectral_rule(task):
@@ -178,6 +182,9 @@ def evolution_times(board):
     if drives := [t for tb in board["tasks"].values() if driven(t := tb["task"])]:
         out.append("<p>Nor do the tasks whose Hamiltonian changes with time, which has no one spectrum: "
                    + _and([f"t = {t['t']} for the {DRIVEN_MODEL_NAME.get(t['model'], t['id'])}" for t in drives]) + ".</p>")
+    if fixed := [t for tb in board["tasks"].values() if (t := tb["task"]).get("time_rule") == "fixed"]:
+        out.append("<p>Nor do single tasks pinned to a longer fixed time: "
+                   + _and([f"t = {t['t']} for the {FIXED_TIME_MODEL_NAME.get(t['model'], t['id'])}" for t in fixed]) + ".</p>")
     if bound:
         out.append("<p>Nor do the tasks checked by a bound, whose spectrum cannot be computed. Their times are "
                    + _and([f"t = {t['t']} for the {BOUND_MODEL_NAME.get(t['model'], t['id'])}" for t in bound])
@@ -188,6 +195,11 @@ def evolution_times(board):
 # What the Rules page calls each model whose Hamiltonian changes with time, after "the".
 DRIVEN_MODEL_NAME = {
     "driven_heisenberg_chain": "driven Heisenberg chain, t = n as in the benchmark of Casares et al.",
+}
+
+# What the Rules page calls each single simulated model pinned to a fixed non-spectral time, after "the".
+FIXED_TIME_MODEL_NAME = {
+    "phi4_2x4": "lattice phi^4 chain, nine times the spectral rule's time",
 }
 
 
@@ -353,6 +365,14 @@ def _molecule_example(electrons, where):
         return (f"{where}, |{start}&#10217;. {_control_on(task)}After the evolution they are still there with probability "
                 f"{found[start]:.4f}. The next most likely state is |{other}&#10217;, with {found[other]:.4f}.")
     return example
+
+
+def _phi4_example(task):
+    start = "01100111"
+    found = basis_probabilities(task, start)
+    other = max((s for s in found if s != start), key=lambda s: (found[s], int(s, 2)))
+    return (f"Sites 0 and 1 start at field indices 6 and 7, |{start}&#10217;. After the evolution the state is still there with "
+            f"probability {found[start]:.4f}. The next most likely state is |{other}&#10217;, with {found[other]:.4f}.")
 
 
 def _control_on(task):
@@ -575,6 +595,20 @@ PROBLEMS = {
                    "reach three qubits apart and change size along the line, so a step has many different angles. The bound "
                    "fits the work cap only when it is expanded to the formula's own order, 4.",
         kinds=(lambda p: "X" in p or "Y" in p, "for hopping", "for the mass and the electric field")),
+    "phi4_2x4": Problem(
+        lead="Simulate a bosonic scalar &phi;<sup>4</sup> field on two coupled sites, four qubits per site.",
+        formula="H = &Sigma;<sub>i=0,1</sub> [ &frac12;&pi;<sub>i</sub><sup>2</sup> + &frac12;m&phi;<sub>i</sub><sup>2</sup> "
+                "+ (&lambda;/24)&phi;<sub>i</sub><sup>4</sup> ] + &frac12;(&phi;<sub>1</sub> &minus; &phi;<sub>0</sub>)<sup>2</sup>",
+        symbols="m = 1, &lambda; = 1; &phi;<sub>i</sub> is diagonal on 16 field levels and &pi;<sub>i</sub> is its Fourier conjugate",
+        qubits="Qubits 0 to 3 encode the field index at site 0 in binary (qubit 0 most significant), and qubits 4 to 7 encode site 1.",
+        why="Bosonic scalar field theory is the standard model for simulating continuous fields on a lattice. Unlike spin and "
+            "fermionic Hamiltonians, its kinetic term is diagonal in the momentum basis reached by a per-site quantum Fourier transform.",
+        difficulty="Compiling the 83 Pauli strings directly treats the kinetic energy as 64 non-commuting X/Y strings. A "
+                   "split-operator step diagonalises the kinetic energy with a 4-qubit QFT on each site, and merging the "
+                   "single-qubit phases of the QFT into neighbouring diagonal layers cuts T-count further. Pairing equal "
+                   "rotations across the two sites and arithmetic phase synthesis with up to four ancillas leave wide room.",
+        kinds=(lambda p: "X" in p or "Y" in p, "for the kinetic energy", "for the potential and link"),
+        example=_phi4_example),
 }
 
 BOUND_DIFFICULTY = (" Here the bound counts, not the true error, so a good entry is one whose error can be proven small. The "
