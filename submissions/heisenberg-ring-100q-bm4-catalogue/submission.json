@@ -1,0 +1,35 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3@0.16.0"
+ ],
+ "submission_id": "heisenberg-ring-100q-bm4-catalogue",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "Blanes-Moan fourth-order splitting (BM4) over the even-odd ring groups, certified by a commutator bound",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "3c6864dddb9e4f5c7ad1f2c119618f9f10f3a64b682743188810338c31edc396"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "DeepSeek V4.1 Flash",
+  "agent_harness": "OpenCode",
+  "references": [
+   "arXiv:2211.02691"
+  ]
+ },
+ "training_regime": "instance_specific"
+}
