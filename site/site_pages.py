@@ -59,6 +59,7 @@ MODEL_NAME = {
     "hubbard_grid": "Hubbard lattice 10x5",
     "hubbard_honeycomb": "Hubbard honeycomb",
     "schwinger_truncated": "Schwinger model",
+    "z2_gauge_cubic": "Z2 gauge theory 4x4x2",
 }
 
 

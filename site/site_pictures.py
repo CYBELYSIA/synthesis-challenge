@@ -95,6 +95,17 @@ class Graph:
     staggered: bool = False  # the Schwinger model: a bond is a hop, and the diagonal terms are drawn from one qubit
 
 
+@dataclasses.dataclass(frozen=True)
+class Links:
+    """A periodic cubic lattice with a qubit on every link, drawn one layer of sites at a time."""
+
+    name: str
+    shape: tuple  # (Lx, Ly, Lz); link (x, y, z, d) is qubit 3 (x + Lx (y + Ly z)) + d
+
+
+LINKS = {"z2_gauge_cubic": Links(name="a periodic 4 \u00d7 4 \u00d7 2 cubic lattice", shape=(4, 4, 2))}
+
+
 # The first match, by the start of the model's name, is the one drawn. A Hubbard chain of up to MAX_BOXES sites is
 # drawn by lattice_svg instead, with a box and two numbered qubits a site.
 GRAPHS = (
@@ -205,6 +216,8 @@ def spec(task):
     model = task.get("model", "")
     if model in PICTURES:
         return PICTURES[model]
+    if model in LINKS:
+        return LINKS[model]
     graph = next((g for prefix, g in GRAPHS if model.startswith(prefix)), None)
     if graph and graph.fermions and graph.layout == "row" and task["system_qubits"] // 2 <= MAX_BOXES:
         return Lattice(name="a row", sites=tuple((i, 0) for i in range(task["system_qubits"] // 2)))
@@ -837,7 +850,81 @@ def _panels(task, small=False):
         return _molecule_panels(task, small)
     if isinstance(drawer, Lattice):
         return _lattice_panels(task, drawer, small)
+    if isinstance(drawer, Links):
+        return _links_panels(task, drawer, small)
     return _graph_panels(task, drawer, small)
+
+
+def links_terms(task, links):
+    """(the qubits of the star of site 0, those of the first xy plaquette of layer 0 clear of it), from the task's terms."""
+    Lx, Ly, Lz = links.shape
+    if task["system_qubits"] != 3 * Lx * Ly * Lz:
+        raise ValueError("the task's qubits are not the links of the drawn lattice")
+    on = lambda p: frozenset(k for k, ch in enumerate(p) if ch != "I")  # noqa: E731
+    star = next(on(p) for p, _ in task["terms"] if set(p) <= {"I", "Z"} and len(on(p)) == 6 and {0, 1, 2} <= on(p))
+    plaquette = next(on(p) for p, _ in task["terms"] if set(p) <= {"I", "X"} and len(on(p)) == 4
+                     and not on(p) & star and all(k % 3 < 2 and k // 3 < Lx * Ly for k in on(p)))
+    return star, plaquette
+
+
+def links_svg(task, links, small=False):
+    """Each layer of sites as a grid: a dot per site, a line per x or y link, and a ring round a site for its link
+    along z. The links that wrap round the lattice are short stubs past the edge. The star of site 0 is drawn in the
+    style of one group and a plaquette of layer 0 clear of it in another."""
+    Lx, Ly, Lz = links.shape
+    star, plaquette = links_terms(task, links)
+    width, height = THUMB if small else (W, None)
+    pitch = (width - 16) / (Lz * (Lx + 0.5) + (Lz - 1) * 0.5) if small else min(34, (W - 24) / (Lz * (Lx + 1)))
+    if small:
+        pitch = min(pitch, (height - 8) / (Ly + 0.5))
+    top = (height - (Ly - 0.5) * pitch) / 2 if small else 34
+    gap = pitch * (Lx + (0.8 if small else 1.2))
+    left = (width - (Lz - 1) * gap - (Lx - 0.5) * pitch) / 2
+    out, labels = [], []
+
+    def cls(q):
+        return '"link c0"' if q in star else '"link c3"' if q in plaquette else '"link c1"'
+    for z in range(Lz):
+        x0 = left + z * gap
+        for y in range(Ly):
+            for x in range(Lx):
+                q = 3 * (x + Lx * (y + Ly * z))
+                cx, cy = x0 + x * pitch, top + y * pitch
+                end = 0.5 if x == Lx - 1 else 1.0  # the link that wraps round is a stub
+                out.append(_line(cx, cy, cx + end * pitch, cy, cls(q)))
+                end = 0.5 if y == Ly - 1 else 1.0
+                out.append(_line(cx, cy, cx, cy + end * pitch, cls(q + 1)))
+        for y in range(Ly):
+            for x in range(Lx):
+                q = 3 * (x + Lx * (y + Ly * z))
+                cx, cy = x0 + x * pitch, top + y * pitch
+                ring = '"link c0"' if q + 2 in star else '"link c1"'
+                out.append(f"<circle class={ring} cx={_n(cx)} cy={_n(cy)} r={_n(pitch * 0.22)} />")
+                out.append(f"<circle class=dot cx={_n(cx)} cy={_n(cy)} r={_n(pitch * 0.1 if small else min(3, pitch * 0.1))} />")
+        if not small:
+            labels.append(_text(x0 + (Lx - 1) * pitch / 2, top - 16, f"layer z = {z}", "small"))
+    alt = (f"{links.name.capitalize()}: {Lx * Ly * Lz} sites and {3 * Lx * Ly * Lz} links, one qubit a link. Each layer "
+           f"of sites is drawn as a grid, a link along x or y as a line and a link along z as a ring round its site. The "
+           f"star of site 0, the product of Z over its six links, and a plaquette clear of it, the product of X over four "
+           f"links, are drawn in their own styles.")
+    if small:
+        return _svg("thumb", *THUMB, alt.split(". ")[0] + ".", "".join(out))
+    bottom = top + (Ly - 0.5) * pitch + 14
+    return _svg("graph", W, bottom, alt, "".join(out) + "".join(labels))
+
+
+def _links_panels(task, links, small=False):
+    drawing = links_svg(task, links, small)
+    if small:
+        return drawing, ""
+    Lx, Ly, Lz = links.shape
+    text = (f"<p>A qubit sits on each of the {3 * Lx * Ly * Lz} links of {html.escape(links.name)}: three a site, along x, "
+            "y and z, the matter having been folded into the links by Gauss's law. The links that leave the drawing on the "
+            "right or at the bottom come back on the other side, and the links along z join the two layers both ways. The "
+            "star of site 0 (its six links, in the style of one group) and one plaquette (four links, dashed) are "
+            "drawn apart: the stars are products of Z and the plaquettes products of X, and the two always commute. Only "
+            "the fields, one Z and one X a link, fail to commute with them.</p>")
+    return drawing, text
 
 
 def figure(task):

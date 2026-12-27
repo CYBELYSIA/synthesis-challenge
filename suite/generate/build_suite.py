@@ -278,6 +278,59 @@ def brick_wall_bonds(rows, cols):
     return [x, y, z]
 
 
+Z2_GAUGE_COUPLINGS = {"Js": 1.0, "Jp": 0.5, "hE": 0.3, "hM": 0.3}  # the quench of Figure 2 of arXiv:2612.25299
+
+
+def z2_gauge_cubic(L, Js=1.0, Jp=0.5, hE=0.3, hM=0.3):
+    """Z2 gauge theory with Ising matter on a periodic Lx x Ly x Lz cubic lattice, after Gauss's law (arXiv:2612.25299):
+
+        H = -Js sum_s A_s - Jp sum_p B_p - sum_links (hE Z + hM X),
+
+    A_s the product of Z over the six links at site s, B_p the product of X over the four links of plaquette p. Link
+    (x, y, z, d), from site (x, y, z) in direction d = 0, 1, 2 (x, y, z), is on qubit 3 (x + Lx (y + Ly z)) + d. Every
+    side is even, so the sites and the plaquettes fall into colours of disjoint terms, listed one after another
+    (verify/certified.py lays out a factor's rotations in file order): the stars of even x + y + z, then odd; the
+    plaquettes in the xy, xz and yz planes, each in four colours by the parities of their two in-plane coordinates;
+    then the Z field and the X field, each in qubit order.
+    """
+    Lx, Ly, Lz = L
+    if any(v % 2 or v < 2 for v in L):
+        raise ValueError("every side of the lattice must be even and at least 2")
+    n = 3 * Lx * Ly * Lz
+
+    def q(x, y, z, d):
+        return 3 * (x % Lx + Lx * (y % Ly + Ly * (z % Lz))) + d
+
+    def string(qubits, op):
+        chars = ["I"] * n
+        for k in qubits:
+            if chars[k] != "I":
+                raise ValueError("a term meets one link twice")
+            chars[k] = op
+        return "".join(chars)
+    sites = [(x, y, z) for z in range(Lz) for y in range(Ly) for x in range(Lx)]
+    terms = []
+    for parity in (0, 1):
+        for x, y, z in sites:
+            if (x + y + z) % 2 == parity:
+                star = [q(x, y, z, 0), q(x - 1, y, z, 0), q(x, y, z, 1), q(x, y - 1, z, 1), q(x, y, z, 2), q(x, y, z - 1, 2)]
+                terms.append((string(star, "Z"), -Js))
+    for d1, d2 in ((0, 1), (0, 2), (1, 2)):
+        for c1, c2 in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            for x, y, z in sites:
+                v = (x, y, z)
+                if (v[d1] % 2, v[d2] % 2) != (c1, c2):
+                    continue
+                e1, e2 = list(v), list(v)
+                e1[d1] += 1
+                e2[d2] += 1
+                plaquette = [q(*v, d1), q(*e1, d2), q(*e2, d1), q(*v, d2)]
+                terms.append((string(plaquette, "X"), -Jp))
+    terms += [(string([k], "Z"), -hE) for k in range(n)]
+    terms += [(string([k], "X"), -hM) for k in range(n)]
+    return terms
+
+
 def hubbard_honeycomb(rows, cols, t_hop=1.0, U=2.0):
     """Spinful Fermi-Hubbard on an open honeycomb lattice: the terms of fermi_hubbard_jw for brick_wall_bonds.
 
@@ -505,6 +558,12 @@ def _heisenberg_6x6(task):
     return heisenberg_grid(6, 6, J=1.0, fields=task["field"])
 
 
+def _z2_gauge_4x4x2(task):
+    if task["system_qubits"] != 96:
+        raise ValueError("z2_gauge_cubic is the periodic 4 x 4 x 2 lattice")
+    return z2_gauge_cubic((4, 4, 2), **Z2_GAUGE_COUPLINGS)
+
+
 def _schwinger_50(task):
     if task["system_qubits"] != 100:
         raise ValueError("schwinger_truncated is the 50-site lattice")
@@ -520,6 +579,7 @@ BOUND_BUILDERS = {
     "hubbard_grid": _hubbard_10x5,
     "hubbard_honeycomb": _honeycomb_50,
     "schwinger_truncated": _schwinger_50,
+    "z2_gauge_cubic": _z2_gauge_4x4x2,
 }
 
 

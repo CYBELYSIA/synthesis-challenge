@@ -94,6 +94,12 @@ BACKGROUND = {
         "critical field has been located by quantum Monte Carlo [[blote2002cluster]], and g = 3 is near it. "
         "[[beverland2022assessing|Beverland et al.]] take a 2D model of this kind with 100 spins as one of three applications for assessing "
         "what practical quantum advantage needs."),
+    "z2-gauge": Background(
+        "Z2 lattice gauge theories are the simplest gauge theories on a lattice; with Ising matter in three dimensions of "
+        "space they are the model of [[fradkin1979phase|Fradkin and Shenker]]. [[borla2026observing|Borla et al.]] ran its "
+        "real-time dynamics on 96 trapped-ion qubits, the lattice and couplings of this task.",
+        time="t = {t}: the four steps of 0.4 of the hardware run of [[borla2026observing|Borla et al.]], since the spectrum "
+             "of 96 qubits cannot be computed."),
     "schwinger": Background(
         "The Schwinger model [[schwinger1962gauge]], quantum electrodynamics in one dimension, is the standard first test of "
         "simulating gauge theories, set on a lattice in the Hamiltonian form of [[kogut1975hamiltonian|Kogut and Susskind]]. "
@@ -109,7 +115,7 @@ KINDS = (
     ("hubbard_2x2", "hubbard-small"), ("hubbard_1x4", "hubbard-small"), ("hubbard_chain", "hubbard-chain"),
     ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard", "hubbard"),
     ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
-    ("tfim", "tfim"), ("schwinger", "schwinger"),
+    ("tfim", "tfim"), ("schwinger", "schwinger"), ("z2_gauge", "z2-gauge"),
 )
 
 CHEMICAL_ACCURACY = 1.6  # mHa, about 1 kcal/mol

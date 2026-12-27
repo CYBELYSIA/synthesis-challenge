@@ -54,9 +54,13 @@ _DECKER = ("The model is of the class that <a href='{rel}references.html#decker2
            "instance: they look at eigenstates, not at dynamics, and find localization only at a much stronger field than the one "
            "here. <a href='{rel}references.html#yoshioka2024hunting'>Yoshioka et al.</a> cost a relative on 6 &times; 6 sites, with "
            "a second kind of coupling and no field, for estimating a ground-state energy, so their counts do not compare with these.")
+_BORLA = ("The Hamiltonian, the lattice, the couplings and the time are those of <a href='{rel}references.html#borla2026observing'>"
+          "Borla et al.</a>, who run four steps of a second-order formula on 96 trapped-ion qubits after a quench from the toric "
+          "code. They judge their circuit by the observables it measures, not by an error bound, and give no fault-tolerant "
+          "count, so no figure of theirs compares with these.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
-               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER}
+               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER, "z2_gauge_cubic": _BORLA}
 
 
 def follows_spectral_rule(task):
@@ -170,6 +174,7 @@ BOUND_MODEL_NAME = {
     "hubbard_grid": "Hubbard lattice, as for the Hubbard chain",
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
     "schwinger_truncated": "Schwinger model, by the spectral rule on its 10-qubit member",
+    "z2_gauge_cubic": "Z2 gauge theory, four steps of 0.4 as Borla et al. run it",
 }
 
 
@@ -256,6 +261,15 @@ _TFIM = "H = &minus;&Sigma;<sub>&#10216;a,b&#10217;</sub> Z<sub>a</sub> Z<sub>b<
 _TFIM_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 10 &times; 10 grid with open edges, each "
                  "pair once. The coupling is J = 1 and the field g = 3, near the critical value of the 2D model.")
 _TFIM_QUBITS = "Qubit 10r + c is the spin in row r and column c: |0&#10217; is up and |1&#10217; is down along Z."
+
+_Z2_GAUGE = ("H = &minus;J<sub>s</sub> &Sigma;<sub>s</sub> A<sub>s</sub> &minus; J<sub>p</sub> &Sigma;<sub>p</sub> B<sub>p</sub> "
+             "&minus; &Sigma;<sub>&#8467;</sub> (h<sub>E</sub> Z<sub>&#8467;</sub> + h<sub>M</sub> X<sub>&#8467;</sub>)")
+_Z2_GAUGE_SYMBOLS = ("A<sub>s</sub> is the product of Z over the six links at site s, and B<sub>p</sub> the product of X over "
+                     "the four links round plaquette p, on a periodic 4 &times; 4 &times; 2 cubic lattice: 32 sites, 96 links "
+                     "and 96 plaquettes. J<sub>s</sub> = 1, J<sub>p</sub> = 0.5 and h<sub>E</sub> = h<sub>M</sub> = 0.3.")
+_Z2_GAUGE_QUBITS = ("Qubit 3(x + 4y + 16z) + d is the link from site (x, y, z) along direction d = 0, 1, 2 (x, y, z). Its "
+                    "|1&#10217; along Z is a link with electric flux. The Ising matter on the sites is not a qubit of its own: "
+                    "Gauss's law has folded it into the links, so a star A<sub>s</sub> = &minus;1 marks a charge.")
 
 _SCHWINGER = ("H = (m/2) &Sigma;<sub>j</sub> (&minus;1)<sup>j</sup> Z<sub>j</sub> + &frac14; &Sigma;<sub>j = 0 .. n&minus;2</sub> "
               "(X<sub>j</sub> X<sub>j+1</sub> + Y<sub>j</sub> Y<sub>j+1</sub>) + H<sub>E</sub>")
@@ -452,6 +466,19 @@ PROBLEMS = {
                    "work cap only when it is expanded to the formula's own order, 4, and it is loose: on grids of 8 and 9 "
                    "spins it came out more than a hundred times the true error.",
         kinds=_HEISENBERG_KINDS),
+    "z2_gauge_cubic": Problem(
+        lead="Simulate a three-dimensional lattice gauge field with matter, one qubit on each link of a 4 by 4 by 2 cubic lattice.",
+        formula=_Z2_GAUGE, symbols=_Z2_GAUGE_SYMBOLS, qubits=_Z2_GAUGE_QUBITS,
+        why="Gauge theories are how the Standard Model describes forces, and their real-time dynamics are out of reach of the "
+            "Monte Carlo methods that serve them in equilibrium. This is the simplest such theory with dynamical matter in "
+            "three dimensions of space, and its strings, membranes and charges are what Borla et al. watch on hardware.",
+        difficulty="Each star and each plaquette touches six or four links, so its rotation needs a wide Clifford around it. "
+                   "Stars and plaquettes commute with one another, and only the two fields, one Z and one X a link, fail to "
+                   "commute with them, so a step has two groups: every Z term, and every X term. A group's rotations have one "
+                   "of two angles, so word reuse is trivial: what is left to choose is the formula, the number of steps and "
+                   "the precision of the words. The bound fits the work cap only when it is expanded to the formula's own "
+                   "order, 4.",
+        kinds=(lambda p: "Z" in p, "electric (Z)", "magnetic (X)")),
     "tfim_grid": Problem(
         lead="Simulate a 10 by 10 grid of spins, each coupled to its neighbours along Z and turned by a field along X.",
         formula=_TFIM, symbols=_TFIM_SYMBOLS, qubits=_TFIM_QUBITS,

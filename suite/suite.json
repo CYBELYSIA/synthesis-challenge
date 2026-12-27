@@ -1,5 +1,5 @@
 {
- "version": "0.11.0",
+ "version": "0.14.0",
  "compatible_versions": [
   "0.1.0-draft",
   "0.1.0",
@@ -10,7 +10,8 @@
   "0.6.0",
   "0.7.0",
   "0.9.0",
-  "0.10.0"
+  "0.10.0",
+  "0.11.0"
  ],
  "status": "frozen",
  "gate_set": [
@@ -445,6 +446,23 @@
    "description": "Transverse-field Ising model on an open 10 x 10 lattice, H = -J sum ZZ - g sum X with J = 1 and g = 3, site (r, c) on qubit 10r + c. The 180 ZZ couplings are listed in four colours of disjoint bonds, then the 100 X fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation. This is the problem class costed by Beverland et al. (arXiv:2211.07629), not their instance: the paper does not state J, g, t or the boundary, and its error budget is a failure probability that leaves out the Trotter error, so no figure here compares with theirs. Every rotation of a factor has one angle, so word reuse is trivial: the task ranks the formula, the step count and the precision.",
    "scenario": "A two-dimensional lattice at 100 qubits, the problem class of published fault-tolerant estimates for quantum dynamics, near the critical field g = 3 and at the evolution time of the 100-qubit Heisenberg chain. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
    "suite_version": "0.4.0"
+  },
+  {
+   "id": "lattice-evolution.z2-gauge-4x4x2-96q-t1.6-eps1e-3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "model": "z2_gauge_cubic",
+   "system_qubits": 96,
+   "controlled": false,
+   "check": "bound",
+   "max_ancillas": 0,
+   "max_terms": 20000,
+   "max_work": 60000000,
+   "caps_status": "not measured on this task's own terms: the cap of the two 0.2.0 tasks checked by a bound, which calibrate-caps run 51347543134 on the pinned ubuntu-24.04 runner (image 20261129.29) found the bound to reach in about 42 s, against a budget of 300 s",
+   "t": 1.6,
+   "description": "Z2 lattice gauge theory with Ising matter on a periodic 4 x 4 x 2 cubic lattice of matter sites, after Gauss's law: one qubit a link, 96 links, link (x, y, z, d) on qubit 3 (x + 4y + 16z) + d. H = -J_s sum A_s - J_p sum B_p - sum (h_E Z + h_M X), with A_s the product of Z over the six links at a site and B_p the product of X over the four links of a plaquette, at J_s = 1, J_p = 0.5 and h_E = h_M = 0.3. The 32 stars are listed in two colours of disjoint stars, the 96 plaquettes in twelve colours (three planes, four each), then the 96 Z fields and the 96 X fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
+   "scenario": "The instance of Borla et al. (arXiv:2612.25299): their lattice, their couplings for the quench from the toric code of their Figure 2, and their time, four Trotter steps of 0.4 on 96 trapped-ion qubits. Their circuit is a second-order formula on hardware, judged by observables, not by an error bound, so no figure here compares with theirs. The first three-dimensional task and the first lattice gauge theory with dynamical matter on the board. The stars and plaquettes commute with one another, and only the two fields fail to commute with them, so the task ranks the formula, the step count and the precision on high-weight terms. Every rotation of a factor has one of two angles, so word reuse is trivial. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "suite_version": "0.14.0"
   },
   {
    "id": "lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3",
@@ -937,7 +955,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "db4a91b6b49691dbe0559c55ad48dbb7b100d5218ea29b4285be17e9db051913",
+ "tasks_manifest_sha256": "e765eb3e73cc1144c010a87fbcf020264d19ea8d1aae88a906ec286a5c0a1ee2",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
