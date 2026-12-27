@@ -34,6 +34,7 @@ A frozen task is never edited. Replacing one means adding a new task under a new
    - `t` must follow the spectral rule: `t = π / (λ_max − λ_min)`, rounded to two significant figures. The task id carries it (`…-t<t>-eps1e-3`).
    - A molecular Hamiltonian is generated once with `suite/generate/make_hamiltonians.py` and committed as data under `suite/hamiltonians/`.
    - A lattice model is built in `suite/generate/build_suite.py`.
+   - A model whose Hamiltonian changes with time is built there too, in `DRIVEN_BUILDERS`: static Pauli terms and a drive of diagonal strings, each `[pauli, amplitude, phase, frequency]` for amplitude × cos(phase + frequency × t). Its task file says `"target": "time-ordered"`, and its target is the time-ordered exponential that `verify/time_ordered.py` integrates, with the steps, Taylor degree and order that its `integrator` entry in `suite/suite.json` pins. The spectral rule does not apply, so the task gives its reason for its time. The builder refuses the task unless the bound on the target's error is ten times below the floor of the numerical margin, and twice the steps agrees within the two bounds. Its baselines are tuned by `baselines/driven.py`.
 2. **Rebuild the task files:** `uv run --frozen python suite/generate/build_suite.py`. The builder checks:
    - the spectral rule;
    - the `expm` against `eigh` cross-check;

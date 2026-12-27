@@ -1,0 +1,43 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.15.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3@0.15.0"
+ ],
+ "submission_id": "baseline-driven-heisenberg-chain-8q-td-suzuki2-pauli-type",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "time-dependent second-order Suzuki (midpoint) + gridsynth (Ross-Selinger)",
+  "tags": [
+   "commuting-groups",
+   "time-quadrature"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/driven.py",
+  "variant": "td-suzuki2-pauli-type",
+  "steps": 34,
+  "rotation_precision": 2.5729e-06,
+  "pygridsynth": "2.0.0",
+  "max_error_over_epsilon": 0.98
+ },
+ "self_reported": {
+  "rotations": 1231,
+  "achieved_over_epsilon": 0.9506698685111122
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "908983326cefeef2fae2bfe6ab6eb5a256bc411041d11fd9686b47c6103c5a95"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "8c5baf36cbac2db61787f5cb56ef4b8faa57074b"
+ },
+ "training_regime": "general"
+}
