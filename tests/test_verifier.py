@@ -102,7 +102,7 @@ def test_manifest_integrity_reference_check_and_identity_floor():
         task, _ = verify.load_task(tid)
         assert task["id"] == tid
         if tid in BOUND:
-            # Ancillas only for the local blocks of verify/certified.py: 50 at 100 qubits (suite 0.13.0), none at 36.
+            # Ancillas only for the local blocks of verify/certified.py: 50 at 100 qubits (suite 0.16.0), none at 36.
             assert task["max_ancillas"] == (50 if task["target_qubits"] == 100 else 0)
             assert task["max_terms"] > 0 and task["max_work"] > 0
             continue
@@ -1241,6 +1241,20 @@ def test_calibration_pinned_runner_is_read_from_the_environment():
     assert not cc.is_pinned_runner(cc.runner_details({**PINNED_ENV, "GITHUB_ACTIONS": "false"}))
     with pytest.raises(SystemExit):  # the old self-declaration flag is gone
         cc.main(["--pinned-runner"])
+
+
+def test_calibration_counts_the_dense_ops_of_merged_entries_as_the_verifier_does():
+    cc = _calibrate_caps()
+    # A cap is never lowered below a merged entry (issue #355): the script finds the most dense ops per width.
+    for sub, name in [("baseline-hubbard-chain-suzuki4-even-odd-hopping-2-ancillas", "circuit.10q.txt"),
+                      ("baseline-h4-chain-8q-multirate-mixed", "circuit.txt")]:  # with mixtures
+        circuit = verify.parse_circuit_text((ROOT / "submissions" / sub / name).read_bytes())
+        task, _ = verify.load_task(circuit["task_id"])
+        n, _, parsed = verify.validate_circuit_structure(circuit, task, SUITE)
+        assert cc.circuit_dense_ops(circuit) == verify.count_dense_ops(n, parsed)
+    most = cc.entry_dense_ops("lattice-evolution.hubbard-chain-10q-t0.97-eps1e-3")
+    assert most[12] >= 975 and set(most) <= {10, 11, 12}
+    assert cc.held_at(975) == 980 and cc.held_at(980) == 980 and cc.held_at(0) == 0
 
 
 @pytest.mark.parametrize("budget, want_rc", [(-5.0, 1), (1e6, 0)])

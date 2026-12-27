@@ -9,6 +9,7 @@
     phases     phase folding: rotations on one parity merged before synthesis
     ncf        Non-Clifford Fusion (arXiv:2510.13573): rotations of anticommuting strings merged onto one qubit
     halving    controlled symmetric formulas with one word per uncontrolled rotation (arXiv:2511.13855)
+    groupexp   a commuting group with one rotation per eigenvalue size, on shared AND ladders (arXiv:2209.03478)
 
 Most of it wraps baselines/baselines.py and spikes/, which stay where they are because entries pin
 them by commit. A circuit is the verifier's {"task_id", "n_qubits", "gates"}. Qubit 0 is the most significant bit;
@@ -22,6 +23,6 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path[:0] = [p for p in (str(ROOT / d) for d in ("verify", "baselines", "spikes")) if p not in sys.path]
 
-from . import errors, formulas, groups, halving, ncf, phases, randomised, rotations, swaps  # noqa: E402
+from . import errors, formulas, groupexp, groups, halving, ncf, phases, randomised, rotations, swaps  # noqa: E402
 
-__all__ = ["errors", "formulas", "groups", "halving", "ncf", "phases", "randomised", "rotations", "swaps"]
+__all__ = ["errors", "formulas", "groupexp", "groups", "halving", "ncf", "phases", "randomised", "rotations", "swaps"]

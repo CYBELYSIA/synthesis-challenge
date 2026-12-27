@@ -1,5 +1,5 @@
 {
- "version": "0.13.0",
+ "version": "0.16.0",
  "compatible_versions": [
   "0.1.0-draft",
   "0.1.0",
@@ -11,7 +11,8 @@
   "0.7.0",
   "0.9.0",
   "0.10.0",
-  "0.11.0"
+  "0.11.0",
+  "0.13.0"
  ],
  "status": "frozen",
  "gate_set": [
@@ -67,11 +68,18 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 6000,
+   "max_dense_ops": [
+    6000,
+    6000,
+    6000,
+    6000,
+    4740
+   ],
    "t": 0.62,
    "scenario": "One block of a Trotterized ground-state energy estimate (phase estimation, or a Krylov or filter method) for the linear H4 chain at 1.0 A, a moderately correlated test system (FCI - HF about 68 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 1.6 mHa, chemical accuracy.",
    "description": "Linear H4 chain (spacing 1.0 A), STO-3G, all 4 orbitals active, Jordan-Wigner, uncontrolled e^{-iHt}.",
-   "suite_version": "0.1.0"
+   "suite_version": "0.1.0",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 131,117 fit, cap 6,000; with 1 ancilla 58,408 fit, cap 6,000; with 2 ancillas 27,635 fit, cap 6,000; with 3 ancillas 13,224 fit, cap 6,000; with 4 ancillas 4,745 fit, cap 4,740. The caps for 0 to 3 ancillas keep 6,000, which fits; the cap was one number before, and an entry with 5,252 dense ops without ancillas holds it there"
   },
   {
    "id": "molecular-evolution.lih-8q-controlled-t0.63-eps1e-3",
@@ -98,11 +106,11 @@
    "max_ancillas": 2,
    "max_gates": 400000,
    "max_dense_ops": [
-    4600,
-    1900,
-    730
+    3940,
+    1550,
+    680
    ],
-   "caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps runs 51576655810, 51579293643 and 51579314136): with the 400000-gate cap, 60 s allow 4502, 5804 and 5840 dense ops without ancillas, 1666, 2424 and 2704 with 1, and 713, 924 and 1360 with 2. Each cap is 20% below the middle value, rounded down to two digits",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 3,944 fit, cap 3,940; with 1 ancilla 1,559 fit, cap 1,550; with 2 ancillas 684 fit, cap 680",
    "t": 0.64,
    "scenario": "One block of a Trotterized ground-state energy estimate for N2 pulled apart to 2.0 A, where the triple bond is breaking and no single determinant describes the ground state (FCI - HF about -388 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 1.6 mHa, chemical accuracy.",
    "description": "N2 stretched to 2.0 A, STO-3G, 1s and 2s orbitals frozen, (6e, 6o) active space of all the 2p orbitals, Jordan-Wigner with the two spin parities tapered from 12 qubits to 10, uncontrolled e^{-iHt}. The orbitals are those of the lowest closed-shell RHF solution found that keeps D2h: the pi and pi* orbitals along x are filled and those along y empty. PySCF's default run stops at a saddle point 179 mHa higher, and a solution 17 mHa lower that breaks D2h is deliberately not used.",
@@ -117,11 +125,12 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 5500,
+   "max_dense_ops": 4610,
    "t": 0.26,
    "description": "2x2 open Fermi-Hubbard lattice (t_hop = 1, U = 2): its 4 bonds form a 4-site ring, one bond more than the 1x4 chain, so nothing genuinely two-dimensional is tested. On-site term U n_up n_down. Jordan-Wigner, uncontrolled e^{-iHt}.",
    "scenario": "One block of phase estimation or of a dynamics simulation of the Hubbard ring. With t = pi / (lambda_max - lambda_min), epsilon / t is 3.8e-3 in units of the hopping t_hop.",
-   "suite_version": "0.1.0"
+   "suite_version": "0.1.0",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 4 ancillas 4,614 fit, cap 4,610"
   },
   {
    "id": "lattice-evolution.hubbard-1x4-8q-controlled-t0.28-eps1e-3",
@@ -132,11 +141,12 @@
    "controlled": true,
    "max_ancillas": 3,
    "max_gates": 400000,
-   "max_dense_ops": 2500,
+   "max_dense_ops": 1880,
    "t": 0.28,
    "description": "1x4 open Fermi-Hubbard chain (t_hop = 1, U = 2), on-site term U n_up n_down, Jordan-Wigner, controlled e^{-iHt} with qubit 0 as control (8 + 1 target qubits), including the identity-term relative phase, which depends on that on-site convention.",
    "scenario": "One controlled-U block of phase estimation for the Hubbard chain. With t = pi / (lambda_max - lambda_min), epsilon / t is 3.6e-3 in units of the hopping t_hop.",
-   "suite_version": "0.1.0"
+   "suite_version": "0.1.0",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 3 ancillas 1,889 fit, cap 1,880"
   },
   {
    "id": "lattice-evolution.heisenberg-10q-uncontrolled-t0.11-eps1e-3",
@@ -508,11 +518,11 @@
    "max_ancillas": 2,
    "max_gates": 400000,
    "max_dense_ops": [
-    4600,
-    1900,
-    730
+    4550,
+    1560,
+    650
    ],
-   "caps_status": "not measured on this task: the caps of the 0.3.0 task on stretched N2, which has the same 10 target qubits and 2 ancillas. They were measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps runs 51576655810, 51579293643 and 51579314136), whose worst-case circuits depend on the width and the gate cap and not on the Hamiltonian's structure",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 4,555 fit, cap 4,550; with 1 ancilla 1,562 fit, cap 1,560; with 2 ancillas 659 fit, cap 650, measured on this task's own terms",
    "t": 0.48,
    "scenario": "One block of a Trotterized ground-state energy estimate for linear BeH2 with both bonds stretched to 2.0 A, a weakly correlated active space (FCI - HF about -35 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 2.1 mHa, a little above chemical accuracy. The best circuits known when the task was added take a single step of a second-order formula, so the ranking rests on how that step is ordered, grouped and synthesised, not on the number of steps.",
    "description": "Linear BeH2 with both bonds stretched to 2.0 A, STO-3G, Be 1s frozen, (4e, 5o) active space of every valence orbital but the highest, with the degenerate pi pair whole, Jordan-Wigner, uncontrolled e^{-iHt}. The orbitals are those of the lowest closed-shell RHF solution found that keeps D2h; it is unstable towards UHF, as stretched bonds are.",
@@ -587,14 +597,20 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 5480,
+   "max_dense_ops": [
+    5480,
+    5480,
+    5480,
+    5480,
+    4740
+   ],
    "t": 0.62,
    "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3: One block of a Trotterized ground-state energy estimate (phase estimation, or a Krylov or filter method) for the linear H4 chain at 1.0 A, a moderately correlated test system (FCI - HF about 68 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 1.6 mHa, chemical accuracy.",
    "description": "Mixed-unitary variant of molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3: the same Hamiltonian, time, epsilon, ancilla cap and gate cap, a dense-op cap of its own (5,480, calibrated for circuits with mixtures, against 6,000), and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. Linear H4 chain (spacing 1.0 A), STO-3G, all 4 orbitals active, Jordan-Wigner, uncontrolled e^{-iHt}.",
    "suite_version": "0.9.0",
    "mixtures": true,
    "mixed_variant_of": "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3",
-   "caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner, calibrate-caps runs 51946016201, 51950515949 and 51952775540: with the 400000-gate cap, the dense-op cap that fits 60 s with the mixtures' cost counted is 6,854, 7,678 and 7,858; the cap is 80% of the slowest, rounded down to 5,480. Every letter of every element of a mixture counts towards the gate cap, and a run with a mixture counts as a dense op. The unitary parent keeps its cap of 6,000"
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 94,407 fit, cap 5,480; with 1 ancilla 50,913 fit, cap 5,480; with 2 ancillas 26,406 fit, cap 5,480; with 3 ancillas 13,970 fit, cap 5,480; with 4 ancillas 5,325 fit, cap 4,740, with the mixtures' cost counted. The caps for 0 to 3 ancillas keep 5,480, which fits; with 4, the cap is held at the parent's 4,740, since a mixture only adds work to a dense op"
   },
   {
    "id": "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3-mixed",
@@ -938,7 +954,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "afdad9ceff0d6c05f4e60ea23048bb361c68485759bbbb3567fef6b6e3bb6ed4",
+ "tasks_manifest_sha256": "bec5c585e37d9557e6d195cdcfc490cc2190dfe76511c57cef1341db94ba83f0",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1033,7 +1049,7 @@
    "track": "lattice-evolution",
    "role": "scored",
    "status": "open",
-   "dense_op_caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 51172424245): the 10-qubit caps, for 0, 1 and 2 ancillas, are about 20% below the lowest measured value and rounded down; the caps at smaller sizes are far below theirs",
+   "dense_op_caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. The 10-qubit members share one cap per ancilla count, the lowest of theirs: with 0 ancillas 4,484 fit, cap 4,480; with 1 ancilla 1,543 fit, cap 1,540; with 2 ancillas 644 fit, cap 760. With 2 ancillas, 644 fit but the cap is held at 760, since the 2-ancilla baselines take 754 dense ops: the worst case takes up to 67 s in the slowest run. The caps at smaller sizes are far below theirs",
    "suite_version": "0.2.0",
    "model": "heisenberg_chain",
    "t": 0.4,
@@ -1163,9 +1179,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4480,
+      1540,
+      760
      ],
      "field_seed": [
       2018,
@@ -1193,9 +1209,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4480,
+      1540,
+      760
      ],
      "field_seed": [
       2018,
@@ -1223,9 +1239,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4480,
+      1540,
+      760
      ],
      "field_seed": [
       2018,
@@ -1252,7 +1268,7 @@
    "track": "lattice-evolution",
    "role": "scored",
    "status": "open",
-   "dense_op_caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 51172424245): the 10-qubit caps, for 0, 1 and 2 ancillas, are about 20% below the lowest measured value and rounded down; the caps at smaller sizes are far below theirs",
+   "dense_op_caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. The 10-qubit members share one cap per ancilla count, the lowest of theirs: with 0 ancillas 4,644 fit, cap 4,640; with 1 ancilla 1,535 fit, cap 1,530; with 2 ancillas 630 fit, cap 980. With 2 ancillas, 630 fit but the cap is held at 980, since the 2-ancilla baseline takes 975 dense ops: the worst case takes up to 82 s in the slowest run. The caps at smaller sizes are far below theirs",
    "suite_version": "0.2.0",
    "model": "hubbard_chain",
    "t": 0.97,
@@ -1295,9 +1311,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4640,
+      1530,
+      980
      ]
     }
    ]
@@ -1307,7 +1323,7 @@
    "track": "lattice-evolution",
    "role": "scored",
    "status": "open",
-   "dense_op_caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner in calibrate-caps runs 51939479306, 51942265658 and 51942276895, taking the slowest run for each 10-qubit member: the dense-op caps that fit were at least 5,819 with 0 ancillas, 1,756 with 1 and 727 with 2. The 10-qubit caps are 4,600 with 0 ancillas (under 80% of 5,819) and 1,450 with 1 (17% under 1,756, so that the 1-ancilla baselines, at up to 1,443 dense ops, fit), and the 10-qubit members take at most 1 ancilla, since 80% of 727 leaves no room for a known method with 2; the caps at smaller sizes, with 2 ancillas, are far below theirs",
+   "dense_op_caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51939479306, 51942265658, 51942276895, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. The 10-qubit members share one cap per ancilla count, the lowest of theirs: with 0 ancillas 4,198 fit, cap 4,190; with 1 ancilla 1,486 fit, cap 1,450. The caps at smaller sizes are far below theirs",
    "suite_version": "0.10.0",
    "model": "hubbard_chain_couplings",
    "t": 0.97,
@@ -1413,7 +1429,7 @@
      "max_ancillas": 1,
      "max_gates": 400000,
      "max_dense_ops": [
-      4600,
+      4190,
       1450
      ],
      "U": 2
@@ -1426,7 +1442,7 @@
      "max_ancillas": 1,
      "max_gates": 400000,
      "max_dense_ops": [
-      4600,
+      4190,
       1450
      ],
      "U": 4
@@ -1439,7 +1455,7 @@
      "max_ancillas": 1,
      "max_gates": 400000,
      "max_dense_ops": [
-      4600,
+      4190,
       1450
      ],
      "U": 6

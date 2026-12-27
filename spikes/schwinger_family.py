@@ -60,7 +60,9 @@ EPS = 1e-3
 T_SHARED = 0.38  # the spectral rule on the 10-qubit member, as the note fixes before measuring
 SIZES, SCORED = (6, 8, 10), (8, 10)
 MAX_ANCILLAS, MAX_GATES = 2, 400_000
-DENSE_OP_CAPS = {6: 20000, 8: 8000, 10: [5800, 2300, 1100]}  # those of the chain families in suite/suite.json
+# The caps the pilot ran under: those of the chain families in suite/suite.json until suite 0.13.0 lowered their
+# 10-qubit caps from the slowest calibration run (issue #355). A family made from this pilot takes caps of its own.
+DENSE_OP_CAPS = {6: 20000, 8: 8000, 10: [5800, 2300, 1100]}
 FORMULAS = (2, 4, "bm4", "o4")
 GROUPS = {"even-odd-diagonal": ("even", "odd", "diagonal"), "pauli-type": ("xx", "yy", "diagonal")}
 LAYOUTS = ("plain", "parallel", "share")  # "parallel" is the sharing layout with no ancilla
