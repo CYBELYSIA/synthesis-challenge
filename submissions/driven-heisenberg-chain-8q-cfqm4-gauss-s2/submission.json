@@ -1,0 +1,32 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.15.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3@0.15.0"
+ ],
+ "submission_id": "driven-heisenberg-chain-8q-cfqm4-gauss-s2",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "fourth-order commutator-free quasi-Magnus operator (two exponentials at Gauss-Legendre nodes), each split by a second-order Suzuki sweep over groups by Pauli type, 9 steps, one shared gridsynth precision",
+  "tags": [
+   "time-quadrature",
+   "commuting-groups"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "8bf006abf474f24dedb27821b73e04df7ace4a12b885c49de45dd12ef339ec8c"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "4b3a8c9346d2ac7fff76db2bf99558a9cfdf58ec",
+  "agent_model": "Claude Opus 5.5",
+  "agent_harness": "Claude Code"
+ },
+ "training_regime": "general"
+}

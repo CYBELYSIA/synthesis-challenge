@@ -36,6 +36,8 @@ jobs:
         with:
           enable-cache: false
       - run: uv sync --frozen --no-dev
+      # One memo directory, restored from the latest save: which of its receipts still hold is decided per
+      # entry by site/board_memo.py, from what each depends on, not by this key.
       - name: restore the board receipt memo (main only)
         if: github.ref == 'refs/heads/main'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -48,13 +50,15 @@ jobs:
       # the save below then still runs, and the upload and the deploy are skipped.
       - name: build the board
         timeout-minutes: 28
-        run: uv run --frozen --no-dev python site/build.py --out build/site --fonts --cache-dir build/board-memo --jobs 1
+        run: >-
+          uv run --frozen --no-dev python site/build.py --out build/site --fonts --cache-dir build/board-memo
+          --prune-memo --jobs 1
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: build/site
       # Saved even when the build fails or times out, so the next build resumes from the receipts
       # already computed instead of starting cold again. A partial memo is safe: each receipt file
-      # is keyed on its own inputs and written whole (site/site_data.py).
+      # is keyed on its own inputs and written whole (site/board_memo.py).
       - name: save the board receipt memo (main only)
         if: always() && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

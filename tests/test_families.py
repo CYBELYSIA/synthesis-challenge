@@ -17,6 +17,7 @@ import sys
 import pytest
 
 import baselines
+import board_memo
 import build
 import check_added_blobs
 import check_pr_duplicates
@@ -194,12 +195,14 @@ def test_a_family_entry_goes_from_new_to_the_board(entry, repo, tmp_path, gate_l
     assert again["entries"]["chain-b"]["receipt"] == board["entries"]["chain-b"]["receipt"]
     monkeypatch.undo()
     (entry / "stray.txt").write_text("x\n")
-    assert site_data._receipt_cache_key(entry, "chain-a", {}, {}) is None
+    assert board_memo.dependencies(entry, "chain-a", None) is None
 
 
 def check_family_page_and_exports(site, board, receipt, by_size):
     page = (site / "families" / f"{FAMILY}.html").read_text()
-    assert page.count("<svg class=\"chart sizechart\"") == 3 and "T-count against number of qubits" in page
+    # T-count and T-depth; every circuit here uses no ancillas, so that axis gets a sentence and no chart.
+    assert page.count("<svg class=\"chart sizechart\"") == 2 and "T-count against number of qubits" in page
+    assert "<h3>Ancillas</h3><p>Every circuit uses no ancillas at every size.</p>" in page
     assert "stroke-dasharray=&quot;" not in page  # a quoting slip would draw the key's dashes solid
     assert "cannot prove" in page and "2 qubits (not scored)" in page and "At 3 qubits the family has several" in page
     # The chart and the table carry the worst member at each size, and the unscored size is hollow.
@@ -255,7 +258,7 @@ def test_a_draft_family_takes_baselines_only(entry, family_suite, suite_dir, mon
     assert verify.verify_submission_dir(entry)["passed"]  # what the board would say of a committed one
     draft["baselines"] = ["chain-a"]
     edit_envelope(entry, lambda e: e.update(baseline=True))
-    assert verify.verify_submission_dir(entry, require_current_version=True)["passed"]
+    assert verify.verify_submission_dir(entry, new_entry=True)["passed"]
 
 
 def test_new_needs_one_circuit_for_every_member(family_suite, repo, tmp_path, gate_lists):
@@ -288,7 +291,7 @@ def rehash(d):
 
 
 def reason(d):
-    r = verify.verify_submission_dir(d, require_current_version=True)
+    r = verify.verify_submission_dir(d, new_entry=True)
     assert not r["passed"] and "sizes" not in r
     return r["reason"]
 

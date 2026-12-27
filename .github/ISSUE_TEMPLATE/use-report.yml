@@ -1,0 +1,58 @@
+name: Report that you use the Synthesis Challenge
+description: Tell us that you use the board, the verifier, the command line tool or a result. Takes about two minutes.
+title: "Use report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This form opens a public issue.** Anyone can read it, and it shows your GitHub account name. An edit does not erase the first version: older text stays in the edit history.
+
+        **Please do not enter personal or confidential data**, such as people's names, email addresses or unpublished results.
+
+        **What we do with your answer:** we use it to count how many independent teams use the challenge, and we may publish that number. A public link that shows the use makes your team *confirmed*; without one it is *self-reported*, and we show the two separately. We name your team only if you say yes in the last question.
+
+  - type: input
+    id: team
+    attributes:
+      label: Team or group
+      description: >-
+        Giving a name is voluntary. A short description is enough, and it is the better
+        choice if you do not want the name public, because this issue is public whatever
+        you answer below.
+      placeholder: "Example: a university group working on quantum chemistry"
+    validations:
+      required: false
+
+  - type: textarea
+    id: use
+    attributes:
+      label: How do you use the board?
+      description: >-
+        For example: you cite an entry, reproduce a result, use the verifier or the command
+        line tool, teach from the tasks, or build software on the data.
+      placeholder: "Example: we reproduce the Heisenberg-ring baseline and cite it in a paper"
+    validations:
+      required: true
+
+  - type: input
+    id: link
+    attributes:
+      label: Public link or citation, if there is one
+      description: >-
+        A paper, repository, course page or other document that shows the use and that
+        anyone can open. Leave this empty if there is none.
+      placeholder: "https://"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: listing
+    attributes:
+      label: May we name your team in public reports?
+      description: If you change your mind later, say so in a comment on this issue.
+      options:
+        - "No, count us without a name"
+        - "Yes, you may name our team"
+      default: 0
+    validations:
+      required: true

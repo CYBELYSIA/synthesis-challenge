@@ -54,9 +54,15 @@ _DECKER = ("The model is of the class that <a href='{rel}references.html#decker2
            "instance: they look at eigenstates, not at dynamics, and find localization only at a much stronger field than the one "
            "here. <a href='{rel}references.html#yoshioka2024hunting'>Yoshioka et al.</a> cost a relative on 6 &times; 6 sites, with "
            "a second kind of coupling and no field, for estimating a ground-state energy, so their counts do not compare with these.")
+_SUN = ("This is the chain of <a href='{rel}references.html#sun2026quantum'>Sun et al.</a> as their Eq. S14 writes it, with "
+        "their J, h<sub>x</sub>, h<sub>z</sub>, open ends, n = 100 and t = n / 2. Their main text calls h<sub>x</sub> the "
+        "transverse field, while in Eq. S14 it lies along the coupling; the task follows Eq. S14. Their error target is an "
+        "additive error of 0.1 or 0.01 on one observable from the state |0&hellip;0&#10217;, not &epsilon; in the spectral "
+        "norm on every state, and they give no T-count, so their figures do not compare with these.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
-               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER}
+               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
+               "ising_mixed_chain": _SUN}
 
 
 def follows_spectral_rule(task):
@@ -67,9 +73,17 @@ def follows_spectral_rule(task):
     return float(f"{math.pi * task['t'] / spread_t:.2g}") == task["t"]
 
 
+def driven(task):
+    """Whether the task's Hamiltonian changes with time, so that its target is a time-ordered exponential."""
+    return task.get("target") == "time-ordered"
+
+
 def terms(task):
-    """The task's Pauli terms without the identity, and the identity's coefficient or None."""
-    rest = [(p, c) for p, c in task["terms"] if set(p) != {"I"}]
+    """The task's Pauli terms without the identity, and the identity's coefficient or None.
+
+    A driven string counts once, at its amplitude: its coefficient is that times a cosine of the time.
+    """
+    rest = [(p, c) for p, c in task["terms"] if set(p) != {"I"}] + [(p, a) for p, a, _, _ in task.get("drive", [])]
     identity = [c for p, c in task["terms"] if set(p) == {"I"}]
     return rest, (identity[0] if identity else None)
 
@@ -102,10 +116,13 @@ def qubit_order(task):
 
 
 EVOLUTION = "e<sup>&minus;iHt</sup>"
+TIME_ORDERED = "&#x1D4AF; exp(&minus;i &int;<sub>0</sub><sup>t</sup> H(s) ds)"
 
 
 def target(task):
     """The operator U an entry has to implement."""
+    if driven(task):
+        return TIME_ORDERED
     if task["controlled"]:
         return f"|0&#10217;&#10216;0| &otimes; I + |1&#10217;&#10216;1| &otimes; {EVOLUTION}"
     return EVOLUTION
@@ -116,15 +133,20 @@ def pass_condition(task):
     if task.get("check") == "bound":
         return (f"<span class=eq>r &times; (b + w) &le; &epsilon; = {task['epsilon']}</span>, where r is the number of steps, "
                 "b a proven bound on the error of one step of your product formula, and w the summed errors of the "
-                "Clifford+T words in that step. This implies that the whole circuit is within &epsilon; of e<sup>&minus;iHt</sup>, "
-                "up to a global phase, for every input state.")
+                "Clifford+T words and local blocks in that step, a block's error measured with its ancillas starting and "
+                "ending in |0&#10217;. This implies that the whole circuit is within &epsilon; of e<sup>&minus;iHt</sup>, "
+                "up to a global phase, for every input state"
+                + (", with every ancilla back in |0&#10217;." if task["max_ancillas"] else "."))
     clean = task["max_ancillas"] > 0
     left, right = ("C (I &otimes; |0&#10217;)", "U &otimes; |0&#10217;") if clean else ("C", "U")
     return (f"<span class=eq>min<sub>&phi;</sub> &#8214;{left} &minus; e<sup>i&phi;</sup> {right}&#8214; + m &le; &epsilon; = "
             f"{task['epsilon']}</span>, where C is your circuit, U = {target(task)}"
             + (", |0&#10217; is the state its ancillas start and end in" if clean else "")
             + ", &#8214;&middot;&#8214; is the spectral norm (the worst case over input states), and m is the verifier's small "
-              "allowance for rounding.")
+              "allowance for rounding."
+            + (f" &#x1D4AF; orders the evolution in time, and the verifier integrates it with a proven bound on the truncation and "
+               f"a stated estimate of the rounding, together under {task['target_error_bound']:g}, far inside m."
+               if driven(task) else ""))
 
 
 def source_note(task, rel=""):
@@ -153,11 +175,20 @@ def evolution_times(board):
         times = sorted({m["task"]["t"] for f in families for m in f["members"]})
         out.append("<p>The size families do not follow that rule. All members of a family share one time, so that its figures "
                    f"at two sizes differ only through the system: t = {' or '.join(map(str, times))}.</p>")
+    if drives := [t for tb in board["tasks"].values() if driven(t := tb["task"])]:
+        out.append("<p>Nor do the tasks whose Hamiltonian changes with time, which has no one spectrum: "
+                   + _and([f"t = {t['t']} for the {DRIVEN_MODEL_NAME.get(t['model'], t['id'])}" for t in drives]) + ".</p>")
     if bound:
         out.append("<p>Nor do the tasks checked by a bound, whose spectrum cannot be computed. Their times are "
                    + _and([f"t = {t['t']} for the {BOUND_MODEL_NAME.get(t['model'], t['id'])}" for t in bound])
                    + ".</p>")
     return "".join(out)
+
+
+# What the Rules page calls each model whose Hamiltonian changes with time, after "the".
+DRIVEN_MODEL_NAME = {
+    "driven_heisenberg_chain": "driven Heisenberg chain, t = n as in the benchmark of Casares et al.",
+}
 
 
 # What the Rules page calls each model checked by a bound, after "the".
@@ -166,6 +197,7 @@ BOUND_MODEL_NAME = {
     "hubbard_chain": "Hubbard chain, as for its family",
     "heisenberg_ring": "Heisenberg ring, the t = n of Childs et al.",
     "tfim_grid": "Ising lattice, as for the Heisenberg chain",
+    "ising_mixed_chain": "mixed-field Ising chain, the t = n / 2 of Sun et al.",
     "heisenberg_grid": "Heisenberg lattice, as for the Heisenberg chain",
     "hubbard_grid": "Hubbard lattice, as for the Hubbard chain",
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
@@ -257,6 +289,12 @@ _TFIM_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites 
                  "pair once. The coupling is J = 1 and the field g = 3, near the critical value of the 2D model.")
 _TFIM_QUBITS = "Qubit 10r + c is the spin in row r and column c: |0&#10217; is up and |1&#10217; is down along Z."
 
+_ISING_MIXED = ("H = 0.8 &Sigma;<sub>j = 0 .. n&minus;1</sub> X<sub>j</sub> + 0.9 &Sigma;<sub>j = 0 .. n&minus;1</sub> Z<sub>j</sub> + "
+                "&Sigma;<sub>j = 0 .. n&minus;2</sub> X<sub>j</sub> X<sub>j+1</sub>")
+_ISING_MIXED_SYMBOLS = ("The coupling is J = 1, the field along the coupling h<sub>x</sub> = 0.8 and the field across it "
+                        "h<sub>z</sub> = 0.9. The chain has open ends.")
+_ISING_MIXED_QUBITS = "Qubit j is the spin at site j: |0&#10217; is up and |1&#10217; is down along Z."
+
 _SCHWINGER = ("H = (m/2) &Sigma;<sub>j</sub> (&minus;1)<sup>j</sup> Z<sub>j</sub> + &frac14; &Sigma;<sub>j = 0 .. n&minus;2</sub> "
               "(X<sub>j</sub> X<sub>j+1</sub> + Y<sub>j</sub> Y<sub>j+1</sub>) + H<sub>E</sub>")
 _SCHWINGER_SYMBOLS = ("The mass is m = 0.5 and the coupling g = 0.3. H<sub>E</sub> is the energy of the electric field that the "
@@ -292,6 +330,17 @@ def _spin_example(task):
     at = {state.index("1"): p for state, p in found.items()}
     parts = [f"at site {i} with {_probability(p)}" for i, p in sorted(at.items()) if i and p >= 0.0005]
     return (f"All spins start up except the one at site 0. After the evolution the flipped spin is still there with "
+            f"probability {_probability(at[0])}, {_and(parts)}.")
+
+
+def _driven_spin_example(task):
+    """As _spin_example, from a column of the verifier's own time-ordered target."""
+    import verify
+    n = task["system_qubits"]
+    column = np.abs(np.asarray(verify.target_unitary(task))[:, 1 << (n - 1)]) ** 2
+    at = {q: float(column[1 << (n - 1 - q)]) for q in range(n)}
+    parts = [f"at site {i} with {_probability(p)}" for i, p in sorted(at.items()) if i and p >= 0.0005]
+    return (f"All spins start up except the one at site 0. After the drive the flipped spin is still there with "
             f"probability {_probability(at[0])}, {_and(parts)}.")
 
 
@@ -430,6 +479,25 @@ PROBLEMS = {
         difficulty="Neighbouring couplings do not commute, so a circuit alternates between even and odd bonds in many short "
                    "steps. The random field leaves no symmetry between sites to use.",
         kinds=_HEISENBERG_KINDS, start="--formula S4 --steps 5 --precision 3e-6", example=_spin_example),
+    "driven_heisenberg_chain": Problem(
+        lead="Simulate a row of {n} spins, each coupled to its neighbours, while a magnetic field on each spin swings back "
+             "and forth at a frequency of its own.",
+        formula=("H(t) = (1/4n) [&Sigma;<sub>j = 0 .. n&minus;2</sub> (X<sub>j</sub> X<sub>j+1</sub> + Y<sub>j</sub> "
+                 "Y<sub>j+1</sub> + Z<sub>j</sub> Z<sub>j+1</sub>) + &Sigma;<sub>j = 0 .. n&minus;1</sub> "
+                 "cos(&phi;<sub>j</sub> + &omega;<sub>j</sub> t) Z<sub>j</sub>]"),
+        symbols=("The phases are &phi;<sub>j</sub> = 2&pi;j/n and the frequencies &omega;<sub>j</sub> = 1 + j/(n&minus;1), "
+                 "from 1 to 2. The task file lists the couplings as Pauli terms and each field as [string, amplitude, phase, "
+                 "frequency]."),
+        qubits=_HEISENBERG_QUBITS,
+        why=("Driven systems are where a Hamiltonian changes with time: a spin chain under a pulsed or oscillating field, "
+             "atoms in a laser, a molecule in light. Their evolution is a time-ordered exponential, which product formulas "
+             "can only approximate by sampling H at chosen times."),
+        difficulty=("The couplings do not commute with each other or with the field, and the field changes during a step. A "
+                    "formula has to decide where in time to sample H, and how: at midpoints, at Gauss nodes, or in weighted "
+                    "sums as commutator-free Magnus operators do. In the pilot, a fourth-order commutator-free Magnus operator "
+                    "with second-order sweeps inside took half the T gates of the best time-dependent Suzuki circuit. No "
+                    "ancillas are allowed."),
+        kinds=_HEISENBERG_KINDS, start="--order 4 --steps 7 --precision 6.7982e-06 --dry-run", example=_driven_spin_example),
     "heisenberg_ring": Problem(
         lead="Simulate a ring of {n} spins, each coupled to its neighbours and to a random magnetic field of its own, for "
              "as long as a published estimate did.",
@@ -462,6 +530,17 @@ PROBLEMS = {
                    "not commute. All rotations of a group have the same angle, so one word serves a whole group: what is "
                    "left to choose is the formula, the number of steps and the precision of the words.",
         kinds=(lambda p: "Z" in p, "coupling neighbours", "for the field")),
+    "ising_mixed_chain": Problem(
+        lead="Simulate a chain of {n} spins, each coupled to its neighbours along X and turned by fields along X and Z, for a long time.",
+        formula=_ISING_MIXED, symbols=_ISING_MIXED_SYMBOLS, qubits=_ISING_MIXED_QUBITS,
+        why="With fields both along and across its coupling, the Ising chain is no longer solvable: it thermalises and "
+            "entangles fast, and a published estimate puts the point where a fault-tolerant computer overtakes tensor "
+            "networks for its dynamics at about this size and time.",
+        difficulty="The couplings and the X fields commute, and so do the Z fields, so a step has only two groups. The two do "
+                   "not commute. A factor has at most two angles, so one word serves many rotations: what is left to choose "
+                   "is the formula, the number of steps and the precision of the words. The time is long, so a step is "
+                   "repeated thousands of times.",
+        kinds=(lambda p: "X" in p, "along the coupling", "for the Z field")),
     "hubbard_grid": Problem(
         lead="Simulate electrons that hop on a 10 by 5 grid of sites and repel each other when two share a site.",
         formula=_hubbard_formula("&#10216;i,j&#10217;", U=4), symbols=_HUBBARD_GRID_SYMBOLS, pauli_rule=_HUBBARD_GRID_RULE,
@@ -599,6 +678,7 @@ def limits(tasks, max_total_qubits):
 # Shown to the reader, never run or opened from here: trusted code does not reach into research/.
 RUN_STARTER = "uv run --frozen python starter/example_trotter.py"
 RUN_KIT_EXAMPLE = "uv run --frozen --group dev python research/example.py"
+RUN_DRIVEN = "uv run --frozen --group dev python baselines/driven.py"
 
 
 def first_command(tasks, family=None, worked_entry=None):
@@ -616,7 +696,9 @@ def first_command(tasks, family=None, worked_entry=None):
                 f"uv run --frozen python cli/synth.py verify {worked_entry}")
     member = next(m for m in family["members"] if m["scored"]) if family else None
     task_id, out = (member["task_id"], member["label"]) if family else (tasks[0]["id"], "gates")
-    if "--formula" in problem.start:
+    if driven(tasks[0]):
+        head = RUN_DRIVEN, f"--task {task_id}"
+    elif "--formula" in problem.start:
         head = RUN_KIT_EXAMPLE, task_id
     else:
         head = RUN_STARTER, f"--task {task_id}"
@@ -631,7 +713,8 @@ def term_list(task):
         if task.get("check") != "bound":
             return p
         return "".join(f"{ch}{q}" for q, ch in enumerate(p) if ch != "I") or "I"
-    lines = "\n".join(f"{name(p)} {c!r}" for p, c in task["terms"])
+    lines = "\n".join([f"{name(p)} {c!r}" for p, c in task["terms"]]
+                      + [f"{p} {a!r} cos({ph!r} + {w!r} t)" for p, a, ph, w in task.get("drive", [])])
     return f"<pre class=terms tabindex=0 role=region aria-label='Pauli terms'>{lines}</pre>"
 
 
@@ -646,12 +729,18 @@ def ask(tasks, family=False):
     return f"{each} a Clifford+T circuit for U = {target(task)} with t = {task['t']}. {goal}"
 
 
+# The rows of "The problem" that block() folds into one disclosure: why the task matters and where it comes from.
+FOLDED = ("Why it matters", "Where it comes from", "Why this instance", "Where it is hard", "Read more")
+
+
 def block(tasks, *, max_total_qubits, best="", related="", family=None, worked_entry=None, rel="../", picture="",
           purpose=()):
     """The "The problem" section. `best` and `related` are HTML from the board; `family` is given on a family's page.
 
     `picture` is the drawing of site_pictures, shown above the facts, and `purpose` the rows of site_purpose: where the
     model comes from and why this instance follow "Why it matters", and the reading list follows "Where it is hard".
+    Those background rows (FOLDED) are folded into one disclosure under the facts, so that the figures come sooner; they
+    stay in the page.
     """
     purpose = dict(purpose)
     task, problem = tasks[0], PROBLEMS.get(tasks[0].get("model", ""))
@@ -687,9 +776,15 @@ def block(tasks, *, max_total_qubits, best="", related="", family=None, worked_e
         rows.extend((name, purpose[name]) for name in ("Read more",) if name in purpose)
     if related:
         rows.append(("Not to confuse with", related))
+    def facts(rows):
+        return "<dl class=facts>" + "".join(f"<dt>{name}</dt><dd>{text}</dd>" for name, text in rows) + "</dl>"
+
+    folded = [r for r in rows if r[0] in FOLDED]
     out = [f"<section class=problem><h2 id=problem>The problem</h2><p>{ask(tasks, bool(family))} <a href='#{'cost' if family else 'frontier'}'>"
-           f"Go straight to the {'costs' if family else 'frontier'}</a>.</p>{picture}<dl class=facts>"
-           + "".join(f"<dt>{name}</dt><dd>{text}</dd>" for name, text in rows) + "</dl>"]
+           f"Go straight to the {'costs' if family else 'frontier'}</a>.</p>{picture}"
+           + facts([r for r in rows if r[0] not in FOLDED])
+           + (f"<details class=more id=background><summary>Background and sources: "
+              f"{_and([{'Read more': 'further reading'}.get(name, name.lower()) for name, _ in folded])}</summary>{facts(folded)}</details>" if folded else "")]
     in_a_clone = ""
     if command := first_command(tasks, family, worked_entry):
         what, line = command

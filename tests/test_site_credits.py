@@ -189,7 +189,7 @@ def test_credit_on_the_built_board(tmp_path, smoke_circuit, monkeypatch):  # noq
             in page)
     assert "<a href='entries/beta-entry.html#write-up'>beta-entry</a>" in page
     slug = "2026-04-01-try"
-    assert f"<a href='fieldnotes.html#{slug}'>A &lt;b&gt;try&lt;/b&gt;</a>" in page
+    assert f"<a href='fieldnotes/{slug}.html'>A &lt;b&gt;try&lt;/b&gt;</a>" in page
     assert 'href="contributors.html"' in (out / "index.html").read_text()
     assert "contributors.html" in (out / "sitemap.xml").read_text()
 

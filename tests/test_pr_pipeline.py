@@ -121,9 +121,9 @@ H2_BASELINE = next((d.name for d in sorted((ROOT / "submissions").glob("baseline
 def _add(root, sub_id, src=H2_BASELINE, mutate=None, version=None):
     """Commit a copy of a committed entry as a new submission.
 
-    The copy is restamped to `version`, by default the suite's current version:
-    a new submission must name it, while the committed baselines keep the
-    version they were recorded at, which falls behind at every bump.
+    The copy is restamped to `version`, by default the suite's current version,
+    which a new submission may always name; the committed baselines keep the
+    version they were recorded at.
     """
     d = root / "submissions" / sub_id
     shutil.copytree(ROOT / "submissions" / src, d)
@@ -408,20 +408,29 @@ def test_verify_changed_second_sigterm_still_exits_124(pr_tree, tmp_path, monkey
 
 
 @pytest.mark.skipif(H2_BASELINE is None, reason="needs baselines")
-def test_verify_changed_requires_current_version_on_pr_but_allows_compatible_on_all(pr_tree, monkeypatch, capsys):
+def test_verify_changed_accepts_an_older_accepted_version_on_a_pr(pr_tree, monkeypatch, capsys):
+    """A bump no longer invalidates an open submission pull request that names the version before it."""
     base_suite = verify.load_suite()
     old_version = base_suite["version"]
-    # Distinct from the current version whatever it is, so the test outlives a real bump or freeze.
-    bumped = {**base_suite, "version": f"{old_version}.next", "compatible_versions": [old_version]}
+    major, minor = old_version.split(".")[:2]
+    new_version = f"{major}.{int(minor) + 1}.0"  # distinct from the current version, so the test outlives a bump
+    bumped = {**base_suite, "version": new_version, "compatible_versions": [*base_suite["compatible_versions"],
+                                                                          old_version]}
     monkeypatch.setattr(verify, "load_suite", lambda: bumped)
     _add(pr_tree, "legacy-entry", version=old_version)
+    assert verify_changed.main(["--root", str(pr_tree), "--base", "main"]) == 0
+    assert "ok    legacy-entry" in capsys.readouterr().out
 
-    # A new PR submission targeting the prior compatible version is refused.
+    # Once the bump changes the entry's task file, it records the task as revised, and a new entry naming an
+    # older version is refused; the --all sweep still accepts a merged entry that names it.
+    task_id = json.loads((pr_tree / "submissions" / "legacy-entry" / "submission.json").read_text())["task_ids"][0]
+    task_id = task_id.partition("@")[0]
+    revised = {**bumped, "tasks": [{**t, "revised": new_version} if t["id"] == task_id else t
+                                   for t in bumped["tasks"]]}
+    monkeypatch.setattr(verify, "load_suite", lambda: revised)
     assert verify_changed.main(["--root", str(pr_tree), "--base", "main"]) == 1
     out = capsys.readouterr().out
-    assert "FAIL  legacy-entry" in out and "challenge_version" in out
-
-    # The --all compatibility sweep accepts committed entries under compatible_versions.
+    assert "FAIL  legacy-entry" in out and "older than" in out
     assert verify_changed.main(["--root", str(pr_tree), "--all"]) == 0
     assert "ok    legacy-entry" in capsys.readouterr().out
 
@@ -437,23 +446,24 @@ def test_calibrate_caps_workflow_runs_on_pinned_runner():
     # The step propagates the script's exit status after writing the summary.
     assert 'exit "$rc"' in wf
     assert "actions/upload-artifact@" in wf
-    # Three calibrations in one dispatch, each kept under its own name, and no concurrency
-    # group, whose waiting run a newer dispatch would cancel.
-    assert "run: [1, 2, 3]" in wf
+    # Six calibrations in one dispatch, the fewest the rule takes the slowest of (issue #355), each kept
+    # under its own name, and no concurrency group, whose waiting run a newer dispatch would cancel.
+    assert "run: [1, 2, 3, 4, 5, 6]" in wf
     assert "fail-fast: false" in wf
     assert "name: caps-run-${{ matrix.run }}" in wf
     assert "concurrency:" not in wf
     assert "calibration/slowest_caps.py" in wf
 
 
-def _caps_run(dense_cap, worst_s, work_cap, family_s, runner="r"):
+def _caps_run(dense_cap, worst_s, work_cap, family_s, runner="r", largest_entry=0):
     return {"budget_seconds": 60.0, "family_budget_seconds": 480.0, "bound_budget_seconds": 300.0,
             "pinned_runner": True, "runner": runner, "family_worst_case_s": {"fam": family_s},
             "bound_rows": [{"task": "big", "draft_work_cap": 100, "work_cap_within_budget": work_cap,
                             "seconds_at_draft_cap": 10.0 + worst_s, "draft_work_cap_fits": work_cap >= 100}],
             "rows": [{"task": "t", "ancillas": 0, "gate_cap_without_dense_cap": 10 * dense_cap,
                       "dense_op_cap_with_draft_gate_cap": dense_cap, "draft_dense_op_cap": 500,
-                      "draft_dense_op_cap_fits": dense_cap >= 500, "worst_case_s_at_draft_caps": worst_s}]}
+                      "draft_dense_op_cap_fits": dense_cap >= 500, "worst_case_s_at_draft_caps": worst_s,
+                      "largest_entry_dense_ops": largest_entry}]}
 
 
 def test_slowest_caps_keeps_the_slowest_run_per_task(tmp_path, capsys):
@@ -465,7 +475,7 @@ def test_slowest_caps_keeps_the_slowest_run_per_task(tmp_path, capsys):
         paths.append(tmp_path / f"caps-run-{i}.json")
         paths[-1].write_text(json.dumps(_caps_run(*args, runner=f"r{i}")))
     out, summary = tmp_path / "slowest.json", tmp_path / "summary.md"
-    assert slowest_caps.main([*map(str, paths), "--out", str(out), "--summary", str(summary)]) == 0
+    assert slowest_caps.main([*map(str, paths), "--out", str(out), "--summary", str(summary), "--min-runs", "3"]) == 0
     result = json.loads(out.read_text())
     assert result["runs"] == 3 and result["pinned_runner"] and result["runners"] == ["r0", "r1", "r2"]
     (row,) = result["rows"]
@@ -474,17 +484,35 @@ def test_slowest_caps_keeps_the_slowest_run_per_task(tmp_path, capsys):
     (bound,) = result["bound_rows"]
     assert bound["work_cap_within_budget"] == 120 and bound["seconds_at_draft_cap"] == 60.0
     assert result["family_worst_case_s"] == {"fam": 350.0}
-    assert "| t | 0 | 3 | 6000 | 600 | 500 | yes | 50.0 |" in summary.read_text()
+    assert "| t | 0 | 3 | 6000 | 600 | 500 | yes | 0 | 500 | 50.0 |" in summary.read_text()
 
-    # A draft cap that fits in two runs but not in the slowest one fails the job.
-    paths[1].write_text(json.dumps(_caps_run(450, 50.0, 120, 350.0)))
+    # Fewer runs than the rule takes the slowest of fail the job, even when every cap fits.
     assert slowest_caps.main(list(map(str, paths))) == 1
+    assert "only 3 runs were read" in capsys.readouterr().out
+
+    # A draft cap that fits in two runs but not in the slowest one fails the job, and the rule
+    # gives the fitting cap rounded down to a multiple of 10.
+    paths[1].write_text(json.dumps(_caps_run(457, 50.0, 120, 350.0)))
+    assert slowest_caps.main([*map(str, paths), "--out", str(out), "--min-runs", "3"]) == 1
     assert "::error::t (0 ancillas)" in capsys.readouterr().out
+    assert json.loads(out.read_text())["rows"][0]["cap_under_rule"] == 450
+
+    # A cap is never lowered below a merged entry: one with 495 dense ops holds the cap of 500,
+    # which passes with a note; one with 480 holds only 480.
+    paths[1].write_text(json.dumps(_caps_run(457, 50.0, 120, 350.0, largest_entry=495)))
+    assert slowest_caps.main([*map(str, paths), "--out", str(out), "--min-runs", "3"]) == 0
+    (row,) = json.loads(out.read_text())["rows"]
+    assert row["draft_dense_op_cap_held"] and row["cap_under_rule"] == 500
+    paths[1].write_text(json.dumps(_caps_run(457, 50.0, 120, 350.0, largest_entry=480)))
+    assert slowest_caps.main([*map(str, paths), "--out", str(out), "--min-runs", "3"]) == 1
+    assert json.loads(out.read_text())["rows"][0]["cap_under_rule"] == 480
+    capsys.readouterr()
 
     # A run that wrote no caps.json is skipped with a warning; none at all is an error.
-    assert slowest_caps.main([str(paths[0]), str(tmp_path / "missing.json")]) == 0
+    paths[1].write_text(json.dumps(_caps_run(600, 50.0, 120, 350.0)))
+    assert slowest_caps.main([str(paths[0]), str(tmp_path / "missing.json"), "--min-runs", "1"]) == 0
     assert "::warning::" in capsys.readouterr().out
-    assert slowest_caps.main([str(tmp_path / "missing.json")]) == 1
+    assert slowest_caps.main([str(tmp_path / "missing.json"), "--min-runs", "1"]) == 1
 
 
 @pytest.mark.parametrize("bad_hash", [5, None, ["a"], {"sha": "x"}, "abc", "A" * 64])

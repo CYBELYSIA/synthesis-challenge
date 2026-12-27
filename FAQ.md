@@ -6,7 +6,7 @@ The rules are in the [README](README.md#what-counts), and the verifier in `verif
 
 **What error must my circuit meet?** The spectral-norm distance between your circuit, with its ancillas starting in |0⟩, and e^{−iHt} (or its controlled version) with every ancilla back in |0⟩, minimised over one global phase. That distance plus a small numerical margin must be at most ε = 10⁻³. The verifier simulates the whole circuit; it does not sample states.
 
-**And on the tasks at 36 and 100 qubits?** They are too large for this check, so nothing is simulated. An entry is a product formula with one Clifford+T word per rotation, and `verify/certified.py` computes a proven upper bound on its error, which must be at most ε = 10⁻³. The board shows that bound as the entry's error. See [Tasks at application size](README.md#tasks-at-application-size).
+**And on the tasks at 36 and 100 qubits?** They are too large for this check, so nothing is simulated. An entry is a product formula with one Clifford+T word per rotation, or small Clifford+T blocks checked densely, and `verify/certified.py` computes a proven upper bound on its error, which must be at most ε = 10⁻³. The board shows that bound as the entry's error. See [Tasks at application size](README.md#tasks-at-application-size).
 
 **Would these T-counts hold at a useful size?** Not as they stand. Entries are tuned to the exact error, which can be computed only for small instances. A compiler for 50 or 100 qubits has a provable bound instead, and needs more T gates to satisfy it. See [Scope](README.md#scope).
 
@@ -68,7 +68,9 @@ The fieldnote gives the estimator's numbers for each frontier entry it ran, and 
 
 ## Versions and citing
 
-**What does "frozen" mean?** A frozen task, like an open family, never changes: its caps, members and significance bar stay as they are. A later change is a new id and a suite version bump. The suite is at `0.10.0`, which added a Hubbard chain family at three couplings, after `0.9.0` added mixed-unitary variants of seven tasks and `0.7.0` a Heisenberg lattice at 36 qubits and stretched BeH₂ at 10; entries that name `0.9.0`, `0.7.0`, `0.6.0`, `0.5.0`, `0.4.0`, `0.3.0`, `0.2.0`, `0.1.0` or `0.1.0-draft` were made earlier and stay valid.
+**What does "frozen" mean?** A frozen task, like an open family, keeps its terms, time, members and significance bar: changing any of them makes a new id. A change to an existing task's caps comes with a suite version bump, and the task records that version as `revised`. Adding a task changes no version.
+
+**Which suite version do I name?** The current one, which `cli/synth.py new` writes, or any earlier version in `compatible_versions`, unless that version is older than your task's `suite_version`, or than its `revised` once a bump has changed its file. Entries made earlier stay valid. The git history of `suite/suite.json` records what each version changed ([`CONTRIBUTING.md`](CONTRIBUTING.md#suite-versions)).
 
 **How do I cite a result?** Cite the challenge as [`CITATION.cff`](CITATION.cff) gives, name the commit or date you read the board at, and cite an entry by its `submissions/<id>/` path.
 

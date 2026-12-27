@@ -26,7 +26,11 @@ read from the runner's environment (`GITHUB_ACTIONS`, `RUNNER_ENVIRONMENT`,
 the runner image and its version, since `ubuntu-24.04` is a moving image.
 
 The script exits 1, after printing a `::error::` line for each, when a task's
-draft dense-op cap does not fit the budget with its draft gate cap.
+draft dense-op cap does not fit the budget with its draft gate cap, unless the
+cap is held at a merged entry: no higher than the most dense ops of a committed
+circuit at that width (under submissions/), rounded up to a multiple of 10. A
+cap is never lowered below a merged entry, which would make it fail. Each row
+records that count, and calibration/slowest_caps.py the cap the rule gives.
 
 Members of a family are measured like tasks. A family entry is verified one
 member after another within one 10-minute pull-request check, so the script also
@@ -39,6 +43,9 @@ formula over the task's own terms, expanded to the highest order, until it
 reaches the draft cap, and times that. It reports the work a second buys and
 the cap that fits --bound-budget with 20% to spare.
 
+A task with "target": "time-ordered" adds the time its target takes to integrate (verify/time_ordered.py) to the
+error computation, since the verifier integrates it once per run.
+
 A task with "mixtures": true adds the work of its mixtures (verify/mixtures.py): the 2x2 product of every letter of
 every element, and per mixture its polar factor and its delta. On a simulated task every letter counts towards the
 gate cap and every mixture sits in a dense op, so the worst case adds the gate cap times the cost of a letter and
@@ -49,6 +56,7 @@ cap of the file, one byte a letter at most, and the worst case adds that many le
 """
 
 import argparse
+import functools
 import json
 import os
 import pathlib
@@ -65,6 +73,8 @@ import mixtures  # noqa: E402
 import verify  # noqa: E402
 
 HERE = pathlib.Path(__file__).parent.resolve()
+ROOT = HERE.parent
+TWO_QUBIT = ("CNOT", "CZ")
 
 
 def _sim_seconds(n, n_tgt, circ):
@@ -120,6 +130,11 @@ def max_dense_ops(n_gates, n_qubits):
     return min(n_gates, (2 * n_gates + n_qubits) // 3)
 
 
+def held_at(largest_entry):
+    """The highest dense-op cap a merged entry with `largest_entry` dense ops holds: its count, up to a multiple of 10."""
+    return -(-largest_entry // 10) * 10
+
+
 def gate_cap_without_dense_cap(spare_seconds, per_dense, per_mono, n_qubits):
     """The largest gate cap that keeps the worst case within spare_seconds with no dense-op cap.
 
@@ -138,6 +153,49 @@ def gate_cap_without_dense_cap(spare_seconds, per_dense, per_mono, n_qubits):
 
 
 PINNED_IMAGE_OS = "ubuntu24"
+
+
+def circuit_dense_ops(circuit):
+    """verify.count_dense_ops of a parsed circuit.txt: an H or a mixture opens a dense op, as in the verifier."""
+    gates = [(g[0], tuple(g[1:])) if g[0] in TWO_QUBIT else ("H" if g[0] == "MIX" else g[0], (g[1],))
+             for g in circuit["gates"]]
+    return verify.count_dense_ops(circuit["n_qubits"], gates)
+
+
+_ENTRIES = {}
+
+
+def entry_dense_ops(task_id, root=ROOT):
+    """{total qubits: the most dense ops of a committed circuit for task_id at that width}, over submissions/.
+
+    A circuit file names its task on its second line, so only the task's own circuits are parsed.
+    """
+    if task_id not in _ENTRIES:
+        most, want = {}, f"task {task_id}\n".encode()
+        for path in sorted((pathlib.Path(root) / "submissions").glob("*/circuit*.txt")):
+            with open(path, "rb") as fh:
+                head = fh.readline() + fh.readline()
+            if not head.endswith(want):
+                continue
+            try:
+                circuit = verify.parse_circuit_text(path.read_bytes())
+            except ValueError:
+                continue  # not a circuit (a formula) or malformed: the sweep judges it, not this script
+            n = circuit["n_qubits"]
+            most[n] = max(most.get(n, 0), circuit_dense_ops(circuit))
+        _ENTRIES[task_id] = most
+    return _ENTRIES[task_id]
+
+
+def cpu_model():
+    """The processor's model name, from /proc/cpuinfo where there is one: hosted runners differ in it."""
+    try:
+        for line in pathlib.Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or None
 
 
 def bound_formula(task):
@@ -198,6 +256,44 @@ def patch_rate(task, nesting=4):
     return time.perf_counter() - start, work.done
 
 
+# (system qubits, ancillas, gates) of the blocks block_rate checks: from a bond on its AND to the widest allowed.
+BLOCK_SHAPES = ((1, 0, 60), (2, 1, 300), (4, 1, 1000), (3, 3, 1000), (6, 2, 600), (5, 5, 400), (8, 1, 200), (8, 0, 300))
+
+
+def calibration_block(rng, n, m, gates):
+    """A random Clifford+T block of this shape, with random declared terms, for timing only."""
+    import local_blocks  # noqa: F401  (verify/local_blocks.py, as certified.certify imports it)
+    w, out = n + m, []
+    names1, names2 = ("H", "S", "Sdg", "X", "Y", "Z", "T", "Tdg"), ("CNOT", "CZ")
+    for _ in range(gates):
+        if w > 1 and rng.random() < 0.3:
+            a, b = (int(q) for q in rng.choice(w, size=2, replace=False))
+            out.append((names2[int(rng.integers(2))], a, b))
+        else:
+            out.append((names1[int(rng.integers(8))], int(rng.integers(w))))
+    keys = sorted({(int(rng.integers(1 << n)), int(rng.integers(1, 1 << n))) for _ in range(2 * n)})
+    return certified.Block(n, m, [(x, z, float(rng.uniform(-0.2, 0.2))) for x, z in keys], out)
+
+
+@functools.lru_cache(maxsize=1)
+def block_rate():
+    """(seconds, units of work) of the slowest shape in BLOCK_SHAPES, per unit, of the dense block check of
+    verify/local_blocks.py. The bound's work cap counts these units with the expansion's, so the cap that fits is set
+    by the slowest of the rates."""
+    import local_blocks
+    rng = np.random.default_rng(340)
+    worst = None
+    for n, m, gates in BLOCK_SHAPES:
+        blk = calibration_block(rng, n, m, gates)
+        units = local_blocks.block_cost(blk)
+        start = time.perf_counter()
+        local_blocks.block_errors([blk])
+        seconds = time.perf_counter() - start
+        if worst is None or seconds / units > worst[0] / worst[1]:
+            worst = (seconds, units)
+    return worst
+
+
 def mixture_costs(n_mixtures=200, elements=4, length=250):
     """(seconds per letter, seconds per mixture) of the mixtures' part of a check: the letters' 2x2 products, then the
     polar factor and delta of each mixture, measured on mixtures of `elements` random words of `length` letters."""
@@ -255,6 +351,7 @@ def main(argv=None):
     suite = verify.load_suite()
     rows, totals, bound_rows = [], {}, []
     per_letter, per_mixture = mixture_costs() if any(t.get("mixtures") for t in suite["tasks"]) else (0.0, 0.0)
+    blocks = block_rate() if any(t.get("check") == "bound" for t in suite["tasks"]) else None
     families = {m["task_id"]: f["id"] for f in suite.get("families", []) for m in f["members"]}
     for tid in [*(t["id"] for t in suite["tasks"]), *families]:
         if args.only not in tid:
@@ -270,6 +367,9 @@ def main(argv=None):
                 # The cap counts the windows' units with the expansion's: a cap's worth at the slower of the two rates.
                 rate = min(expansion_rate, patch[1] / patch[0])
                 seconds = max(seconds, task["max_work"] / rate)
+            # And the blocks' units: an entry may spend its work on blocks instead.
+            rate = min(rate, blocks[1] / blocks[0])
+            seconds = max(seconds, task["max_work"] / rate)
             fits = int(0.8 * (args.bound_budget - extra) * rate)
             bound_rows.append({"task": tid, "draft_work_cap": task["max_work"], "work_done": units,
                                "seconds_at_draft_cap": round(seconds + extra, 1),
@@ -278,22 +378,28 @@ def main(argv=None):
                                **({"expansion_units_per_second": round(expansion_rate),
                                    "patch_units_per_second": round(patch[1] / patch[0]),
                                    "patch_seconds_measured": round(patch[0], 1)} if patch else {}),
+                               "block_units_per_second": round(blocks[1] / blocks[0]),
                                "work_cap_within_budget": fits,
                                "draft_work_cap_fits": seconds + extra <= args.bound_budget})
             seconds += extra
             print(f"{tid}: bound stopped at {units} units of work | {rate:.0f} units/s"
-                  f"{f' (expansion {expansion_rate:.0f}, windows {patch[1] / patch[0]:.0f})' if patch else ''} | "
+                  f"{f' (expansion {expansion_rate:.0f}, windows {patch[1] / patch[0]:.0f})' if patch else ''}"
+                  f" (blocks {blocks[1] / blocks[0]:.0f}) | "
                   f"{seconds:.1f} s at the cap | cap within {args.bound_budget:g} s, with 20% to spare: {fits} "
                   f"(draft {task['max_work']}: {'fits' if seconds <= args.bound_budget else 'DOES NOT FIT'})", flush=True)
             continue
+        t_target = time.perf_counter()
         U = verify.target_unitary(task)
+        # A driven task's target is integrated in time (verify/time_ordered.py), once per verification: that counts.
+        t_target = time.perf_counter() - t_target if task.get("target") == "time-ordered" else 0.0
         caps = task["max_dense_ops"]
         # One dense-op cap is measured at full width; a list has one cap per ancilla count.
         widths = [(task["max_ancillas"], caps)] if isinstance(caps, int) else list(enumerate(caps))
         worst = 0.0
+        entries = entry_dense_ops(task["id"])
         for n_anc, draft in widths:
             n = task["target_qubits"] + n_anc
-            t_base = _error_seconds(task, U, n)
+            t_base = _error_seconds(task, U, n) + t_target
             t_mono, c_mono = _sim_seconds(n, task["target_qubits"], monomial_stream(task, n, args.monomial_sample))
             assert c_mono["dense_ops"] == 0
             t_dense, c_dense = _sim_seconds(n, task["target_qubits"], dense_stream(task, n, args.dense_sample))
@@ -308,6 +414,8 @@ def main(argv=None):
             dense_cap = int((spare - task["max_gates"] * (per_mono + mix_letter)) / (per_dense + mix_each))
             seconds = t_base + task["max_gates"] * (per_mono + mix_letter) + draft * (per_dense + mix_each)
             worst = max(worst, seconds)
+            # One cap for every width is held by an entry at any width; a list's cap only by one at its own.
+            largest = (max(entries.values(), default=0) if isinstance(caps, int) else entries.get(n, 0))
             rows.append({
                 "task": task["id"], "family": families.get(tid), "ancillas": n_anc, "total_qubits": n,
                 "error_computation_worst_s": round(t_base, 3),
@@ -318,6 +426,8 @@ def main(argv=None):
                 "dense_op_cap_with_draft_gate_cap": dense_cap,
                 "draft_dense_op_cap": draft,
                 "draft_dense_op_cap_fits": draft <= dense_cap,
+                "largest_entry_dense_ops": largest,
+                "draft_dense_op_cap_held": draft > dense_cap and draft <= held_at(largest),
                 **({"per_mixture_letter_us": round(3 * per_letter * 1e6, 3), "per_mixture_ms": round(per_mixture * 1e3, 3)}
                    if task.get("mixtures") else {}),
                 "worst_case_s_at_draft_caps": round(seconds, 1),
@@ -337,11 +447,16 @@ def main(argv=None):
         pathlib.Path(args.out).write_text(json.dumps({
             "budget_seconds": args.budget,
             "machine": platform.machine(), "processor": platform.processor(),
-            "python": platform.python_version(), "pinned_runner": is_pinned_runner(runner),
+            "python": platform.python_version(), "cpu_model": cpu_model(), "pinned_runner": is_pinned_runner(runner),
             "runner": runner, "family_budget_seconds": args.family_budget, "family_worst_case_s": totals,
             "bound_budget_seconds": args.bound_budget, "bound_rows": bound_rows,
             "rows": rows}, indent=1) + "\n")
-    misfits = [r for r in rows if not r["draft_dense_op_cap_fits"]]
+    for r in rows:
+        if r["draft_dense_op_cap_held"]:
+            print(f"::warning::{r['task']} ({r['ancillas']} ancillas): draft dense-op cap {r['draft_dense_op_cap']} "
+                  f"is over the {r['dense_op_cap_with_draft_gate_cap']} that fits the {args.budget:g} s budget, "
+                  f"held at a merged entry with {r['largest_entry_dense_ops']} dense ops", flush=True)
+    misfits = [r for r in rows if not r["draft_dense_op_cap_fits"] and not r["draft_dense_op_cap_held"]]
     for r in misfits:
         print(f"::error::{r['task']}: draft dense-op cap {r['draft_dense_op_cap']} does not fit the "
               f"{args.budget:g} s budget with the draft gate cap {r['draft_gate_cap']} "

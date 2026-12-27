@@ -1,5 +1,5 @@
 {
- "version": "0.11.0",
+ "version": "0.16.0",
  "compatible_versions": [
   "0.1.0-draft",
   "0.1.0",
@@ -10,7 +10,11 @@
   "0.6.0",
   "0.7.0",
   "0.9.0",
-  "0.10.0"
+  "0.10.0",
+  "0.11.0",
+  "0.13.0",
+  "0.14.0",
+  "0.15.0"
  ],
  "status": "frozen",
  "gate_set": [
@@ -66,11 +70,19 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 6000,
+   "max_dense_ops": [
+    6000,
+    6000,
+    6000,
+    6000,
+    4740
+   ],
    "t": 0.62,
    "scenario": "One block of a Trotterized ground-state energy estimate (phase estimation, or a Krylov or filter method) for the linear H4 chain at 1.0 A, a moderately correlated test system (FCI - HF about 68 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 1.6 mHa, chemical accuracy.",
    "description": "Linear H4 chain (spacing 1.0 A), STO-3G, all 4 orbitals active, Jordan-Wigner, uncontrolled e^{-iHt}.",
-   "suite_version": "0.1.0"
+   "suite_version": "0.1.0",
+   "revised": "0.13.0",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 131,117 fit, cap 6,000; with 1 ancilla 58,408 fit, cap 6,000; with 2 ancillas 27,635 fit, cap 6,000; with 3 ancillas 13,224 fit, cap 6,000; with 4 ancillas 4,745 fit, cap 4,740. The caps for 0 to 3 ancillas keep 6,000, which fits; the cap was one number before, and an entry with 5,252 dense ops without ancillas holds it there"
   },
   {
    "id": "molecular-evolution.lih-8q-controlled-t0.63-eps1e-3",
@@ -97,15 +109,16 @@
    "max_ancillas": 2,
    "max_gates": 400000,
    "max_dense_ops": [
-    4600,
-    1900,
-    730
+    3940,
+    1550,
+    680
    ],
-   "caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps runs 51576655810, 51579293643 and 51579314136): with the 400000-gate cap, 60 s allow 4502, 5804 and 5840 dense ops without ancillas, 1666, 2424 and 2704 with 1, and 713, 924 and 1360 with 2. Each cap is 20% below the middle value, rounded down to two digits",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 3,944 fit, cap 3,940; with 1 ancilla 1,559 fit, cap 1,550; with 2 ancillas 684 fit, cap 680",
    "t": 0.64,
    "scenario": "One block of a Trotterized ground-state energy estimate for N2 pulled apart to 2.0 A, where the triple bond is breaking and no single determinant describes the ground state (FCI - HF about -388 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 1.6 mHa, chemical accuracy.",
    "description": "N2 stretched to 2.0 A, STO-3G, 1s and 2s orbitals frozen, (6e, 6o) active space of all the 2p orbitals, Jordan-Wigner with the two spin parities tapered from 12 qubits to 10, uncontrolled e^{-iHt}. The orbitals are those of the lowest closed-shell RHF solution found that keeps D2h: the pi and pi* orbitals along x are filled and those along y empty. PySCF's default run stops at a saddle point 179 mHa higher, and a solution 17 mHa lower that breaks D2h is deliberately not used.",
-   "suite_version": "0.3.0"
+   "suite_version": "0.3.0",
+   "revised": "0.13.0"
   },
   {
    "id": "lattice-evolution.hubbard-2x2-8q-uncontrolled-t0.26-eps1e-3",
@@ -116,11 +129,13 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 5500,
+   "max_dense_ops": 4610,
    "t": 0.26,
    "description": "2x2 open Fermi-Hubbard lattice (t_hop = 1, U = 2): its 4 bonds form a 4-site ring, one bond more than the 1x4 chain, so nothing genuinely two-dimensional is tested. On-site term U n_up n_down. Jordan-Wigner, uncontrolled e^{-iHt}.",
    "scenario": "One block of phase estimation or of a dynamics simulation of the Hubbard ring. With t = pi / (lambda_max - lambda_min), epsilon / t is 3.8e-3 in units of the hopping t_hop.",
-   "suite_version": "0.1.0"
+   "suite_version": "0.1.0",
+   "revised": "0.13.0",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 4 ancillas 4,614 fit, cap 4,610"
   },
   {
    "id": "lattice-evolution.hubbard-1x4-8q-controlled-t0.28-eps1e-3",
@@ -131,11 +146,13 @@
    "controlled": true,
    "max_ancillas": 3,
    "max_gates": 400000,
-   "max_dense_ops": 2500,
+   "max_dense_ops": 1880,
    "t": 0.28,
    "description": "1x4 open Fermi-Hubbard chain (t_hop = 1, U = 2), on-site term U n_up n_down, Jordan-Wigner, controlled e^{-iHt} with qubit 0 as control (8 + 1 target qubits), including the identity-term relative phase, which depends on that on-site convention.",
    "scenario": "One controlled-U block of phase estimation for the Hubbard chain. With t = pi / (lambda_max - lambda_min), epsilon / t is 3.6e-3 in units of the hopping t_hop.",
-   "suite_version": "0.1.0"
+   "suite_version": "0.1.0",
+   "revised": "0.13.0",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 3 ancillas 1,889 fit, cap 1,880"
   },
   {
    "id": "lattice-evolution.heisenberg-10q-uncontrolled-t0.11-eps1e-3",
@@ -160,7 +177,7 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 120000000,
    "patch_windows": {
@@ -277,8 +294,9 @@
     -0.641007
    ],
    "description": "100-site open Heisenberg chain with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1], committed as data. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "The disordered Heisenberg chain of Childs et al. (PNAS 2018) at a size no classical computer simulates exactly, at the evolution time of the 10-qubit family. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.2.0"
+   "scenario": "The disordered Heisenberg chain of Childs et al. (PNAS 2018) at a size no classical computer simulates exactly, at the evolution time of the 10-qubit family. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.2.0",
+   "revised": "0.16.0"
   },
   {
    "id": "lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3",
@@ -288,7 +306,7 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 120000000,
    "patch_windows": {
@@ -298,8 +316,9 @@
    "caps_status": "max_work set for the patch norm of suite 0.11.0, whose windows count towards it: measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1), calibrate-caps run 52012419307, taking the slowest of its three runs: 827,717 units/s for the expansion and 2,982,595 for the windows, so the cap of 120,000,000 takes about 145 s against a budget of 300 s, and the cap that fits with 20% to spare is 198,651,960. The cap is kept well below that, because the memory the expansion uses grows with the work too",
    "t": 0.97,
    "description": "50-site open Fermi-Hubbard chain (t_hop = 1, U = 2), on-site term U n_up n_down, Jordan-Wigner with the two spins of a site next to each other. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "The Hubbard chain at 100 qubits, at the evolution time of the 10-qubit family. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.2.0"
+   "scenario": "The Hubbard chain at 100 qubits, at the evolution time of the 10-qubit family. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.2.0",
+   "revised": "0.16.0"
   },
   {
    "id": "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3",
@@ -309,7 +328,7 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 120000000,
    "patch_windows": {
@@ -426,8 +445,31 @@
     -0.641007
    ],
    "description": "100-site Heisenberg ring (periodic boundaries) with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1], the committed field of the 100-qubit Heisenberg chain task. Its 397 terms come first, then the closing bond X0X99, Y0Y99, Z0Z99. Uncontrolled e^{-iHt}, t = 100. Checked by a provable error bound, not by simulation. This is the benchmark instance of Childs, Maslov, Nam, Ross and Su (arXiv:1711.10980, PNAS 2018) at n = 100, t = n and epsilon = 1e-3 in the spectral norm. Their provable figure for a fourth-order product formula, with their commutator bound and after their optimiser, is 1,010,829,937,718 T, an average over random fields where this task pins one draw (they report T-counts varying by under 1% between draws). No later provable T-count for this instance was found: Childs, Su, Tran, Wiebe and Zhu (arXiv:1912.08854), whose kind of bound the verifier uses, report Trotter step counts for the open chain, not T-counts. The board's baseline is far below the 2018 provable figure mainly because the verifier's bound is tighter, not because it compiles better: both are fourth-order Suzuki formulas with Ross-Selinger words. The paper's empirical counts, about 1.35 x 10^9 T for the fourth-order formula and 9.7 x 10^8 T for its best product formula, are below the board's baseline.",
-   "scenario": "The disordered Heisenberg ring of Childs et al. (PNAS 2018) as they cost it, at n = 100 and t = n, so that an entry's T-count can be set beside a published provable figure. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.4.0"
+   "scenario": "The disordered Heisenberg ring of Childs et al. (PNAS 2018) as they cost it, at n = 100 and t = n, so that an entry's T-count can be set beside a published provable figure. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.4.0",
+   "revised": "0.16.0"
+  },
+  {
+   "id": "lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "model": "ising_mixed_chain",
+   "system_qubits": 100,
+   "controlled": false,
+   "check": "bound",
+   "max_ancillas": 50,
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "patch_windows": {
+    "shape": "chain",
+    "width": 8
+   },
+   "caps_status": "max_work measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29), calibrate-caps run 52046495764, taking the slowest of its three runs: the cap of 120,000,000 takes about 140 s against a budget of 300 s, and the cap within the budget is 205,960,037. The cap is kept at the 120,000,000 of the other one-dimensional tasks with patch windows; the pilot's baselines take 13,202,169 and 13,404,915 units",
+   "t": 50,
+   "description": "Mixed-field Ising chain of Sun et al. (arXiv:2607.16116) at n = 100, open boundaries, as their Eq. S14 writes it: H = h_x sum_j X_j + h_z sum_j Z_j + J sum_j X_j X_(j+1), with J = 1, h_x = 0.8 and h_z = 0.9, site j on qubit j - 1. The 99 couplings come first, then the 100 X fields, then the 100 Z fields. Uncontrolled e^{-iHt}, t = n / 2 = 50, the paper's 1D time. Checked by a provable error bound, not by simulation, with the patch norm of the other one-dimensional tasks. The paper estimates a quantum-classical crossover for this instance (about 2 hours on about 3.7 x 10^5 physical qubits at p = 10^-3), but for an additive error of 0.1 or 0.01 on one observable from the state |0...0>, not epsilon = 1e-3 in the spectral norm on every state, and it gives no T-count, so no figure here compares with theirs. Its main text calls h_x the transverse field and h_z the longitudinal one, while in Eq. S14 h_x lies along the coupling; the task follows Eq. S14. The couplings and the X fields commute, and so do the Z fields, so a step has two groups, and a factor has one or two angles: word reuse is trivial, and the task ranks the formula, the step count and the precision.",
+   "scenario": "A non-integrable spin chain at 100 qubits and a long time, with the model, size and time of a published fault-tolerant crossover estimate. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.14.0",
+   "revised": "0.16.0"
   },
   {
    "id": "lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3",
@@ -437,14 +479,15 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 60000000,
    "caps_status": "not measured on this task's own terms: the cap of the two 0.2.0 tasks checked by a bound, which calibrate-caps run 51347543134 on the pinned ubuntu-24.04 runner (image 20261129.29) found the bound to reach in about 42 s, against a budget of 300 s",
    "t": 0.4,
    "description": "Transverse-field Ising model on an open 10 x 10 lattice, H = -J sum ZZ - g sum X with J = 1 and g = 3, site (r, c) on qubit 10r + c. The 180 ZZ couplings are listed in four colours of disjoint bonds, then the 100 X fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation. This is the problem class costed by Beverland et al. (arXiv:2211.07629), not their instance: the paper does not state J, g, t or the boundary, and its error budget is a failure probability that leaves out the Trotter error, so no figure here compares with theirs. Every rotation of a factor has one angle, so word reuse is trivial: the task ranks the formula, the step count and the precision.",
-   "scenario": "A two-dimensional lattice at 100 qubits, the problem class of published fault-tolerant estimates for quantum dynamics, near the critical field g = 3 and at the evolution time of the 100-qubit Heisenberg chain. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.4.0"
+   "scenario": "A two-dimensional lattice at 100 qubits, the problem class of published fault-tolerant estimates for quantum dynamics, near the critical field g = 3 and at the evolution time of the 100-qubit Heisenberg chain. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.4.0",
+   "revised": "0.16.0"
   },
   {
    "id": "lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3",
@@ -454,14 +497,15 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 60000000,
    "caps_status": "not measured on this task's own terms: the cap of the two 0.2.0 tasks checked by a bound, which calibrate-caps run 51347543134 on the pinned ubuntu-24.04 runner (image 20261129.29) found the bound to reach in about 42 s, against a budget of 300 s",
    "t": 0.97,
    "description": "Fermi-Hubbard model on an open 10 x 5 lattice of sites (t_hop = 1, U = 4), on-site term U n_up n_down, Jordan-Wigner in row-major site order with the two spins of a site next to each other: site (r, c) = 5r + c is on qubits 2(5r + c), spin up, and 2(5r + c) + 1, spin down. The 340 hopping terms are listed in four colours of disjoint bonds (between columns from an even column, from an odd column, then between rows from an even row, from an odd row), then the identity and the 150 on-site terms. A hop between rows carries a Jordan-Wigner string of 9 Z. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "The board's first two-dimensional fermionic lattice, at 100 qubits, with U / t_hop = 4, the lower edge of the range 4 < U/tau < 12 that Campbell (arXiv:2012.09238) names as hard, and at the evolution time of the 100-qubit Hubbard chain. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.5.0"
+   "scenario": "The board's first two-dimensional fermionic lattice, at 100 qubits, with U / t_hop = 4, the lower edge of the range 4 < U/tau < 12 that Campbell (arXiv:2012.09238) names as hard, and at the evolution time of the 100-qubit Hubbard chain. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.5.0",
+   "revised": "0.16.0"
   },
   {
    "id": "lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3",
@@ -471,14 +515,15 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 60000000,
    "caps_status": "not measured on this task's own terms: the cap of the two 0.2.0 tasks checked by a bound, which calibrate-caps run 51347543134 on the pinned ubuntu-24.04 runner (image 20261129.29) found the bound to reach in about 42 s, against a budget of 300 s",
    "t": 0.38,
    "description": "Staggered Schwinger model on 50 spatial sites (100 qubits, open ends, m = 0.5, g = 0.3, no background field), Jordan-Wigner, with the CP-symmetric electric interaction of the zero-charge sector truncated beyond one spatial site (Farrell et al., arXiv:2401.08044, Eq. 6), identity dropped. The 540 terms are the 198 hops (1/4)(XX + YY), those from an even qubit then those from an odd one, then the 100 Z terms, then the 242 ZZ terms, of range at most 3, in colours of disjoint pairs. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "The Hamiltonian that Farrell et al. evolve on 112 qubits, here on 100 and at t = 0.38, the spectral rule on the 10-qubit member of the same model (5 spatial sites, the odd-L form of their appendix), shorter than the paper's first time of 1. The truncation is part of the task. It was derived for the zero-charge sector, but the operator is certified on the full space. No fault-tolerant count is published for this model. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.5.0"
+   "scenario": "The Hamiltonian that Farrell et al. evolve on 112 qubits, here on 100 and at t = 0.38, the spectral rule on the 10-qubit member of the same model (5 spatial sites, the odd-L form of their appendix), shorter than the paper's first time of 1. The truncation is part of the task. It was derived for the zero-charge sector, but the operator is certified on the full space. No fault-tolerant count is published for this model. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.5.0",
+   "revised": "0.16.0"
   },
   {
    "id": "lattice-evolution.hubbard-honeycomb-100q-t0.97-eps1e-3",
@@ -488,14 +533,15 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 60000000,
    "caps_status": "not measured on this task's own terms: the cap of the two 0.2.0 tasks checked by a bound, which calibrate-caps run 51347543134 on the pinned ubuntu-24.04 runner (image 20261129.29) found the bound to reach in about 42 s, against a budget of 300 s",
    "t": 0.97,
    "description": "Fermi-Hubbard model on an open honeycomb lattice of 50 sites (t_hop = 1, U = 4), on-site term U n_up n_down, drawn as a brick wall: the sites of a 10 x 5 grid, with every bond between columns, and a bond between (r, c) and (r + 1, c) only where r + c is even, 63 bonds in all. Jordan-Wigner in row-major site order with the two spins of a site next to each other: site (r, c) = 5r + c is on qubits 2(5r + c), spin up, and 2(5r + c) + 1, spin down. The 252 hopping terms are listed in three colours of disjoint bonds (between columns with r + c even, with r + c odd, then between rows), each colour in layers of disjoint strings, then the identity and the 150 on-site terms. A hop between rows carries a Jordan-Wigner string of 9 Z. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "Electrons on the lattice of graphene, at 100 qubits: the hexagonal Hubbard model that Bay-Smidt et al. (arXiv:2501.10314) cost for phase estimation, here with open boundaries and 50 sites where theirs is periodic, and with the U / t_hop = 4 of their resource plots. Their counts are for an energy, with another measure of error, so they do not compare. The evolution time is that of the 100-qubit Hubbard chain. The terms are a subset of those of the 10 x 5 lattice at the same coupling, and the bound takes about a third of the work, which leaves room for formulas with more factors. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.6.0"
+   "scenario": "Electrons on the lattice of graphene, at 100 qubits: the hexagonal Hubbard model that Bay-Smidt et al. (arXiv:2501.10314) cost for phase estimation, here with open boundaries and 50 sites where theirs is periodic, and with the U / t_hop = 4 of their resource plots. Their counts are for an energy, with another measure of error, so they do not compare. The evolution time is that of the 100-qubit Hubbard chain. The terms are a subset of those of the 10 x 5 lattice at the same coupling, and the bound takes about a third of the work, which leaves room for formulas with more factors. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.6.0",
+   "revised": "0.16.0"
   },
   {
    "id": "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3",
@@ -507,15 +553,16 @@
    "max_ancillas": 2,
    "max_gates": 400000,
    "max_dense_ops": [
-    4600,
-    1900,
-    730
+    4550,
+    1560,
+    650
    ],
-   "caps_status": "not measured on this task: the caps of the 0.3.0 task on stretched N2, which has the same 10 target qubits and 2 ancillas. They were measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps runs 51576655810, 51579293643 and 51579314136), whose worst-case circuits depend on the width and the gate cap and not on the Hamiltonian's structure",
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 4,555 fit, cap 4,550; with 1 ancilla 1,562 fit, cap 1,560; with 2 ancillas 659 fit, cap 650, measured on this task's own terms",
    "t": 0.48,
    "scenario": "One block of a Trotterized ground-state energy estimate for linear BeH2 with both bonds stretched to 2.0 A, a weakly correlated active space (FCI - HF about -35 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 2.1 mHa, a little above chemical accuracy. The best circuits known when the task was added take a single step of a second-order formula, so the ranking rests on how that step is ordered, grouped and synthesised, not on the number of steps.",
    "description": "Linear BeH2 with both bonds stretched to 2.0 A, STO-3G, Be 1s frozen, (4e, 5o) active space of every valence orbital but the highest, with the degenerate pi pair whole, Jordan-Wigner, uncontrolled e^{-iHt}. The orbitals are those of the lowest closed-shell RHF solution found that keeps D2h; it is unstable towards UHF, as stretched bonds are.",
-   "suite_version": "0.7.0"
+   "suite_version": "0.7.0",
+   "revised": "0.13.0"
   },
   {
    "id": "lattice-evolution.heisenberg-6x6-36q-t0.4-eps1e-3",
@@ -574,8 +621,9 @@
     -0.888948
    ],
    "description": "Heisenberg model on an open 6 x 6 lattice with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1], committed as data, site (r, c) on qubit 6r + c. The 180 couplings are listed in four colours of disjoint bonds (between columns from an even column, from an odd column, then between rows from an even row, from an odd row), each bond as XX, YY and ZZ, then the 36 Z fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "The disordered Heisenberg model on a square lattice, the class studied by Decker et al. (arXiv:2106.12861), and not their instance: they study eigenstates, and locate the localized regime at much stronger disorder than here. Yoshioka et al. (arXiv:2210.14109) cost a frustrated relative without a field on 6 x 6 sites, for a ground-state energy, so no figure here compares with theirs. The couplings, the field's range, the time and the error are those of the 100-qubit Heisenberg chain, so that the lattice can be set beside it. 36 qubits are past the limit of the exact check, which needs the whole unitary, but not past every classical simulation of a single state. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
-   "suite_version": "0.7.0"
+   "scenario": "The disordered Heisenberg model on a square lattice, the class studied by Decker et al. (arXiv:2106.12861), and not their instance: they study eigenstates, and locate the localized regime at much stronger disorder than here. Yoshioka et al. (arXiv:2210.14109) cost a frustrated relative without a field on 6 x 6 sites, for a ground-state energy, so no figure here compares with theirs. The couplings, the field's range, the time and the error are those of the 100-qubit Heisenberg chain, so that the lattice can be set beside it. 36 qubits are past the limit of the exact check, which needs the whole unitary, but not past every classical simulation of a single state. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.7.0",
+   "revised": "0.16.0"
   },
   {
    "id": "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3-mixed",
@@ -586,14 +634,21 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 5480,
+   "max_dense_ops": [
+    5480,
+    5480,
+    5480,
+    5480,
+    4740
+   ],
    "t": 0.62,
    "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3: One block of a Trotterized ground-state energy estimate (phase estimation, or a Krylov or filter method) for the linear H4 chain at 1.0 A, a moderately correlated test system (FCI - HF about 68 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 1.6 mHa, chemical accuracy.",
    "description": "Mixed-unitary variant of molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3: the same Hamiltonian, time, epsilon, ancilla cap and gate cap, a dense-op cap of its own (5,480, calibrated for circuits with mixtures, against 6,000), and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. Linear H4 chain (spacing 1.0 A), STO-3G, all 4 orbitals active, Jordan-Wigner, uncontrolled e^{-iHt}.",
    "suite_version": "0.9.0",
+   "revised": "0.13.0",
    "mixtures": true,
    "mixed_variant_of": "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3",
-   "caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner, calibrate-caps runs 51946016201, 51950515949 and 51952775540: with the 400000-gate cap, the dense-op cap that fits 60 s with the mixtures' cost counted is 6,854, 7,678 and 7,858; the cap is 80% of the slowest, rounded down to 5,480. Every letter of every element of a mixture counts towards the gate cap, and a run with a mixture counts as a dense op. The unitary parent keeps its cap of 6,000"
+   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 94,407 fit, cap 5,480; with 1 ancilla 50,913 fit, cap 5,480; with 2 ancillas 26,406 fit, cap 5,480; with 3 ancillas 13,970 fit, cap 5,480; with 4 ancillas 5,325 fit, cap 4,740, with the mixtures' cost counted. The caps for 0 to 3 ancillas keep 5,480, which fits; with 4, the cap is held at the parent's 4,740, since a mixture only adds work to a dense op"
   },
   {
    "id": "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3-mixed",
@@ -603,7 +658,7 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 120000000,
    "patch_windows": {
@@ -720,8 +775,9 @@
     -0.641007
    ],
    "description": "Mixed-unitary variant of lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3: the same Hamiltonian, time, epsilon and caps, and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. 100-site open Heisenberg chain with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1], committed as data. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3: The disordered Heisenberg chain of Childs et al. (PNAS 2018) at a size no classical computer simulates exactly, at the evolution time of the 10-qubit family. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3: The disordered Heisenberg chain of Childs et al. (PNAS 2018) at a size no classical computer simulates exactly, at the evolution time of the 10-qubit family. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
    "suite_version": "0.9.0",
+   "revised": "0.16.0",
    "mixtures": true,
    "mixed_variant_of": "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3"
   },
@@ -733,7 +789,7 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 120000000,
    "patch_windows": {
@@ -743,8 +799,9 @@
    "caps_status": "max_work set for the patch norm of suite 0.11.0, whose windows count towards it: measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1), calibrate-caps run 52012419307, taking the slowest of its three runs: 831,343 units/s for the expansion and 3,031,243 for the windows, so the cap of 120,000,000 takes about 154 s against a budget of 300 s, and the cap that fits with 20% to spare is 193,329,135. The cap is kept well below that, because the memory the expansion uses grows with the work too; the mixtures' cost at the size cap of the formula file is included",
    "t": 0.97,
    "description": "Mixed-unitary variant of lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3: the same Hamiltonian, time, epsilon and caps, and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. 50-site open Fermi-Hubbard chain (t_hop = 1, U = 2), on-site term U n_up n_down, Jordan-Wigner with the two spins of a site next to each other. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3: The Hubbard chain at 100 qubits, at the evolution time of the 10-qubit family. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3: The Hubbard chain at 100 qubits, at the evolution time of the 10-qubit family. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
    "suite_version": "0.9.0",
+   "revised": "0.16.0",
    "mixtures": true,
    "mixed_variant_of": "lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3"
   },
@@ -756,7 +813,7 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 120000000,
    "patch_windows": {
@@ -873,8 +930,9 @@
     -0.641007
    ],
    "description": "Mixed-unitary variant of lattice-evolution.heisenberg-ring-100q-t100-eps1e-3: the same Hamiltonian, time, epsilon and caps, and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. 100-site Heisenberg ring (periodic boundaries) with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1], the committed field of the 100-qubit Heisenberg chain task. Its 397 terms come first, then the closing bond X0X99, Y0Y99, Z0Z99. Uncontrolled e^{-iHt}, t = 100. Checked by a provable error bound, not by simulation. This is the benchmark instance of Childs, Maslov, Nam, Ross and Su (arXiv:1711.10980, PNAS 2018) at n = 100, t = n and epsilon = 1e-3 in the spectral norm. Their provable figure for a fourth-order product formula, with their commutator bound and after their optimiser, is 1,010,829,937,718 T, an average over random fields where this task pins one draw (they report T-counts varying by under 1% between draws). No later provable T-count for this instance was found: Childs, Su, Tran, Wiebe and Zhu (arXiv:1912.08854), whose kind of bound the verifier uses, report Trotter step counts for the open chain, not T-counts. The board's baseline is far below the 2018 provable figure mainly because the verifier's bound is tighter, not because it compiles better: both are fourth-order Suzuki formulas with Ross-Selinger words. The paper's empirical counts, about 1.35 x 10^9 T for the fourth-order formula and 9.7 x 10^8 T for its best product formula, are below the board's baseline.",
-   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.heisenberg-ring-100q-t100-eps1e-3: The disordered Heisenberg ring of Childs et al. (PNAS 2018) as they cost it, at n = 100 and t = n, so that an entry's T-count can be set beside a published provable figure. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.heisenberg-ring-100q-t100-eps1e-3: The disordered Heisenberg ring of Childs et al. (PNAS 2018) as they cost it, at n = 100 and t = n, so that an entry's T-count can be set beside a published provable figure. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
    "suite_version": "0.9.0",
+   "revised": "0.16.0",
    "mixtures": true,
    "mixed_variant_of": "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3"
   },
@@ -886,14 +944,15 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 60000000,
    "caps_status": "the caps of lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3; measured with the mixtures' cost at the size cap of the formula file by calibrate_caps.py on the pinned ubuntu-24.04 runner, calibrate-caps runs 51946016201, 51950515949 and 51952775540: 44 to 78 s at the work cap, against a budget of 300 s",
    "t": 0.4,
    "description": "Mixed-unitary variant of lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3: the same Hamiltonian, time, epsilon and caps, and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. Transverse-field Ising model on an open 10 x 10 lattice, H = -J sum ZZ - g sum X with J = 1 and g = 3, site (r, c) on qubit 10r + c. The 180 ZZ couplings are listed in four colours of disjoint bonds, then the 100 X fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation. This is the problem class costed by Beverland et al. (arXiv:2211.07629), not their instance: the paper does not state J, g, t or the boundary, and its error budget is a failure probability that leaves out the Trotter error, so no figure here compares with theirs. Every rotation of a factor has one angle, so word reuse is trivial: the task ranks the formula, the step count and the precision.",
-   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3: A two-dimensional lattice at 100 qubits, the problem class of published fault-tolerant estimates for quantum dynamics, near the critical field g = 3 and at the evolution time of the 100-qubit Heisenberg chain. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3: A two-dimensional lattice at 100 qubits, the problem class of published fault-tolerant estimates for quantum dynamics, near the critical field g = 3 and at the evolution time of the 100-qubit Heisenberg chain. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
    "suite_version": "0.9.0",
+   "revised": "0.16.0",
    "mixtures": true,
    "mixed_variant_of": "lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3"
   },
@@ -905,14 +964,15 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 60000000,
    "caps_status": "the caps of lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3; measured with the mixtures' cost at the size cap of the formula file by calibrate_caps.py on the pinned ubuntu-24.04 runner, calibrate-caps runs 51946016201, 51950515949 and 51952775540: 44 to 78 s at the work cap, against a budget of 300 s",
    "t": 0.97,
    "description": "Mixed-unitary variant of lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3: the same Hamiltonian, time, epsilon and caps, and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. Fermi-Hubbard model on an open 10 x 5 lattice of sites (t_hop = 1, U = 4), on-site term U n_up n_down, Jordan-Wigner in row-major site order with the two spins of a site next to each other: site (r, c) = 5r + c is on qubits 2(5r + c), spin up, and 2(5r + c) + 1, spin down. The 340 hopping terms are listed in four colours of disjoint bonds (between columns from an even column, from an odd column, then between rows from an even row, from an odd row), then the identity and the 150 on-site terms. A hop between rows carries a Jordan-Wigner string of 9 Z. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3: The board's first two-dimensional fermionic lattice, at 100 qubits, with U / t_hop = 4, the lower edge of the range 4 < U/tau < 12 that Campbell (arXiv:2012.09238) names as hard, and at the evolution time of the 100-qubit Hubbard chain. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3: The board's first two-dimensional fermionic lattice, at 100 qubits, with U / t_hop = 4, the lower edge of the range 4 < U/tau < 12 that Campbell (arXiv:2012.09238) names as hard, and at the evolution time of the 100-qubit Hubbard chain. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
    "suite_version": "0.9.0",
+   "revised": "0.16.0",
    "mixtures": true,
    "mixed_variant_of": "lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3"
   },
@@ -924,20 +984,41 @@
    "system_qubits": 100,
    "controlled": false,
    "check": "bound",
-   "max_ancillas": 0,
+   "max_ancillas": 50,
    "max_terms": 20000,
    "max_work": 60000000,
    "caps_status": "the caps of lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3; measured with the mixtures' cost at the size cap of the formula file by calibrate_caps.py on the pinned ubuntu-24.04 runner, calibrate-caps runs 51946016201, 51950515949 and 51952775540: 44 to 78 s at the work cap, against a budget of 300 s",
    "t": 0.38,
    "description": "Mixed-unitary variant of lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3: the same Hamiltonian, time, epsilon and caps, and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. Staggered Schwinger model on 50 spatial sites (100 qubits, open ends, m = 0.5, g = 0.3, no background field), Jordan-Wigner, with the CP-symmetric electric interaction of the zero-charge sector truncated beyond one spatial site (Farrell et al., arXiv:2401.08044, Eq. 6), identity dropped. The 540 terms are the 198 hops (1/4)(XX + YY), those from an even qubit then those from an odd one, then the 100 Z terms, then the 242 ZZ terms, of range at most 3, in colours of disjoint pairs. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3: The Hamiltonian that Farrell et al. evolve on 112 qubits, here on 100 and at t = 0.38, the spectral rule on the 10-qubit member of the same model (5 spatial sites, the odd-L form of their appendix), shorter than the paper's first time of 1. The truncation is part of the task. It was derived for the zero-charge sector, but the operator is certified on the full space. No fault-tolerant count is published for this model. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3: The Hamiltonian that Farrell et al. evolve on 112 qubits, here on 100 and at t = 0.38, the spectral rule on the 10-qubit member of the same model (5 spatial sites, the odd-L form of their appendix), shorter than the paper's first time of 1. The truncation is part of the task. It was derived for the zero-charge sector, but the operator is certified on the full space. No fault-tolerant count is published for this model. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
    "suite_version": "0.9.0",
+   "revised": "0.16.0",
    "mixtures": true,
    "mixed_variant_of": "lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3"
+  },
+  {
+   "id": "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "model": "driven_heisenberg_chain",
+   "system_qubits": 8,
+   "controlled": false,
+   "max_ancillas": 0,
+   "max_gates": 400000,
+   "max_dense_ops": 100000,
+   "t": 8.0,
+   "integrator": {
+    "steps": 16,
+    "degree": 24,
+    "order": 48
+   },
+   "description": "8-site open Heisenberg chain under a Z drive, Eq. 34 of Casares, Shokrian Zini and Arrazola (arXiv:2403.13889): H(t) = (1/32) [sum_i (X_i X_i+1 + Y_i Y_i+1 + Z_i Z_i+1) + sum_i cos(phi_i + omega_i t) Z_i], with phi_i = 2 pi i / 8 and omega_i = 1 + i / 7. Uncontrolled; the target is the time-ordered exponential from t = 0 to 8, not e^{-iHt}.",
+   "scenario": "A driven spin chain, the benchmark of commutator-free quasi-Magnus operators against time-dependent product formulas. The time is T = n, as in the paper's Fig. 4, so the drive runs through 1.3 to 2.5 periods; the spectral rule does not apply to a Hamiltonian that changes with time.",
+   "suite_version": "0.15.0"
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "db4a91b6b49691dbe0559c55ad48dbb7b100d5218ea29b4285be17e9db051913",
+ "tasks_manifest_sha256": "c9c70705128374e3db1581abdeb2291936f30d203d0c56e2f1eda832169b004e",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -989,6 +1070,8 @@
   "baseline-hubbard-chain-suzuki4-even-odd-hopping-parallel",
   "baseline-hubbard-honeycomb-100q-bm4-certified",
   "baseline-hubbard-honeycomb-100q-suzuki4-certified",
+  "baseline-ising-mixed-chain-100q-bm4-certified",
+  "baseline-ising-mixed-chain-100q-suzuki4-certified",
   "baseline-lih-8q-ancilla-fanout",
   "baseline-lih-8q-commuting-groups",
   "baseline-n2-stretched-10q-layered",
@@ -999,7 +1082,9 @@
   "baseline-schwinger-truncated-100q-bm4-certified-mixed",
   "baseline-schwinger-truncated-100q-suzuki4-certified",
   "baseline-tfim-10x10-100q-suzuki4-certified",
-  "baseline-tfim-10x10-100q-suzuki4-certified-mixed"
+  "baseline-tfim-10x10-100q-suzuki4-certified-mixed",
+  "baseline-driven-heisenberg-chain-8q-td-suzuki2-pauli-type",
+  "baseline-driven-heisenberg-chain-8q-td-suzuki4-pauli-type"
  ],
  "baselines_status": "the only submission ids that are baselines; a submission's \"baseline\" flag must agree with this list",
  "evolution_time_rule": "t = pi / (lambda_max - lambda_min) of the task Hamiltonian on the full qubit space, rounded to two significant figures",
@@ -1023,6 +1108,7 @@
   "peephole-optimization": "local circuit rewrites after synthesis",
   "t-optimization": "T-count or T-depth reduction by a circuit optimizer",
   "search": "a search over circuits or recipes guided by the verifier",
+  "time-quadrature": "for a Hamiltonian that changes with time: where and how its time dependence is sampled or integrated, such as midpoints, Gauss nodes, Magnus or commutator-free quasi-Magnus operators",
   "other": "anything the other tags do not describe; say what in method.name"
  },
  "method_tags_status": "tags are filters, never ranked; a submission's method.tags must come from this list",
@@ -1032,8 +1118,9 @@
    "track": "lattice-evolution",
    "role": "scored",
    "status": "open",
-   "dense_op_caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 51172424245): the 10-qubit caps, for 0, 1 and 2 ancillas, are about 20% below the lowest measured value and rounded down; the caps at smaller sizes are far below theirs",
+   "dense_op_caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. The 10-qubit members share one cap per ancilla count, the lowest of theirs: with 0 ancillas 4,484 fit, cap 4,480; with 1 ancilla 1,543 fit, cap 1,540; with 2 ancillas 644 fit, cap 760. With 2 ancillas, 644 fit but the cap is held at 760, since the 2-ancilla baselines take 754 dense ops: the worst case takes up to 67 s in the slowest run. The caps at smaller sizes are far below theirs",
    "suite_version": "0.2.0",
+   "revised": "0.13.0",
    "model": "heisenberg_chain",
    "t": 0.4,
    "description": "Open Heisenberg chain with a disordered Z field, at one evolution time for every size. Three pinned fields at each scored size.",
@@ -1162,9 +1249,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4480,
+      1540,
+      760
      ],
      "field_seed": [
       2018,
@@ -1192,9 +1279,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4480,
+      1540,
+      760
      ],
      "field_seed": [
       2018,
@@ -1222,9 +1309,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4480,
+      1540,
+      760
      ],
      "field_seed": [
       2018,
@@ -1251,8 +1338,9 @@
    "track": "lattice-evolution",
    "role": "scored",
    "status": "open",
-   "dense_op_caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 51172424245): the 10-qubit caps, for 0, 1 and 2 ancillas, are about 20% below the lowest measured value and rounded down; the caps at smaller sizes are far below theirs",
+   "dense_op_caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. The 10-qubit members share one cap per ancilla count, the lowest of theirs: with 0 ancillas 4,644 fit, cap 4,640; with 1 ancilla 1,535 fit, cap 1,530; with 2 ancillas 630 fit, cap 980. With 2 ancillas, 630 fit but the cap is held at 980, since the 2-ancilla baseline takes 975 dense ops: the worst case takes up to 82 s in the slowest run. The caps at smaller sizes are far below theirs",
    "suite_version": "0.2.0",
+   "revised": "0.13.0",
    "model": "hubbard_chain",
    "t": 0.97,
    "description": "Open Fermi-Hubbard chain (t_hop = 1, U = 2), at one evolution time for every size.",
@@ -1294,9 +1382,9 @@
      "max_ancillas": 2,
      "max_gates": 400000,
      "max_dense_ops": [
-      5800,
-      2300,
-      1100
+      4640,
+      1530,
+      980
      ]
     }
    ]
@@ -1306,8 +1394,9 @@
    "track": "lattice-evolution",
    "role": "scored",
    "status": "open",
-   "dense_op_caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner in calibrate-caps runs 51939479306, 51942265658 and 51942276895, taking the slowest run for each 10-qubit member: the dense-op caps that fit were at least 5,819 with 0 ancillas, 1,756 with 1 and 727 with 2. The 10-qubit caps are 4,600 with 0 ancillas (under 80% of 5,819) and 1,450 with 1 (17% under 1,756, so that the 1-ancilla baselines, at up to 1,443 dense ops, fit), and the 10-qubit members take at most 1 ancilla, since 80% of 727 leaves no room for a known method with 2; the caps at smaller sizes, with 2 ancillas, are far below theirs",
+   "dense_op_caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51939479306, 51942265658, 51942276895, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. The 10-qubit members share one cap per ancilla count, the lowest of theirs: with 0 ancillas 4,198 fit, cap 4,190; with 1 ancilla 1,486 fit, cap 1,450. The caps at smaller sizes are far below theirs",
    "suite_version": "0.10.0",
+   "revised": "0.13.0",
    "model": "hubbard_chain_couplings",
    "t": 0.97,
    "description": "Open Fermi-Hubbard chain (t_hop = 1) at three couplings, U = 2, 4 and 6, at one evolution time for every size. One member per coupling at each size.",
@@ -1412,7 +1501,7 @@
      "max_ancillas": 1,
      "max_gates": 400000,
      "max_dense_ops": [
-      4600,
+      4190,
       1450
      ],
      "U": 2
@@ -1425,7 +1514,7 @@
      "max_ancillas": 1,
      "max_gates": 400000,
      "max_dense_ops": [
-      4600,
+      4190,
       1450
      ],
      "U": 4
@@ -1438,7 +1527,7 @@
      "max_ancillas": 1,
      "max_gates": 400000,
      "max_dense_ops": [
-      4600,
+      4190,
       1450
      ],
      "U": 6

@@ -85,6 +85,14 @@ BACKGROUND = {
         _HEISENBERG + " This ring of 100 spins at t = n is the instance they costed, so an entry here can be set beside a "
         "published T-count.",
         time="t = {t} = n, the time of the instance of [[childs2018toward|Childs et al.]], 250 times that of the open chain."),
+    "driven-heisenberg": Background(
+        "A field that oscillates in time makes the Hamiltonian time-dependent, and its evolution a time-ordered exponential. "
+        "[[casares2024quantum|Casares et al.]] took this driven chain, their Eq. 34, as the benchmark of commutator-free "
+        "quasi-Magnus operators [[alvermann2011high]], and found them up to ten times cheaper in exponentials than the "
+        "time-dependent Suzuki formulas of [[wiebe2010higher|Wiebe et al.]]. They leave the phases and frequencies of the field "
+        "free; this task pins its own.",
+        time="t = {t} = n, the time of the comparison in Fig. 4 of [[casares2024quantum|Casares et al.]]: the field on each "
+             "spin swings through 1.3 to 2.5 periods."),
     "heisenberg-grid": Background(
         "Layers of spins coupled to their neighbours are the simplest model of a layered magnet. In a random field, the 2D "
         "lattice is where many-body localization is least understood, studied by [[decker2022many|Decker et al.]], and "
@@ -94,6 +102,12 @@ BACKGROUND = {
         "critical field has been located by quantum Monte Carlo [[blote2002cluster]], and g = 3 is near it. "
         "[[beverland2022assessing|Beverland et al.]] take a 2D model of this kind with 100 spins as one of three applications for assessing "
         "what practical quantum advantage needs."),
+    "ising-mixed": Background(
+        "The Ising chain in a field with both a transverse and a longitudinal part is the standard non-integrable spin "
+        "chain: it thermalises, and it builds up entanglement fast, which limits tensor-network simulation. "
+        "[[sun2026quantum|Sun et al.]] place a quantum-classical crossover for its dynamics at about 100 sites, and this is "
+        "their chain, couplings and time.",
+        time="t = {t} = n / 2, the 1D time of [[sun2026quantum|Sun et al.]]"),
     "schwinger": Background(
         "The Schwinger model [[schwinger1962gauge]], quantum electrodynamics in one dimension, is the standard first test of "
         "simulating gauge theories, set on a lattice in the Hamiltonian form of [[kogut1975hamiltonian|Kogut and Susskind]]. "
@@ -108,8 +122,8 @@ KINDS = (
     ("h2_", "h2"), ("h4_chain", "h4"), ("lih_", "lih"), ("n2_", "n2"), ("beh2_", "beh2"),
     ("hubbard_2x2", "hubbard-small"), ("hubbard_1x4", "hubbard-small"), ("hubbard_chain", "hubbard-chain"),
     ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard", "hubbard"),
-    ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
-    ("tfim", "tfim"), ("schwinger", "schwinger"),
+    ("driven_heisenberg", "driven-heisenberg"), ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
+    ("tfim", "tfim"), ("ising_mixed", "ising-mixed"), ("schwinger", "schwinger"),
 )
 
 CHEMICAL_ACCURACY = 1.6  # mHa, about 1 kcal/mol
@@ -251,6 +265,9 @@ def variant_text(tasks, family):
                    "use turns the coherent error of synthesis into an incoherent one [[hastings2017turning]], quadratically "
                    "smaller in the diamond norm [[campbell2017shorter]], so words can be shorter for the same guarantee. Its "
                    "frontier is its own, so that the two kinds of entry are never ranked together.")
+    if task.get("target") == "time-ordered":
+        out.append("The target is not e<sup>&minus;iHt</sup> but the time-ordered exponential, so where a step samples H in "
+                   "time is part of the method, beside the formula and the words.")
     if task["controlled"]:
         out.append("Phase estimation [[kitaev1995quantum]] [[abrams1999quantum]] runs the evolution behind a control qubit, "
                    "so this task asks for that step itself. The identity term's phase then counts, and every controlled "

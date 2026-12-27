@@ -14,6 +14,7 @@ import build_suite
 import certified
 import frontier
 import hostile
+import layout
 import verify
 from hamiltonian import hamiltonian_matrix
 
@@ -21,8 +22,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUITE_DIR = ROOT / "suite"
 SUITE = json.loads((SUITE_DIR / "suite.json").read_text())
 # Tasks whose unitary is simulated. The others are checked by a bound (tests/test_certified.py).
-SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound"]
-BOUND = {t["id"] for t in SUITE["tasks"]} - {t["id"] for t in SIMULATED}
+# A driven task (verify/time_ordered.py) is simulated too, but has no e^{-iHt}: tests/test_time_ordered.py covers it.
+DRIVEN = {t["id"] for t in SUITE["tasks"] if "integrator" in t}  # the task file says "target": "time-ordered"
+SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound" and t["id"] not in DRIVEN]
+BOUND = {t["id"] for t in SUITE["tasks"] if t.get("check") == "bound"}
 SMOKE = hostile.SMOKE
 BASELINE_DIRS = sorted(d for d in (ROOT / "submissions").glob("*/")
                        if (d / "submission.json").is_file()
@@ -102,7 +105,13 @@ def test_manifest_integrity_reference_check_and_identity_floor():
         task, _ = verify.load_task(tid)
         assert task["id"] == tid
         if tid in BOUND:
-            assert task["max_ancillas"] == 0 and task["max_terms"] > 0 and task["max_work"] > 0
+            # Ancillas only for the local blocks of verify/certified.py: 50 at 100 qubits (suite 0.16.0), none at 36.
+            assert task["max_ancillas"] == (50 if task["target_qubits"] == 100 else 0)
+            assert task["max_terms"] > 0 and task["max_work"] > 0
+            continue
+        if tid in DRIVEN:
+            assert meta["target_error_bound"] == task["target_error_bound"] <= SUITE["numerical_margin"]["floor"] / 10
+            assert task["identity_circuit_error"] >= floor
             continue
         assert meta["expm_vs_eigh_below"] == (1e-11 if tid in members else 1e-12)
         assert 10 * meta["expm_vs_eigh_below"] <= SUITE["numerical_margin"]["floor"]
@@ -522,8 +531,9 @@ def test_submission_directory_names_are_restricted(tmp_path, valid_h2_circuit, b
 
 
 def _bumped_version(old):
-    """A version distinct from old whatever old is, so the test outlives any real bump or freeze."""
-    return f"{old}.next"
+    """The next minor version after old, whatever old is, so the test outlives any real bump or freeze."""
+    major, minor, _, _, _ = layout.version_key(old)
+    return f"{major}.{minor + 1}.0"
 
 
 def test_compatible_suite_version_handling(tmp_path, valid_h2_circuit, monkeypatch):
@@ -534,13 +544,16 @@ def test_compatible_suite_version_handling(tmp_path, valid_h2_circuit, monkeypat
     c = valid_h2_circuit
     text = verify.dumps_circuit(c["task_id"], c["n_qubits"], c["gates"])
 
-    # Historical submission recorded under a compatible prior suite version.
-    old_env = valid_envelope("old-entry", c, text)
+    # A submission naming a prior accepted version: merged, and new too, since a bump no longer
+    # invalidates open submission pull requests (CONTRIBUTING.md, "Suite versions").
+    old_env = {**valid_envelope("old-entry", c, text), "training_regime": "general"}
     old_dir = write_submission(tmp_path, "old-entry", c,
                                envelope_bytes=(json.dumps(old_env, indent=1) + "\n").encode())
     assert verify.verify_submission_dir(old_dir)["passed"]
-    strict = verify.verify_submission_dir(old_dir, require_current_version=True)
-    assert not strict["passed"] and "challenge_version" in strict["reason"]
+    new = verify.verify_submission_dir(old_dir, new_entry=True)
+    assert new["passed"], new["reason"]
+    # The receipt records the task file it was verified on, whatever version the entry names.
+    assert new["task_sha256"] == verify.task_sha256(c["task_id"]) and new["suite_version"] == new_version
 
     # Mismatched challenge_version vs task_ids suffix is always rejected.
     mismatch_env = {**old_env, "submission_id": "mismatch-entry", "challenge_version": new_version}
@@ -559,10 +572,62 @@ def test_compatible_suite_version_handling(tmp_path, valid_h2_circuit, monkeypat
     assert not unknown["passed"] and "challenge_version" in unknown["reason"]
 
 
+def test_a_new_entry_may_not_name_a_version_older_than_its_task_file(tmp_path, valid_h2_circuit, monkeypatch):
+    """The bump that changes a task's file records it as `revised`: a new entry naming an older version is refused."""
+    old_version = SUITE["version"]
+    new_version = _bumped_version(old_version)
+    c = valid_h2_circuit
+    revised = {**SUITE, "version": new_version, "compatible_versions": [old_version],
+               "tasks": [{**t, "revised": new_version} if t["id"] == c["task_id"] else t for t in SUITE["tasks"]]}
+    monkeypatch.setattr(verify, "load_suite", lambda: revised)
+    text = verify.dumps_circuit(c["task_id"], c["n_qubits"], c["gates"])
+    env = {**valid_envelope("old-entry", c, text), "training_regime": "general"}
+    d = write_submission(tmp_path, "old-entry", c, envelope_bytes=(json.dumps(env, indent=1) + "\n").encode())
+    refused = verify.verify_submission_dir(d, new_entry=True)
+    assert not refused["passed"] and f"older than {c['task_id']}'s task file" in refused["reason"]
+    assert verify.verify_submission_dir(d)["passed"]  # a merged entry keeps the version it was made at
+    env = {**env, "submission_id": "new-entry", "challenge_version": new_version,
+           "task_ids": [f"{c['task_id']}@{new_version}"]}
+    d = write_submission(tmp_path, "new-entry", c, envelope_bytes=(json.dumps(env, indent=1) + "\n").encode())
+    assert verify.verify_submission_dir(d, new_entry=True)["passed"]
+
+
+def test_a_new_entry_may_not_name_a_version_before_its_task_was_added(tmp_path, valid_h2_circuit, monkeypatch):
+    c = valid_h2_circuit
+    later = _bumped_version(SUITE["version"])
+    suite = {**SUITE, "version": _bumped_version(later), "compatible_versions": [SUITE["version"], later],
+             "tasks": [{**t, "suite_version": later} if t["id"] == c["task_id"] else t for t in SUITE["tasks"]]}
+    monkeypatch.setattr(verify, "load_suite", lambda: suite)
+    text = verify.dumps_circuit(c["task_id"], c["n_qubits"], c["gates"])
+    env = {**valid_envelope("early-entry", c, text), "training_regime": "general"}
+    d = write_submission(tmp_path, "early-entry", c, envelope_bytes=(json.dumps(env, indent=1) + "\n").encode())
+    assert "older than" in verify.verify_submission_dir(d, new_entry=True)["reason"]
+
+
 def test_committed_suite_compatible_versions_are_well_formed():
     versions = verify.accepted_suite_versions(SUITE)
     assert versions[0] == SUITE["version"]
-    assert verify.accepted_suite_versions(SUITE, require_current=True) == (SUITE["version"],)
+    # Every accepted version, and every version a task or family records, is a version: the floor compares them.
+    keys = {v: layout.version_key(v) for v in versions}
+    for entry in [*SUITE["tasks"], *SUITE["families"]]:
+        assert entry["suite_version"] in keys, entry["id"]
+        assert keys[layout.entry_floor(entry)] >= keys[entry["suite_version"]], entry["id"]
+        assert keys[layout.entry_floor(entry)] <= keys[SUITE["version"]], entry["id"]
+
+
+@pytest.mark.parametrize("v, ok", [("0.1.0", True), ("0.1.0-draft", True), ("10.20.30", True), ("0.15", False),
+                                   ("0.15.0.next", False), ("v0.1.0", False), ("01.0.0", False), (None, False)])
+def test_version_key_reads_only_suite_versions(v, ok):
+    if ok:
+        layout.version_key(v)
+    else:
+        with pytest.raises(ValueError):
+            layout.version_key(v)
+
+
+def test_version_key_orders_a_pre_release_before_its_release_and_minors_numerically():
+    order = ["0.1.0-draft", "0.1.0", "0.2.0", "0.9.0", "0.10.0", "0.15.0", "1.0.0-draft", "1.0.0"]
+    assert sorted(reversed(order), key=layout.version_key) == order
 
 
 def test_accepted_suite_versions_lists_current_first_without_repeats():
@@ -577,9 +642,6 @@ def test_malformed_compatible_versions_is_a_clear_error(bad):
     suite = {"version": "0.1.0", "compatible_versions": bad}
     with pytest.raises(ValueError, match="compatible_versions must be a list of version strings"):
         verify.accepted_suite_versions(suite)
-    # Strict mode reads the same field, so a malformed suite.json is refused there too.
-    with pytest.raises(ValueError, match="compatible_versions"):
-        verify.accepted_suite_versions(suite, require_current=True)
 
 
 @pytest.mark.parametrize("bad", [None, "", 1])
@@ -995,10 +1057,10 @@ def test_new_entries_must_declare_a_training_regime():
     check = lambda e, **kw: verify.check_envelope(e, src.name, circ, verify.sha256_bytes(raw), verify.load_suite(), **kw)  # noqa: E731
     current = verify.load_suite()["version"]  # as a new entry would declare it, whatever version this one was made at
     env = {**env, "challenge_version": current, "task_ids": [t.partition("@")[0] + "@" + current for t in env["task_ids"]]}
-    assert check(env, require_current_version=True) is None
+    assert check(env, new_entry=True) is None
     del env["training_regime"]
     assert check(env) is None  # committed entries stay valid
-    assert "training_regime is required" in check(env, require_current_version=True)
+    assert "training_regime is required" in check(env, new_entry=True)
 
 
 @needs_baselines
@@ -1011,7 +1073,7 @@ def test_baselines_need_no_training_regime():
     version = verify.load_suite()["version"]
     env["challenge_version"], env["task_ids"] = version, [f"{env['task_ids'][0].split('@')[0]}@{version}"]
     assert verify.check_envelope(env, d.name, verify.parse_circuit_text(raw), verify.sha256_bytes(raw),
-                                 verify.load_suite(), require_current_version=True) is None
+                                 verify.load_suite(), new_entry=True) is None
 
 
 # --- baselines ---
@@ -1062,6 +1124,13 @@ def test_baseline_submissions_verify_and_fit_their_caps(baseline_receipts):
             continue
         assert r["dense_ops"] <= verify.dense_op_cap(task, r["resources"]["ancillas"]), d.name
         rec = env["recipe"]
+        if task["id"] in DRIVEN:  # baselines/driven.py, which names its own
+            import driven
+            assert rec["script"] == "baselines/driven.py" and rec["variant"] in driven.VARIANTS.values()
+            order = next(o for o, v in driven.VARIANTS.items() if v == rec["variant"])
+            assert d.name == driven.baseline_id(task, order)
+            assert r["error"]["achieved_error"] <= baselines.MAX_ERROR_OVER_EPSILON * task["epsilon"], d.name
+            continue
         assert d.name == (baselines.baseline_id(task["id"], rec["variant"]) if "variant" in rec else
                           baselines.layered_baseline_id(task, rec["grouping"], rec["ancillas"]))
         assert env["recipe"]["max_error_over_epsilon"] == baselines.MAX_ERROR_OVER_EPSILON
@@ -1239,6 +1308,20 @@ def test_calibration_pinned_runner_is_read_from_the_environment():
     assert not cc.is_pinned_runner(cc.runner_details({**PINNED_ENV, "GITHUB_ACTIONS": "false"}))
     with pytest.raises(SystemExit):  # the old self-declaration flag is gone
         cc.main(["--pinned-runner"])
+
+
+def test_calibration_counts_the_dense_ops_of_merged_entries_as_the_verifier_does():
+    cc = _calibrate_caps()
+    # A cap is never lowered below a merged entry (issue #355): the script finds the most dense ops per width.
+    for sub, name in [("baseline-hubbard-chain-suzuki4-even-odd-hopping-2-ancillas", "circuit.10q.txt"),
+                      ("baseline-h4-chain-8q-multirate-mixed", "circuit.txt")]:  # with mixtures
+        circuit = verify.parse_circuit_text((ROOT / "submissions" / sub / name).read_bytes())
+        task, _ = verify.load_task(circuit["task_id"])
+        n, _, parsed = verify.validate_circuit_structure(circuit, task, SUITE)
+        assert cc.circuit_dense_ops(circuit) == verify.count_dense_ops(n, parsed)
+    most = cc.entry_dense_ops("lattice-evolution.hubbard-chain-10q-t0.97-eps1e-3")
+    assert most[12] >= 975 and set(most) <= {10, 11, 12}
+    assert cc.held_at(975) == 980 and cc.held_at(980) == 980 and cc.held_at(0) == 0
 
 
 @pytest.mark.parametrize("budget, want_rc", [(-5.0, 1), (1e6, 0)])

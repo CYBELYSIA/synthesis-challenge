@@ -13,11 +13,31 @@ Read on 2026-12-24 at `main` commit 439c8f9, suite 0.3.0. Entries merge every da
 
 `fieldnotes/2026-12-24-baseline-headroom.md` estimates the room left on every task, and `fieldnotes/2026-12-24-entry-diversity.md` drafted the list of absent methods that this page turns into items. Every arXiv id below was checked against its abstract page on 2026-12-24.
 
-**Not on this page:** methods the gate set or the caps rule out. Measurement, feed-forward and catalysis are outside the gate set, mixed-unitary synthesis is admitted only on the `-mixed` tasks, and qubitization or linear combinations of unitaries do not fit under the 12-qubit limit ([`README.md`](../README.md#scope)).
+**Not on this page:** methods the gate set or the caps rule out. Measurement, feed-forward and catalysis are outside the gate set, mixed-unitary synthesis is admitted only on the `-mixed` tasks, and qubitization or linear combinations of unitaries do not fit under the 12-qubit limit ([`README.md`](../README.md#scope)). The last section is different: it lists candidate tasks and checks that need a rules or a verifier decision, not methods.
 
 ## On every task
 
 - **No entry anywhere carries `randomized-product`.** A randomised formula is admitted as one fixed sample (`FAQ.md`, "Submitting"). Its guarantees, such as those of qDRIFT (Campbell, arXiv:1811.08017), hold for the average over samples, while the verifier checks one unitary in the worst-case norm. So one sample is a long shot at these short times, and the items below name it only where many small terms make it plausible.
+
+## Compiler passes of issue 317
+
+https://github.com/unitaryfoundation/synthesis-challenge/issues/317 lists 2024-2025 Hamiltonian-simulation passes that no entry uses. Measured so far:
+
+- **Non-Clifford Fusion** (arXiv:2510.13573) and **halved controlled Trotter steps** (arXiv:2511.13855): `fieldnotes/2026-12-25-ncf-and-controlled-halving-pilots.md`, both behind the frontier.
+- **Group exponentials, one rotation per eigenvalue size** (Mukhopadhyay, Wiebe and Zhang, arXiv:2209.03478; `research/kit/groupexp.py`): `fieldnotes/2026-12-26-group-exponentials-pilot.md`.
+- **T-count rewriters on the frontier circuits** (TOHPE and FastTODD, DOI 10.22331/q-2025-09-16-1860; the ZX searches arXiv:2503.10983 and arXiv:2312.11597; merging before rounding, arXiv:2512.00682): `fieldnotes/2026-12-26-t-count-rewriters-headroom.md`. TODD-type passes find at most 50 dependent parities and would need over 1,000 ancillas; merging rotations takes 4 to 40 T gates off three entries.
+- **Partially randomised formulas** (arXiv:2503.05647): `fieldnotes/2026-12-25-rotation-count-and-randomized-formulas-pilot.md`.
+
+Not tried yet, each with why it may fail:
+
+- **The MCR compiler** (Mori, Hakoshima and Fujii, arXiv:2509.20052): ancilla-free rewrites that commute products of Pauli rotations which do not commute pairwise. May fail: no code was found, and merging, which it extends, leaves 0 to 40 T gates on the frontier circuits.
+- **Kernpiler's partial Trotterization** (Decker et al., arXiv:2504.07214; code at https://github.com/EllaCrane/Kernpiler, not pinned): compile a non-commuting set of terms as one unitary, so fewer steps. May fail: a block of several qubits must then be synthesised to Clifford+T at about 1e-5, which costs more T gates than its rotations; the Heisenberg frontier already applies one bond block as one controlled single-qubit gate.
+- **Second-order orderings beyond Strang** (Lane and Browne, arXiv:2505.04240): recursive and fractional Suzuki decompositions chosen by a local error bound. May fail: the longer decompositions cost exponentially more rotations, and on H₄ and N₂ the frontier passes with fitted angles in one or two steps.
+- **F2, offline reinforcement learning over free-fermionic subroutines** (Decker et al., arXiv:2512.08023): no code found. May fail: it optimises gate count and depth, and the Hubbard and LiH frontiers already use exact free-fermion basis changes.
+- **PHOENIX** (Yang et al., arXiv:2504.03529): May fail: it reduces CNOTs and two-qubit depth, which the board does not rank.
+- **T-depth-optimal circuits for Boolean functions** (Dutta et al., arXiv:2506.01542). May fail: the only Boolean parts of the frontier circuits are the 4-T ANDs and adders of Hamming-weight phasing, whose T-depth is already one or two per gate.
+- **Stochastic Zassenhaus expansions** (Peetz and Narang, arXiv:2501.13922): high-order randomised formulas without ancillas. May fail: one fixed sample is checked in the worst-case norm, and one sample of a partially randomised formula already misses ε by 17 times on H₄.
+- **Variational product formulas from an action principle** (Assi et al., arXiv:2511.15124). May fail: the fitted-angle entries on H₄ and N₂ already fit every angle to the task's exact evolution, which is what its variational parameters approximate; a formula from it would be `instance_specific`.
 
 ## H₄ chain
 
@@ -60,7 +80,7 @@ Closed or measured: `fieldnotes/2026-12-24-baseline-headroom.md` (words alone le
 
 Open:
 
-- **Hamming-weight phasing of the many equal-size terms** (Kivlichan et al., arXiv:1902.10673). May fail: the 2-ancilla cell's cap of 730 dense ops is below the 1,406 to 1,446 that the general layered baselines need, so a second ancilla may be out of reach (`fieldnotes/2026-12-24-baseline-headroom.md`).
+- **Hamming-weight phasing of the many equal-size terms** (Kivlichan et al., arXiv:1902.10673). May fail: the 2-ancilla cell's cap of 680 dense ops (730 before suite 0.13.0) is below the 1,406 to 1,446 that the general layered baselines need, so a second ancilla may be out of reach (`fieldnotes/2026-12-24-baseline-headroom.md`).
 - **A composite formula for the over 100 small terms** (Hagan and Wiebe, arXiv:2206.06409). May fail: the baselines are already two-rate, and only one fixed sample can be filed.
 - **A product formula chosen from a catalogue** (Morales et al., arXiv:2210.15817). May fail: at 2 steps, rounding the step count decides more than the formula's order (`fieldnotes/2026-12-22-v02-size-scaling.md`).
 
@@ -115,7 +135,7 @@ The headroom fieldnote finds at most about 14% left from words; only fewer rotat
 
 ## Heisenberg chain, 100 qubits (checked by a bound)
 
-`lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3`. An entry is an explicit product formula without ancillas ([`README.md`](../README.md#tasks-at-application-size)), so circuit optimisers and rotation sharing cannot enter.
+`lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3`. An entry is an explicit product formula ([`README.md`](../README.md#tasks-at-application-size)), so circuit optimisers cannot enter; since suite 0.16.0 its factors may hold local blocks of at most 10 qubits with up to 50 ancillas, so rotations can be shared within a block. The pilot's bond blocks reach 838,320 T and T-depth 13,454 with 50 ancillas (`fieldnotes/2026-12-25-certified-blocks-pilot.md`); no entry uses blocks yet.
 
 - **To beat:** 1,567,248 T, T-depth 25,968 (`submissions/heisenberg-chain-100q-fitted-splitting/`, `instance_specific`).
 - **Best general:** 2,558,232 T, T-depth 42,264 (`submissions/baseline-heisenberg-chain-100q-suzuki4-certified/`).
@@ -168,6 +188,20 @@ Open:
 - **A fermionic swap network** (Kivlichan et al., arXiv:1711.04789). May fail: with the two spins of a site next to each other, the on-site terms are already local, and swaps do not cut the rotation count.
 
 Closed or measured: `fieldnotes/2026-12-24-first-wave-size-families.md` (default public compilers exceed the gate cap at 10 qubits).
+
+## Candidate tasks and checks waiting on a rules or a verifier decision
+
+Carried from issue 370, section D, which lists the candidate tasks left out for want of a verifier change or a rules decision. The maintainer decided on 2026-12-27 that every item below is to be taken up, item by item, each closing with its own issue or decision. None is a method this page's other sections cover, and none can be piloted until its blocker is settled:
+
+- **2D Heisenberg 10 x 10 and spinless t-V 10 x 10.** Need a work cap near 160 million units, against the 60 million of `suite/suite.json`; t-V needs over 150 million at expansion order 4 in the three group orders tried. Look again if the bound of `verify/certified.py` gets cheaper to compute; the patch-norm bound of issue 338 makes it tighter, not cheaper.
+- **A driven Heisenberg chain:** issue 309. arXiv:2506.08182 also has alpha-RuCl3 in a time-varying field; LANL's public generator (github.com/lanl-ansi/qc-applications) holds 19 published coupling sets at 48, 70 or 96 sites, but its field strength and time look like placeholders.
+- **An error per site at 100 qubits:** issue 281.
+- **epsilon = 1e-6 over Clifford+T.** Needs a tighter unitarity tolerance and a lower gate cap in the verifier, and a stated need from an application; the pilot argued mainly against the Clifford+Rz gate set and found the best textbook formula is a lookup (`fieldnotes/2026-12-23-high-precision-clifford-rz.md`).
+- **Hubbard away from half filling.** The hard regime is also 10% to 20% below half filling; it only makes a difference with a chemical potential or a sector-only error.
+- **Mixed-unitary variants:** issue 366. **Molecular block encodings at 50 or more orbitals:** issue 280.
+- **Arithmetic: 1/sqrt(x) at 10 bits, arcsin at 16 bits, modular arithmetic.** Needs a second trusted checker; the track was closed after three pilots (`fieldnotes/2026-12-24-v02-ten-bit-pilot.md`), and modular arithmetic was never piloted.
+- **State preparation, Dicke states of weight 2.** Needs a second trusted checker; the note names it as the place where two methods may still compete (`fieldnotes/2026-12-23-v03-state-preparation.md`).
+- **Open-system (Lindblad) evolution** (arXiv:2509.02268). Needs a channel check, which issue 304 also discusses.
 
 ## Keeping this page current
 

@@ -14,7 +14,7 @@ import json
 import re
 import urllib.parse
 
-from site_assets import GH_ICON, HERO_FLOW, MARK, MARK_SPRITE, UF_LOGO
+from site_assets import GH_ICON, HERO_FLOW, MARK, UF_LOGO
 
 REPO_ROOT = "https://github.com/unitaryfoundation/synthesis-challenge"
 REPO = REPO_ROOT + "/blob/main"
@@ -45,6 +45,11 @@ OG_IMAGE_PATH = "og-image.png"
 # appended to the share URL as ?v=..., so platforms that cache share images by
 # URL fetch a redrawn card. None (no query string) outside a build.
 OG_IMAGE_VERSION = None
+# What the pages were built from, set by build.py: {"sha": full commit id or None, "time": its commit time in UTC
+# (ISO 8601) or None, "suite": the suite version, which labels the rules and not the set of tasks}. None outside a
+# build, and then no page shows a stamp.
+BUILD = None
+
 OG_IMAGE_WIDTH = 1200
 OG_IMAGE_HEIGHT = 630
 OG_IMAGE_ALT = "Synthesis Challenge — Verified Clifford+T Hamiltonian evolution leaderboard by Unitary Foundation"
@@ -175,7 +180,7 @@ def head(title, rel="", page_properties=None, path=None, description=None):
             f'<link rel=stylesheet href="{rel}style.css">',
             f'<link rel=alternate type="application/rss+xml" title="{SITE_NAME}: new entries" href="{rel}feed.xml">',
             plausible_snippet(page_properties),
-            f'</head><body><a class=skip href="#main">Skip to content</a>{MARK_SPRITE}',
+            '</head><body><a class=skip href="#main">Skip to content</a>',
         ]
     )
 
@@ -375,17 +380,15 @@ def draft_banner(status):
             "the significance bar can still change, and no result here is final.</div></div>")
 
 
-NAV = (
-    ("index.html", "Board"),
-    ("background.html", "Background"),
-    ("changes.html", "Changes"),
-    ("significant-records.html", "Significant records"),
-    ("fieldnotes.html", "Fieldnotes"),
-    ("contributors.html", "Contributors"),
-    ("rules.html", "Rules"),
-    ("faq.html", "FAQ"),
-    ("references.html", "References"),
+# The navigation, in groups: (group name, links). The board stands alone; every page is one click from any other.
+NAV_GROUPS = (
+    (None, (("index.html", "Board"),)),
+    ("Learn", (("background.html", "Background"), ("rules.html", "Rules"), ("faq.html", "FAQ"),
+               ("references.html", "References"))),
+    ("Results", (("changes.html", "Changes"), ("significant-records.html", "Significant records"),
+                 ("fieldnotes.html", "Fieldnotes"), ("contributors.html", "Contributors"))),
 )
+NAV = tuple(link for _, links in NAV_GROUPS for link in links)
 
 
 def page_hero(title, lead, rel="", sub="", path=None):
@@ -393,7 +396,10 @@ def page_hero(title, lead, rel="", sub="", path=None):
 
     `path` is the page's own path in the site; the navigation marks its link if it has one.
     """
-    links = "".join(f'<a href="{rel}{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, t in NAV)
+    def group(name, links):
+        out = "".join(f'<a href="{rel}{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, t in links)
+        return f"<span class=navgroup><span class=navname>{name}</span>{out}</span>" if name else out
+    links = "".join(group(name, links) for name, links in NAV_GROUPS)
     return (
         "<header class=hero>" + HERO_FLOW + "<div class=wrap>"
         "<div class=brand>"
@@ -406,7 +412,7 @@ def page_hero(title, lead, rel="", sub="", path=None):
         f"<h1>{title}</h1>"
         + (f"<p class=heroid><code>{sub}</code></p>" if sub else "") +
         f"<p>{lead}</p>"
-        "<nav class=topnav>"
+        "<nav class=topnav aria-label=Site>"
         f'{links}<a href="{REPO_ROOT}">{GH_ICON}GitHub</a>'
         "</nav>"
         "</div></header>"
@@ -417,6 +423,20 @@ def challenges_block():
     """The footer's list of the three challenges, the same on each of their sites."""
     items = "".join(f'<li><a href="{url}">{name}</a><span>{line}</span></li>' for name, url, line in CHALLENGES)
     return f'<nav class=challenges aria-label="Unitary Foundation challenges"><ul>{items}</ul></nav>'
+
+
+def build_stamp():
+    """The footer's line naming the commit the board was built from and the suite rules; empty outside a build."""
+    if not BUILD:
+        return ""
+    parts = []
+    if BUILD.get("sha"):
+        sha = html.escape(BUILD["sha"])
+        when = f", committed {html.escape(BUILD['time'][:16].replace('T', ' '))} UTC" if BUILD.get("time") else ""
+        parts.append(f"Board built from <a href='{REPO_ROOT}/commit/{sha}'><code>{sha[:7]}</code></a>{when}")
+    # The version labels the rules, not the tasks: adding a task leaves it as it is, so the commit names the tasks.
+    parts.append(f"suite rules <a href='{REPO}/CONTRIBUTING.md#suite-versions'>{html.escape(str(BUILD['suite']))}</a>")
+    return f"<div class=buildstamp>{' &middot; '.join(parts)}</div>"
 
 
 def page_footer(rel=""):
@@ -437,7 +457,7 @@ def page_footer(rel=""):
         f'<a href="{rel}feed.xml">feed.xml</a>'
         f'<a href="{rel}references.html">References</a>'
         "</nav></div>"
-        + challenges_block() +
+        + challenges_block() + build_stamp() +
         "<div class=footbar>&copy; 2026 &middot; Built by "
         '<a href="https://unitary.foundation">Unitary Foundation</a> '
         f'&middot; <a href="{REPO}/LICENSE">Apache 2.0</a></div></footer>'

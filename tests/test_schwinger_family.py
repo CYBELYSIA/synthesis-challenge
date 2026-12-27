@@ -55,11 +55,16 @@ def test_check_passes():
 @pytest.mark.parametrize("size", fam.SIZES)
 def test_members_carry_the_caps_of_the_chain_families_and_commuting_groups(size):
     task = fam.family_task(size)
+    dense = []
     for name in fam.CHAINS:
-        member = next(m for m in verify.load_family(verify.load_suite(), fam.CHAINS[name][0])["members"]
-                      if m["size"] == size)
-        assert [task[k] for k in ("max_ancillas", "max_gates", "max_dense_ops")] == \
-               [member[k] for k in ("max_ancillas", "max_gates", "max_dense_ops")]
+        for member in verify.load_family(verify.load_suite(), fam.CHAINS[name][0])["members"]:
+            if member["size"] == size:
+                assert [task[k] for k in ("max_ancillas", "max_gates")] == [member[k] for k in ("max_ancillas", "max_gates")]
+                cap = member["max_dense_ops"]
+                dense.append(cap if isinstance(cap, list) else [cap] * (member["max_ancillas"] + 1))
+    # The pilot ran under the chain families' dense-op caps before suite 0.13.0 lowered some (issue #355): never below theirs.
+    mine = task["max_dense_ops"] if isinstance(task["max_dense_ops"], list) else [task["max_dense_ops"]] * len(dense[0])
+    assert all(c >= max(caps) for c, caps in zip(mine, zip(*dense)))
     assert task["t"] == fam.T_SHARED and len(task["terms"]) == {6: 22, 8: 34, 10: 44}[size]
     for grouping, names in fam.GROUPS.items():
         groups = fam.groups_of(task, grouping)

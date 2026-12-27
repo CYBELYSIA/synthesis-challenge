@@ -1,0 +1,34 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3@0.16.0"
+ ],
+ "submission_id": "hubbard-chain-100q-bm4-local-blocks",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "BM4 product formula, even-odd-hopping grouping with the on-site group second, each site's on-site term as one rotation on the AND of its two spins held in an ancilla, and each bond's four hops as a block of three rotations with a full adder on an ancilla (Hamming-weight phasing), 50 ancillas; 9 steps, one word precision 4.67e-8 (spikes/certified_blocks.py tune)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "rotation-merging",
+   "hamming-weight-phasing"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "c456ecd62dd0b842fa9fd96c8b249ab3eed90814ebca22e15f6b6dfecdfdc38e"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "8ddc93885afdf9e4705ced61360cdda6f6ad9ed9",
+  "agent_model": "Claude Opus 5.5",
+  "agent_harness": "Claude Code"
+ },
+ "training_regime": "instance_specific"
+}

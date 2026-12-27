@@ -8,6 +8,7 @@ import sys
 
 import pytest
 
+import board_memo
 import check_submission_scope as S
 import site_data
 import sweep_scope
@@ -145,32 +146,30 @@ def test_the_memo_key_and_memo_key_paths_name_the_same_files(tmp_path, monkeypat
             todo += [f"verify/{n.split('.')[0]}.py" for n in names if (ROOT / "verify" / f"{n.split('.')[0]}.py").is_file()]
     assert closure <= set(verify.VERIFIER_FILES)
     assert set(verify.verifier_hashes()) == set(verify.VERIFIER_FILES) <= set(site_data.memo_key_paths())
-    # The environment hashes every file of memo_key_paths and no other: the lockfile pins numpy and scipy,
-    # pyproject.toml's [tool.uv] table changes how uv installs them, .python-version pins the Python;
-    # machine is the runner's.
-    menv = site_data._memo_environment(ROOT)
-    assert set(menv) == {"inputs_sha256", "python", "machine", "numpy", "scipy"}
+    # Every key hashes each file of memo_key_paths that is not a verifier file, whole, and the part of each
+    # verifier file its entry reads: the lockfile pins numpy and scipy, pyproject.toml's [tool.uv] table changes
+    # how uv installs them, .python-version pins the Python; machine is the runner's.
     paths = site_data.memo_key_paths()
-    assert len(set(paths)) == len(paths) and list(menv["inputs_sha256"]) == list(paths)
-    assert all(menv["inputs_sha256"][p] == verify.sha256_file(ROOT / p) for p in paths)
+    assert len(set(paths)) == len(paths)
     assert {"uv.lock", "pyproject.toml", ".python-version"} <= set(paths)
-    # The key itself: the entry's files, the verifier hashes and that environment, nothing else.
+    ctx = board_memo.Context(ROOT, verify.load_suite(), paths)
+    menv = ctx.environment
+    assert set(menv) == {"inputs_sha256", "python", "machine", "numpy", "scipy"}
+    others = [p for p in paths if p not in verify.VERIFIER_FILES]
+    assert list(menv["inputs_sha256"]) == others
+    assert all(menv["inputs_sha256"][p] == verify.sha256_file(ROOT / p) for p in others)
+    # The key itself: the entry's files, the verifier files and that environment, nothing else. An entry the key
+    # cannot read holds every verifier file whole; a committed one holds each verifier file, whole or in part.
     d = tmp_path / "e"
     d.mkdir()
     (d / verify.ENVELOPE_FILE).write_text("{}\n")
     (d / verify.CIRCUIT_FILE).write_text("x\n")
-    seen, real_json = [], site_data.json
-
-    class Capture:
-        @staticmethod
-        def dumps(obj, **kw):
-            seen.append(obj)
-            return real_json.dumps(obj, **kw)
-
-    monkeypatch.setattr(site_data, "json", Capture)
-    assert site_data._receipt_cache_key(d, "e", {"verify/verify.py": "h"}, {"python": "3"}) is not None
-    assert set(seen[0]) == {"v", "sid", "circuit_sha256", "envelope_sha256", "evaluator_sha256", "environment"}
-    assert seen[0]["evaluator_sha256"] == {"verify/verify.py": "h"} and seen[0]["environment"] == {"python": "3"}
+    _, _, deps = board_memo.dependencies(d, "e", ctx)
+    assert set(deps) == {"memo", "sid", "circuit_sha256", "envelope_sha256", "environment", "verifier"}
+    assert deps["verifier"] == {"whole": verify.verifier_hashes()} and deps["environment"] == menv
+    for sid in ("baseline-h2-4q-parity-ancillas", "baseline-tfim-10x10-100q-suzuki4-certified"):
+        _, _, deps = board_memo.dependencies(ROOT / "submissions" / sid, sid, ctx)
+        assert list(deps["verifier"]) == list(verify.VERIFIER_FILES)
 
 
 def _entry(tmp_path):
@@ -182,7 +181,8 @@ def _entry(tmp_path):
 
 
 def _key(root, d):
-    return site_data._receipt_cache_key(d, "entry", verify.verifier_hashes(), site_data._memo_environment(root))[0]
+    return board_memo.dependencies(d, "entry", board_memo.Context(root, verify.load_suite(),
+                                                                   site_data.memo_key_paths()))[0]
 
 
 def test_a_path_added_to_memo_key_paths_is_hashed_into_the_key(tmp_path, monkeypatch):

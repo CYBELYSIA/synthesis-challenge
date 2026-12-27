@@ -64,6 +64,11 @@ bound on it. The reference unitary expm(-iHt) is cross-checked against an
 eigendecomposition when the suite is built (agreement < 1e-12, recorded in
 MANIFEST.json) but is not inside m. The check is therefore numerical,
 not a machine-checked proof.
+
+A task with "target": "time-ordered" has a Hamiltonian that changes with time, and its target is the
+time-ordered exponential, from verify/time_ordered.py. Its truncation errors are bounded by proof and its
+rounding by a stated estimate; the sum, recorded in the task file as target_error_bound when the suite is
+built, is at least ten times below the floor of m. The circuit side is unchanged.
 """
 
 import argparse
@@ -88,6 +93,7 @@ import envelope_schema
 import frontier
 import layout
 import mixtures
+import time_ordered
 from hamiltonian import hamiltonian_matrix
 
 HERE = pathlib.Path(__file__).parent.resolve()
@@ -205,10 +211,12 @@ def sha256_file(path) -> str:
 VERIFIER_FILES = (
     "verify/verify.py",
     "verify/certified.py",
+    "verify/local_blocks.py",
     "verify/hamiltonian.py",
     "verify/frontier.py",
     "verify/layout.py",
     "verify/mixtures.py",
+    "verify/time_ordered.py",
     "verify/envelope_schema.py",
     "schemas/submission.schema.json",
     "schemas/PINS.json",
@@ -400,7 +408,7 @@ def parse_circuit_text(raw: bytes, what: str = CIRCUIT_FILE):
         raise ValueError(f"{what} must end with a newline")
     text = raw.decode("ascii")
     lines = text[:-1].split("\n")
-    if lines[0] == certified.MAGIC:  # a formula, for a task that is checked by a bound
+    if lines[0] in certified.MAGICS:  # a formula, for a task that is checked by a bound
         return certified.parse(text, what)
     if len(lines) < 3:
         raise ValueError(f"{what} needs the three header lines")
@@ -955,19 +963,33 @@ _TARGET_UNITARY_CACHE = {}
 def target_unitary(task: dict) -> np.ndarray:
     """Build exact target unitary U_target (with qubit 0 as control when controlled=True).
 
+    A task with "target": "time-ordered" has a drive, and its target is the time-ordered exponential of
+    verify/time_ordered.py, within the task's target_error_bound; every other task's is expm(-iHt).
+
     Cached in-process by exact Hamiltonian parameters (system_qubits, controlled,
-    t, terms) as a read-only array so batch verification computes expm(-iHt) once
-    per task.
+    t, terms, and the drive and integrator) as a read-only array so batch verification
+    computes the target once per task.
     """
+    driven = task.get("target") == "time-ordered"
+    if driven != ("drive" in task) or task.get("target", "time-ordered") != "time-ordered":
+        raise ValueError(f"{task['id']}: a drive goes with \"target\": \"time-ordered\", and only with it")
     key = (
         int(task["system_qubits"]),
         bool(task["controlled"]),
         float(task["t"]),
         tuple((p, float(c)) for p, c in task["terms"]),
+        json.dumps([task.get("drive"), task.get("integrator")]),
     )
     cached = _TARGET_UNITARY_CACHE.get(key)
     if cached is not None:
         return cached
+    if driven:
+        if task["controlled"]:
+            raise ValueError(f"{task['id']}: a driven task is uncontrolled")
+        U, _ = time_ordered.propagator(task)
+        U.setflags(write=False)
+        _TARGET_UNITARY_CACHE[key] = U
+        return U
     H = hamiltonian_matrix(task["system_qubits"], task["terms"])
     from scipy.linalg import expm
 
@@ -1167,14 +1189,16 @@ def verify_circuit_file(path, *, submission_id=None):
     return verify_circuit_bytes(raw, submission_id=submission_id)
 
 
-def accepted_suite_versions(suite: dict, *, require_current: bool = False):
+def accepted_suite_versions(suite: dict):
     """Suite versions accepted in submission envelopes, current version first.
 
-    A frozen task is never edited when the suite bumps its version (for example
-    from 0.1.0-draft to 0.1.0 at freeze, or from 0.1.0 to 0.2.0 when new tasks
-    are added). Prior versions listed under `compatible_versions` in suite.json
-    remain valid for committed entries on the board and compatibility sweeps;
-    newly submitted PRs pass `require_current=True` so they name `suite["version"]`.
+    The version labels the rules an entry is judged by, not the set of tasks:
+    adding a task, family or track leaves it as it is, and it is bumped only
+    when something existing changes (CONTRIBUTING.md, "Suite versions"). An
+    entry, new or merged, may name the current version or any prior one listed
+    under `compatible_versions`; what pins the task is its id and the SHA-256 of
+    its file under suite/tasks/, which the receipt records. A new entry may not
+    name a version older than its task's file (`layout.entry_floor`).
 
     `compatible_versions` must be absent or a list of non-empty strings; anything
     else is a fault in trusted data and raises ValueError, rather than being
@@ -1187,31 +1211,29 @@ def accepted_suite_versions(suite: dict, *, require_current: bool = False):
     if not isinstance(compatible, list) or not all(isinstance(v, str) and v for v in compatible):
         raise ValueError("suite.json: compatible_versions must be a list of version strings, "
                          f"such as [\"0.1.0-draft\"], not {compatible!r}")
-    if require_current:
-        return (current,)
     extra = [v for v in dict.fromkeys(compatible) if v != current]
     return (current, *extra)
 
 
 def check_envelope(env: dict, sub_id: str, circuit: dict, artifact_sha256: str, suite: dict, *,
-                   require_current_version: bool = False):
+                   new_entry: bool = False):
     """Cross-check the submission.json of a single-task entry. Returns a reason or None."""
     task_id = circuit["task_id"]
     meta = next((t for t in suite.get("tasks", []) if t.get("id") == task_id), None)
     return _envelope_problem(env, sub_id, suite, [task_id], "the task this circuit names", meta,
                              {"kind": CIRCUIT_KIND, "path": CIRCUIT_FILE, "sha256": artifact_sha256},
-                             require_current_version)
+                             new_entry)
 
 
 def check_family_envelope(env: dict, sub_id: str, family: dict, hashes: dict, suite: dict, *,
-                          require_current_version: bool = False):
+                          new_entry: bool = False):
     """Cross-check the submission.json of a family entry. Returns a reason or None.
 
     `hashes` maps each member's circuit file to its SHA-256.
     """
     return _envelope_problem(env, sub_id, suite, [m["task_id"] for m in family["members"]],
                              "the family's members in order", family, family_artifact(hashes),
-                             require_current_version)
+                             new_entry)
 
 
 def family_artifact(hashes: dict):
@@ -1220,7 +1242,7 @@ def family_artifact(hashes: dict):
             "files": {name: hashes[name] for name in sorted(hashes)}}
 
 
-def _envelope_problem(env, sub_id, suite, task_ids, task_ids_are, meta, artifact, require_current_version):
+def _envelope_problem(env, sub_id, suite, task_ids, task_ids_are, meta, artifact, new_entry):
     """The checks both kinds of entry share. `meta` is the task or family in suite.json, or None if unknown.
 
     The whole envelope is first validated against the vendored common schema
@@ -1240,7 +1262,7 @@ def _envelope_problem(env, sub_id, suite, task_ids, task_ids_are, meta, artifact
         return "authors must be a non-empty list of GitHub handles written with their @, such as \"@octocat\""
     if (env.get("baseline") is True) != (sub_id in suite.get("baselines", [])):
         return "baseline must be true exactly for the submission ids listed under baselines in suite.json"
-    allowed_versions = accepted_suite_versions(suite, require_current=require_current_version)
+    allowed_versions = accepted_suite_versions(suite)
     env_version = env.get("challenge_version")
     if env_version not in allowed_versions:
         if len(allowed_versions) == 1:
@@ -1251,6 +1273,13 @@ def _envelope_problem(env, sub_id, suite, task_ids, task_ids_are, meta, artifact
         return f"task_ids must be {want_tasks!r}, {task_ids_are} at suite version {env_version!r}"
     if meta is None:
         return f"unknown task {task_ids[0]!r}"
+    # A new entry names a version at which its task file was the one it is verified on. A merged entry keeps the
+    # version it was made at, and is verified on the current file like every entry.
+    floor = layout.entry_floor(meta)
+    if new_entry and floor is not None and layout.version_key(env_version) < layout.version_key(floor):
+        return (f"challenge_version {env_version!r} is older than {meta['id']}'s task file, which is that of suite "
+                f"version {floor!r}: name {floor!r} or a later accepted version, such as the current "
+                f"{allowed_versions[0]!r}")
     want_track = meta["track"]
     if env.get("track_id") != want_track:
         return f"track_id {env.get('track_id')!r} must match the task's track {want_track!r}"
@@ -1268,8 +1297,8 @@ def _envelope_problem(env, sub_id, suite, task_ids, task_ids_are, meta, artifact
         return "artifact.files must give the SHA-256 of each member's circuit file, and nothing else"
     if art.get("sha256") != artifact["sha256"]:
         return "artifact.sha256 does not match " + ("the circuit files" if "files" in artifact else CIRCUIT_FILE)
-    # A rule for new entries only, like the current version: committed entries are immutable.
-    if require_current_version and env.get("baseline") is not True and "training_regime" not in env:
+    # A rule for new entries only, like the version floor: committed entries are immutable.
+    if new_entry and env.get("baseline") is not True and "training_regime" not in env:
         return ("training_regime is required: \"instance_specific\" when anything beyond the number of steps and one "
                 "shared rotation precision was chosen using this task's own unitary or error, \"general\" otherwise")
     return None
@@ -1284,7 +1313,7 @@ def is_family_envelope(raw_env: bytes) -> bool:
     return isinstance(art, dict) and art.get("kind") == FAMILY_KIND
 
 
-def read_family_entry(path, sub_id: str, env: dict, suite: dict, *, require_current_version: bool = False):
+def read_family_entry(path, sub_id: str, env: dict, suite: dict, *, new_entry: bool = False):
     """Read a family entry and check everything short of its circuits' caps and error.
 
     Returns (family, {member label: circuit}, {circuit file: SHA-256}). Raises
@@ -1292,7 +1321,7 @@ def read_family_entry(path, sub_id: str, env: dict, suite: dict, *, require_curr
     """
     path = pathlib.Path(path)
     family = load_family(suite, env.get("family_id"))
-    if require_current_version and family["status"] == "draft" and sub_id not in suite.get("baselines", []):
+    if new_entry and family["status"] == "draft" and sub_id not in suite.get("baselines", []):
         raise ValueError(f"{family['id']} is a draft: its members and caps can still change, so it takes no entries yet")
     want = {layout.member_file(m["label"]) for m in family["members"]}
     held = {p.name for p in path.iterdir()} - {ENVELOPE_FILE}
@@ -1314,7 +1343,7 @@ def read_family_entry(path, sub_id: str, env: dict, suite: dict, *, require_curr
                              f"but member {m['label']} is {m['task_id']!r}")
         circuits[m["label"]], hashes[name] = circuit, sha256_bytes(raw)
     reason = check_family_envelope(env, sub_id, family, hashes, suite,
-                                   require_current_version=require_current_version)
+                                   new_entry=new_entry)
     if reason:
         raise ValueError(reason)
     return family, circuits, hashes
@@ -1341,12 +1370,12 @@ def structural_family_entry(path, suite: dict):
             "sizes": family_sizes(family, resources)}
 
 
-def _verify_family_dir(path, sub_id, env, t0, require_current_version):
+def _verify_family_dir(path, sub_id, env, t0, new_entry):
     """Verify a family entry. Every member is checked, so the receipt names each one that fails."""
     suite = load_suite()
     try:
         family, circuits, hashes = read_family_entry(path, sub_id, env, suite,
-                                                     require_current_version=require_current_version)
+                                                     new_entry=new_entry)
     except ValueError as e:
         fid = env.get("family_id")
         return {**_rejection(str(e), t0, submission_id=sub_id), "family_id": fid if isinstance(fid, str) else None}
@@ -1400,7 +1429,7 @@ def _environment():
     }
 
 
-def verify_submission_dir(path, *, require_current_version: bool = False):
+def verify_submission_dir(path, *, new_entry: bool = False):
     """Verify submissions/<id>/: the envelope, the circuit or circuits, and that they agree."""
     t0 = time.perf_counter()
     path = pathlib.Path(path)
@@ -1421,7 +1450,7 @@ def verify_submission_dir(path, *, require_current_version: bool = False):
     if isinstance(raw_env, str):
         return _rejection(raw_env, t0, submission_id=sub_id)
     if is_family_envelope(raw_env):
-        return _verify_family_dir(path, sub_id, parse_strict_json(raw_env), t0, require_current_version)
+        return _verify_family_dir(path, sub_id, parse_strict_json(raw_env), t0, new_entry)
     raw = _read_regular(path / CIRCUIT_FILE, MAX_CIRCUIT_BYTES, CIRCUIT_FILE)
     if isinstance(raw, str):
         return _rejection(raw, t0, submission_id=sub_id)
@@ -1432,7 +1461,7 @@ def verify_submission_dir(path, *, require_current_version: bool = False):
     except ValueError as e:
         return _rejection(str(e), t0, submission_id=sub_id, artifact_sha256=artifact)
     reason = check_envelope(env, sub_id, circuit, artifact, load_suite(),
-                            require_current_version=require_current_version)
+                            new_entry=new_entry)
     if reason:
         return _rejection(reason, t0, submission_id=sub_id, artifact_sha256=artifact)
     res = verify_circuit(circuit, submission_id=sub_id, artifact_sha256=artifact)
@@ -1444,6 +1473,8 @@ def verify_submission_dir(path, *, require_current_version: bool = False):
 BOUND_METHOD = "provable commutator bound in the Pauli norm, plus the exact error of every Clifford+T word"
 PATCH_METHOD = ("provable commutator bound in the Pauli norm, its rows in the patch norm over the task's windows, plus "
                 "the exact error of every Clifford+T word")
+BLOCK_METHOD = (", plus the error of every local block, its clean-ancilla isometry simulated densely and compared with "
+                "the exponential of its declared terms, with a proven rounding allowance")
 
 
 def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, manifest_sha256, artifact_sha256):
@@ -1455,6 +1486,26 @@ def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, 
                           artifact_sha256=artifact_sha256)
     passed = cert["certified_error"] <= task["epsilon"]
     mixed = certified.has_mixtures(formula)
+    blocks = formula.has_blocks()
+    statement = (
+        "the averaged channel of the declared product formula, with each rotation compiled as its declared "
+        "Clifford+T word or drawn from its mixture afresh and independently on every use, is within epsilon "
+        "of the pinned target unitary in half the diamond norm, by a commutator bound computed in doubles "
+        "with an allowance that bounds its rounding error, given round-to-nearest arithmetic and a cos and "
+        "sin within an ulp, plus each term's bound; one fixed draw has no guarantee" if mixed else
+        "the declared product formula, with each rotation compiled as its declared Clifford+T word, is within "
+        "epsilon of the pinned target unitary in the phase-invariant spectral norm, by a commutator bound "
+        "computed in doubles with an allowance that bounds its rounding error, given round-to-nearest "
+        "arithmetic and a cos and sin within an ulp")
+    if blocks:
+        statement = statement.replace(
+            "with each rotation compiled as its declared Clifford+T word",
+            "with each rotation compiled as its declared Clifford+T word and each block as its declared Clifford+T "
+            "gates on its qubits and ancillas").replace(
+            "of the pinned target unitary in", "of the pinned target unitary, on inputs with every ancilla in |0> "
+            "and with them back in |0>, in") + (
+            ", plus each block's distance from the exponential of its declared terms, computed densely with a "
+            "proven rounding allowance")
     return {
         "schema_version": "0.1.0",
         "challenge_id": CHALLENGE_ID,
@@ -1470,24 +1521,16 @@ def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, 
         "verification": {
             "tier": "static",
             "method": ((PATCH_METHOD if task.get("patch_windows") else BOUND_METHOD)
-                       + (", or a bound on the half diamond distance of each mixture" if mixed else "")),
-            "statement": (None if not passed else
-                "the averaged channel of the declared product formula, with each rotation compiled as its declared "
-                "Clifford+T word or drawn from its mixture afresh and independently on every use, is within epsilon "
-                "of the pinned target unitary in half the diamond norm, by a commutator bound computed in doubles "
-                "with an allowance that bounds its rounding error, given round-to-nearest arithmetic and a cos and "
-                "sin within an ulp, plus each term's bound; one fixed draw has no guarantee" if mixed else
-                "the declared product formula, with each rotation compiled as its declared Clifford+T word, is within "
-                "epsilon of the pinned target unitary in the phase-invariant spectral norm, by a commutator bound "
-                "computed in doubles with an allowance that bounds its rounding error, given round-to-nearest "
-                "arithmetic and a cos and sin within an ulp"
-            ),
+                       + (", or a bound on the half diamond distance of each mixture" if mixed else "")
+                       + (BLOCK_METHOD if blocks else "")),
+            "statement": None if not passed else statement,
         },
         "environment": _environment(),
         "passed": passed,
         "reason": None if passed else (f"certified error {cert['certified_error']:.6e} (formula bound "
-                                       f"{cert['formula_bound']:.3e} + words {cert['word_error']:.3e}) > epsilon "
-                                       f"{task['epsilon']:.6e}"),
+                                       f"{cert['formula_bound']:.3e} + words {cert['word_error']:.3e}"
+                                       + (f" + blocks {cert['block_error']:.3e}" if blocks else "")
+                                       + f") > epsilon {task['epsilon']:.6e}"),
         "evidence": ["structurally_valid"] + (["correctness_checked", "bound_checked"] if passed else []),
         "resources": certified.resources(formula, task["target_qubits"]),
         "error": {
@@ -1498,6 +1541,8 @@ def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, 
             **({"averaged_channel": True} if mixed else {}),
             "formula_bound": cert["formula_bound"],
             "word_error": cert["word_error"],
+            **({"block_error": cert["block_error"], "largest_block_error": cert["largest_block_error"]}
+               if blocks else {}),
         },
         "bound_work": cert["work"],
         "verify_seconds": round(time.perf_counter() - t0, 4),

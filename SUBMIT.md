@@ -53,7 +53,7 @@ Find a cheaper Clifford+T circuit for this Synthesis Challenge task.
 5. If the circuit advances the frontier, write the entry and notes/<id>.md, then run
    `uv run --frozen python cli/synth.py submit <id> --author <login>`. It prints the branch, commit, preflight,
    push and pull request it would make, and changes nothing. Show me its output, and rerun it with `--yes` only
-   after I agree.
+   when I ask you to open the pull request; an agent stays stage-only and opens nothing on its own initiative.
 6. If it does not, draft a fieldnote on what was tried and why it fell short.
 ```
 
@@ -83,6 +83,8 @@ uv run --frozen python cli/synth.py tasks
 uv run --frozen python cli/synth.py frontier <task id>
 uv run --frozen python cli/synth.py new <task id> <id> --gates gates.json --author @you --method "what you did" --tag trotter-product --training-regime general
 ```
+
+Add `--note-file note.md` to copy your write-up into `notes/<id>.md`; without it, and with no `notes/<id>.md` already there, `new` and `make preflight` warn that the entry will have no write-up. Add `--reference arXiv:2209.03478` (repeatable; also `doi:<DOI>` or a `refs.bib` key) to record the works the entry builds on.
 
 To start from the recipe of an entry on the frontier, run `uv run --frozen python cli/synth.py start <task id> [<entry id>] <folder>`: it copies the recipe into the folder, checks that it rebuilds the entry, and writes the gate list `new` takes (see [`research/AUTORESEARCH.md`](research/AUTORESEARCH.md)).
 
@@ -116,7 +118,7 @@ uv run --frozen python cli/synth.py check-rz <task id> --gates rotations.json
 {
  "schema_version": "0.1.0",
  "challenge_id": "ft.block-synthesis",
- "challenge_version": "<suite version from suite/suite.json>",
+ "challenge_version": "<the current suite version, version in suite/suite.json>",
  "track_id": "<the task's track>",
  "task_ids": [
   "<task id>@<suite version>"
@@ -138,7 +140,10 @@ uv run --frozen python cli/synth.py check-rz <task id> --gates rotations.json
  },
  "provenance": {
   "source_repository": "<where your code lives>",
-  "source_revision": "<its commit>"
+  "source_revision": "<its commit>",
+  "references": [
+   "<optional: arXiv:<id>, doi:<DOI> or a refs.bib key>"
+  ]
  },
  "training_regime": "<general or instance_specific>"
 }
@@ -150,6 +155,7 @@ uv run --frozen python cli/synth.py check-rz <task id> --gates rotations.json
 - Only the baselines listed in `suite/suite.json` may set `"baseline": true`.
 - The file must be written exactly as `json.dumps(doc, indent=1, ensure_ascii=False)` writes it, plus a final newline; `uv run --frozen python verify/check_submissions_format.py --fix` rewrites it that way.
 - If an AI model or tool helped, name it in `provenance.agent_model` and `provenance.agent_harness`, not in `authors`.
+- `provenance.references` is optional: leave it out, or list the works the entry builds on, each once. An item is an arXiv id (`arXiv:2209.03478`, or `arXiv:quant-ph/0505030`), a DOI (`doi:10.1073/pnas.1801723115`) or a key of [`refs.bib`](refs.bib) such as `childs2018toward`. The entry page links them to arxiv.org, doi.org and the board's References page. The pull-request checks refuse a key `refs.bib` lacks; cite such a work by its arXiv id or DOI. Check every item against its arXiv or DOI page: never list a work you have not read.
 - `training_regime` is required for a new entry. It says what you chose by looking at this task's own unitary or error, including by running the verifier:
   - `"general"`: nothing, or only the number of steps and one rotation precision shared by the whole circuit. Everything else follows from a rule that applies unchanged to other Hamiltonians. Example: a standard fourth-order Suzuki formula, with the precision loosened until the circuit only just passes.
   - `"instance_specific"`: anything else. Example: a term order found by annealing against the exact Trotter error. Fitted splitting coefficients, separate precisions for different rotations and searched gate words count too.
@@ -180,7 +186,7 @@ The entry passes only if every member does. [How it is ranked](#how-it-is-ranked
 
 ### Entries for a task checked by a bound
 
-The tasks checked by a bound, at 36 and 100 qubits, take a product formula instead of a circuit, because their error is certified and never simulated (see the README). The entry still holds `circuit.txt` and `submission.json`, and `circuit.txt` reads:
+The tasks checked by a bound, at 36 and 100 qubits, take a product formula instead of a circuit, because their error is certified and never simulated (see the README). The entry still holds `circuit.txt` and `submission.json`, and `circuit.txt` reads, for a formula of words only:
 
 ```text
 synthesis-formula 1
@@ -201,6 +207,36 @@ Z0 -0.0481 THTSHT
 - **Command:** `synth.py new <task id> <id> --formula formula.json ...`, with `{"steps": 12, "order": 6, "factors": [[["X0X1", 0.0123, "HTSHTHtH"], ...], ...]}`.
 
 `baselines/baselines.py` has a worked example in `certified_formula` and `tune_certified`.
+
+#### Local blocks
+
+A factor may also hold *local blocks*: small Clifford+T circuits, each checked densely against the exponential of the terms it declares. A block can implement several terms at once, such as the three exchange terms of a Heisenberg bond as one rotation on the AND of its two qubits, held in an ancilla. The file then starts with `synthesis-formula 2` and lists its blocks before its factors:
+
+```text
+synthesis-formula 2
+task <task id>
+steps 7
+order 6
+block 2 1
+term X0X1 0.0123
+term Y0Y1 0.0123
+term Z0Z1 0.0123
+gates H:0 CNOT:0:1 T:2 Tdg:2 CNOT:0:1 H:0
+factor
+Z0 -0.0481 THTSHT
+place 0 1,2 100
+place 0 3,4 101
+```
+
+- **A block** is `block <system qubits> <ancillas>`, at most 10 qubits in all, then its declared terms, `term <Pauli string> <coefficient>` on its system qubits 0, 1, ..., and one line of gates over H, S, Sdg, X, Y, Z, T, Tdg, CNOT and CZ on its qubits, system qubits first, then ancillas. The terms of a block need not commute. It stands for e^{-i H_b}, H_b the sum of its declared terms.
+- **A placement** is `place <block> <system qubits> <ancillas>`: where the block's system qubits go on the task's qubits, and where its ancillas go, on qubits from the task's width up to its ancilla cap (100 to 149 on the 100-qubit tasks), or `-` for none. Ancillas start in |0⟩ once, for the whole circuit. A block may assume its ancillas are clean and must leave them clean; two placements may share an ancilla, and then run one after the other.
+- **A factor** lists its terms first, then its placements. Its operator is the sum of its terms and of its placed blocks' declared terms, each Pauli string at most once. Two strings of different terms or placements that share a qubit must commute; within one block they need not.
+- **One spelling:** blocks are numbered from 0 in the order they are first placed, each is placed at least once and no two are the same, and a block's terms rise by their bit masks (x, then z, with qubit q on bit q).
+- **The check:** each block's error is the distance, up to a phase, of its circuit, ancillas starting and ending in |0⟩, from e^{-i H_b} with its ancillas in |0⟩. [`verify/local_blocks.py`](verify/local_blocks.py) computes it by dense simulation with a proven allowance for rounding, and it counts towards `max_work`. Then `steps` × (the bound on the step + the word errors + the error of every placement) ≤ ε.
+- **The figures:** a placement adds its block's T gates, and its block's T-depth by the rule of section 2 counts in the layout as a word's T gates do; a placement shares a layer with no item on its qubits or its ancillas. The ancillas are the highest one placed, less the task's width, plus one.
+- **Command:** the JSON for `--formula` takes `"blocks": [{"qubits": 2, "ancillas": 1, "terms": [["X0X1", 0.0123], ...], "gates": [["H", 0], ["CNOT", 0, 1], ...]}]`, and a factor also takes placements `{"block": 0, "qubits": [1, 2], "ancillas": [100]}`; `synth.py new` writes the one spelling. [`schemas/formula_input.schema.json`](schemas/formula_input.schema.json) describes the JSON.
+
+Ancillas are ranked, so an entry with blocks that uses ancillas lands in its own ancilla cell of the frontier and displaces no entry without them. The construction in `spikes/certified_blocks.py` builds bond and on-site blocks for the Heisenberg and Hubbard chains ([`fieldnotes/2026-12-25-certified-blocks-pilot.md`](fieldnotes/2026-12-25-certified-blocks-pilot.md)).
 
 ### Entries with mixtures
 
@@ -344,4 +380,4 @@ Entries are judged in merge order alone, against the baselines and the significa
 
 Once the checks pass, a comment on the pull request gives your entry's verified figures and whether it would move the frontier as of that run. That is provisional: an entry merged before yours can change it. Maintainers merge a pull request directly once its checks pass; there is no merge queue. If something has merged on your task since your checks ran, a maintainer may run them again first, and the duplicate check then refuses a circuit that is already on `main`. Before you ask for a merge, pull `main` and run `cli/synth.py frontier <task id>` again: if a merged entry now matches or beats yours, it adds nothing.
 
-The suite is at `0.10.0`, so a new submission names `0.10.0` in `challenge_version` and in the `@` suffix of each entry in `task_ids`, for a v0.1 task as for a family. Entries merged earlier, which name `0.9.0`, `0.7.0`, `0.6.0`, `0.5.0`, `0.4.0`, `0.3.0`, `0.2.0`, `0.1.0` or `0.1.0-draft`, stay valid.
+A new submission names one suite version in `challenge_version` and in the `@` suffix of each entry in `task_ids`, for a v0.1 task as for a family. `cli/synth.py new` writes the current one, `version` in `suite/suite.json`. Any version under `compatible_versions` is accepted too, unless it is older than the task's `suite_version`, or than its `revised` if a bump has changed its file. So a bump leaves your open pull request valid unless it changes your own task. Entries merged earlier stay valid ([`CONTRIBUTING.md`](CONTRIBUTING.md#suite-versions)).

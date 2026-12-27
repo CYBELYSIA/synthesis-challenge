@@ -1,0 +1,36 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.13.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-10q-uncontrolled-t0.11-eps1e-3@0.13.0"
+ ],
+ "submission_id": "heisenberg-10q-parity-blocks-pauli-merging",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "submissions/heisenberg-10q-parity-blocks-word-choice with its pi/8 Pauli rotations merged (Zhang and Chen, arXiv:1903.12456): a T gate moves back to an earlier one about the same Pauli past rotations that commute with it, 4 T gates fewer",
+  "tags": [
+   "trotter-product",
+   "symmetry-reduction",
+   "error-budget-allocation",
+   "unitary-synthesis",
+   "search",
+   "t-optimization"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "bbe6e861f75df8e392f1371431da73bf49f1ed862c1c5795441c0a72d98ddc5f"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "31cbb2c5951c2b60fb307bd00f0ef1821f462e52",
+  "agent_model": "Claude Opus 5.5",
+  "agent_harness": "Claude Code"
+ },
+ "training_regime": "instance_specific"
+}

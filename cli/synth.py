@@ -701,9 +701,16 @@ def recipe_input(built):
     """(file name, data) of what a recipe built, as `new` takes it: a gate list (--gates) or a formula (--formula)."""
     import certified
     if isinstance(built, certified.Formula):
-        return "formula.json", {"steps": built.steps, "order": built.order,
-                                "factors": [[[certified.string_text(x, z), c, word] for x, z, c, word in factor]
-                                            for factor in built.factors]}
+        data = {"steps": built.steps, "order": built.order,
+                "factors": [[[certified.string_text(x, z), c, word] for x, z, c, word in factor]
+                            for factor in built.factors]}
+        if built.has_blocks():
+            data["blocks"] = [{"qubits": b.n, "ancillas": b.m,
+                               "terms": [[certified.string_text(x, z), c] for x, z, c in b.terms],
+                               "gates": [list(g) for g in b.gates]} for b in built.blocks]
+            for factor, placed in zip(data["factors"], built.placements):
+                factor += [{"block": k, "qubits": list(s), "ancillas": list(a)} for k, s, a in placed]
+        return "formula.json", data
     return "gates.json", built[1]
 
 
@@ -1063,23 +1070,66 @@ def cmd_import_qasm(args):
 def _formula_text(task, path):
     """The canonical formula file from JSON {"steps", "order", "factors": [[[string, coefficient, word], ...], ...]}.
 
-    A string is written like "X3Y4" and a word over H S s X Y Z T t, as in the file (verify/certified.py).
+    A string is written like "X3Y4" and a word over H S s X Y Z T t, as in the file (verify/certified.py). With
+    local blocks ("synthesis-formula 2"), the JSON also has "blocks": [{"qubits": n, "ancillas": m, "terms":
+    [[string on qubits 0 .. n - 1, coefficient], ...], "gates": [["H", 0], ["CNOT", 0, 1], ...]}, ...], and a factor
+    may also hold placements {"block": index, "qubits": [...], "ancillas": [...]}. The file lists a factor's terms
+    before its placements, numbers the blocks in the order they are first placed, and sorts each block's terms.
     """
     import certified
+    import envelope_schema
     data = json.loads(pathlib.Path(path).read_text())
-    lines = [certified.MAGIC, f"task {task['id']}", f"steps {data['steps']}", f"order {data['order']}"]
-    for factor in data["factors"]:
-        lines.append("factor")
-        lines += [f"{string} {float(c)!r} {word or '-'}" for string, c, word in factor]
-    text = "\n".join(lines) + "\n"
+    problems = envelope_schema.errors(data, envelope_schema.load("formula_input.schema.json"))
+    if problems:
+        sys.exit(f"{path}: " + "; ".join(problems[:5]) + " (schemas/formula_input.schema.json)")
     try:
+        if not data.get("blocks"):
+            lines = [certified.MAGIC, f"task {task['id']}", f"steps {data['steps']}", f"order {data['order']}"]
+            for factor in data["factors"]:
+                lines.append("factor")
+                lines += [f"{string} {float(c)!r} {word or '-'}" for string, c, word in factor]
+            text = "\n".join(lines) + "\n"
+        else:
+            text = certified.dumps(task["id"], _block_formula(certified, data))
         certified.parse(text, path)
-    except ValueError as e:
+    except (ValueError, KeyError, TypeError, IndexError) as e:
         sys.exit(f"{path}: {e}")
     return text
 
 
+def _block_formula(certified, data):
+    """A certified.Formula with local blocks from the JSON form that _formula_text describes."""
+    def masks(text):
+        if not certified._STRING_RE.fullmatch(text):
+            raise ValueError(f"{text!r} is not a Pauli string such as X0Z1")
+        return certified._masks(text, "-")
+    given = []
+    for b in data["blocks"]:
+        terms = sorted((*masks(string), float(c)) for string, c in b["terms"])
+        given.append(certified.Block(int(b["qubits"]), int(b["ancillas"]), terms,
+                                     [(g[0], *map(int, g[1:])) for g in b["gates"]]))
+    number, blocks, factors, placements = {}, [], [], []
+    for factor in data["factors"]:
+        terms, placed = [], []
+        for item in factor:
+            if isinstance(item, dict):
+                k = int(item["block"])
+                if k not in number:
+                    number[k] = len(blocks)
+                    blocks.append(given[k])
+                placed.append((number[k], tuple(map(int, item["qubits"])), tuple(map(int, item.get("ancillas", ())))))
+            else:
+                string, c, word = item
+                terms.append((*masks(string), float(c), word or ""))
+        factors.append(terms)
+        placements.append(placed)
+    if len(number) != len(given):
+        raise ValueError(f"block {min(set(range(len(given))) - set(number))} is never placed")
+    return certified.Formula(int(data["steps"]), int(data["order"]), factors, blocks, placements)
+
+
 def cmd_new(args):
+    import check_added_blobs
     import check_authorship
 
     suite = verify.load_suite()
@@ -1113,6 +1163,8 @@ def cmd_new(args):
         artifact = {"kind": verify.CIRCUIT_KIND, "path": verify.CIRCUIT_FILE,
                     "sha256": verify.sha256_bytes(text.encode("ascii"))}
     authors = [a if a.startswith("@") else "@" + a for a in args.author]
+    # The current version: always accepted, and never older than the task's file (layout.entry_floor). An entry
+    # may name an earlier accepted one; a bump while its pull request is open leaves it valid.
     env = {
         "schema_version": "0.1.0",
         "challenge_id": verify.CHALLENGE_ID,
@@ -1131,6 +1183,24 @@ def cmd_new(args):
         env["provenance"]["agent_model"] = args.agent_model
     if args.agent_harness:
         env["provenance"]["agent_harness"] = args.agent_harness
+    if args.reference:
+        env["provenance"]["references"] = args.reference
+    note = ROOT / "notes" / f"{args.id}.md"
+    note_text = None
+    if args.note_file:
+        if note.exists() or note.is_symlink():
+            sys.exit(f"{note} already exists: drop --note-file, or move that file away first")
+        try:
+            raw = pathlib.Path(args.note_file).read_bytes()
+            note_text = raw.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            sys.exit(f"--note-file {args.note_file}: cannot read it as UTF-8 text ({exc})")
+        cap = check_added_blobs.MAX_NOTE_BYTES
+        if len(raw) > cap:
+            sys.exit(f"--note-file {args.note_file} is {len(raw)} bytes; a note may have at most {cap}")
+        if not note_text.strip():
+            sys.exit(f"--note-file {args.note_file} is empty")
+    warnings = [] if note_text is not None or note.exists() else [missing_note_warning(args.id)]
     problem = check_authorship.attribution_violation(env)
     if problem:
         if args.json:
@@ -1146,7 +1216,7 @@ def cmd_new(args):
         for name, text in texts.items():
             (staged / name).write_text(text, encoding="ascii")
         (staged / verify.ENVELOPE_FILE).write_text(env_text, encoding="utf-8")
-        r = verify.verify_submission_dir(staged, require_current_version=True)
+        r = verify.verify_submission_dir(staged, new_entry=True)
     if not r["passed"]:
         if args.json:
             print(json.dumps({"passed": False, "written": False, "dry_run": bool(args.dry_run), "receipt": r},
@@ -1161,8 +1231,21 @@ def cmd_new(args):
         for name, text in texts.items():
             (d / name).write_text(text, encoding="ascii")
         (d / verify.ENVELOPE_FILE).write_text(env_text, encoding="utf-8")
+        if note_text is not None:
+            note.parent.mkdir(exist_ok=True)
+            note.write_text(note_text, encoding="utf-8")
         written = True
-    return _print_receipt(r, cmp=cmp, as_json=args.json, written=written, dry_run=bool(args.dry_run))
+    if not args.json:
+        for w in warnings:
+            print(f"warning: {w}", file=sys.stderr)
+    return _print_receipt(r, cmp=cmp, as_json=args.json, written=written, dry_run=bool(args.dry_run),
+                          warnings=warnings)
+
+
+def missing_note_warning(sid):
+    """The warning for an entry filed without notes/<id>.md."""
+    return (f"no notes/{sid}.md: the entry will have no write-up on the board. Write one (notes/TEMPLATE.md) and pass "
+            "it with --note-file, or add notes/<id>.md before you commit; the checks accept an entry without it")
 
 
 def _print_receipt(r, *, cmp=None, as_json=False, written=None, dry_run=False, warnings=None):
@@ -1329,7 +1412,32 @@ def cmd_preflight(args):
     with tempfile.TemporaryDirectory(prefix="synth-receipts-") as out:
         code |= subprocess.run([sys.executable, str(ROOT / "verify" / "verify_changed.py"), "--root", str(ROOT),
                                 "--base", base, "--out-dir", out]).returncode
+    for w in missing_notes(ROOT, base):
+        print(f"warning: {w}")
     return code
+
+
+def missing_notes(root, base):
+    """A warning for each non-baseline entry the branch adds against `base` without a committed notes/<id>.md.
+
+    A warning, never a failure: the checks accept an entry without a write-up."""
+    import check_authorship
+    found = check_authorship.added_submissions(base, root=str(root))
+    if found is None:
+        return []
+    out = []
+    for rel in found[0]:
+        sid = rel.split("/", 1)[1]
+        if _git_out(root, "cat-file", "-e", f"HEAD:notes/{sid}.md") is not None:
+            continue
+        try:
+            env = json.loads((pathlib.Path(root) / rel / verify.ENVELOPE_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            env = {}
+        if isinstance(env, dict) and env.get("baseline") is True:
+            continue
+        out.append(missing_note_warning(sid))
+    return out
 
 
 def _git_out(root, *args):
@@ -1575,7 +1683,8 @@ def main(argv=None):
                      "with mixtures [\"MIX\", 0, [[count, word], ...]]")
     src.add_argument("--qasm", help="OpenQASM 2.0 file using the Clifford+T gate set")
     src.add_argument("--formula", help="for a task checked by a bound: JSON with steps, order and factors, each a "
-                                       "list of [Pauli string such as \"X3Y4\", coefficient, word]")
+                                       "list of [Pauli string such as \"X3Y4\", coefficient, word], and optionally "
+                                       "local blocks and their placements (SUBMIT.md)")
     src.add_argument("--member", action="append", metavar="LABEL=PATH",
                      help="for a family: the circuit of one member, as OpenQASM if the path ends in .qasm and as a "
                           "JSON gate list otherwise; repeat for every member")
@@ -1589,6 +1698,13 @@ def main(argv=None):
     p.add_argument("--source-revision", default="unpublished")
     p.add_argument("--agent-model", help="the AI model that helped, if any")
     p.add_argument("--agent-harness", help="the AI tool that helped, if any")
+    p.add_argument("--reference", action="append", default=[], metavar="REF",
+                   help="a work the entry builds on, written to provenance.references: an arXiv id "
+                        "(arXiv:2209.03478), a DOI (doi:10.1073/pnas.1801723115) or a key of refs.bib; repeat "
+                        "for each")
+    p.add_argument("--note-file", metavar="PATH",
+                   help="a Markdown write-up to copy into notes/<id>.md (at most 32 KiB); without one, and with no "
+                        "notes/<id>.md, the command warns")
     p.add_argument("--dry-run", action="store_true", help="verify and compare against the frontier without writing")
     p.add_argument("--json", action="store_true", help="output machine-readable JSON")
     p.set_defaults(fn=cmd_new)

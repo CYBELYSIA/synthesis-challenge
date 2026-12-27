@@ -44,6 +44,7 @@ SUITE = HERE.parent
 sys.path.insert(0, str(SUITE.parent / "verify"))
 from hamiltonian import PAULI, hamiltonian_matrix, pauli_matrix  # noqa: E402,F401
 import certified  # noqa: E402
+import time_ordered  # noqa: E402
 
 # The task files are hashed, so they must rebuild byte for byte on any machine.
 # Values computed from an eigendecomposition differ across LAPACK builds in the
@@ -228,6 +229,22 @@ def tfim_grid(rows, cols, J=1.0, g=3.0):
         chars = ["I"] * n
         chars[q] = "X"
         terms.append(("".join(chars), -g))
+    return terms
+
+
+def ising_mixed_chain(n, J=1.0, hx=0.8, hz=0.9):
+    """The mixed-field Ising chain of Sun et al. (arXiv:2607.16116), Eq. S14 of its supplement, open boundaries:
+
+    H = h_x sum_j X_j + h_z sum_j Z_j + J sum_j X_j X_{j+1}, site j on qubit j - 1.
+
+    The couplings come first, then the X fields, then the Z fields, so the paper's two groups, A (X X and X) and
+    B (Z), are contiguous in the file but for the order of A's two parts.
+    """
+    def pauli(ops):
+        return "".join(ops.get(q, "I") for q in range(n))
+    terms = [(pauli({q: "X", q + 1: "X"}), J) for q in range(n - 1)]
+    terms += [(pauli({q: "X"}), hx) for q in range(n)]
+    terms += [(pauli({q: "Z"}), hz) for q in range(n)]
     return terms
 
 
@@ -505,6 +522,15 @@ def _heisenberg_6x6(task):
     return heisenberg_grid(6, 6, J=1.0, fields=task["field"])
 
 
+ISING_MIXED = {"J": 1.0, "hx": 0.8, "hz": 0.9}  # Sun et al., arXiv:2607.16116, Sec. IV and Eq. S14
+
+
+def _ising_mixed_100(task):
+    if task["system_qubits"] != 100:
+        raise ValueError("ising_mixed_chain is the 100-site chain")
+    return ising_mixed_chain(100, **ISING_MIXED)
+
+
 def _schwinger_50(task):
     if task["system_qubits"] != 100:
         raise ValueError("schwinger_truncated is the 50-site lattice")
@@ -520,6 +546,7 @@ BOUND_BUILDERS = {
     "hubbard_grid": _hubbard_10x5,
     "hubbard_honeycomb": _honeycomb_50,
     "schwinger_truncated": _schwinger_50,
+    "ising_mixed_chain": _ising_mixed_100,
 }
 
 
@@ -533,6 +560,30 @@ def family_tasks(family):
                "suite_version": family["suite_version"],
                **({"gate_set": family["gate_set"]} if "gate_set" in family else {}),
                **{k: m[k] for k in ("max_ancillas", "max_gates", "max_dense_ops")}, "member": m}
+
+
+def driven_heisenberg_chain(n):
+    """(static terms, drive) of the driven Heisenberg chain of Casares, Shokrian Zini and Arrazola (arXiv:2403.13889,
+    Eq. 34): H(t) = (1/4n) [sum_i (X_i X_i+1 + Y_i Y_i+1 + Z_i Z_i+1) + sum_i cos(phi_i + omega_i t) Z_i].
+
+    The paper leaves phi_i and omega_i free; the task pins phi_i = 2 pi i / n and omega_i = 1 + i / (n - 1) for
+    i = 0 .. n - 1, as fieldnotes/2026-12-26-time-dependent-heisenberg-pilot.md fixed them before any measurement.
+    The bonds come as all XX, then all YY, then all ZZ. The doubles written to the task file define the target.
+    """
+    scale = 1.0 / (4 * n)
+    static = []
+    for op in ("X", "Y", "Z"):
+        for i in range(n - 1):
+            chars = ["I"] * n
+            chars[i] = chars[i + 1] = op
+            static.append(("".join(chars), scale))
+    drive = [["I" * i + "Z" + "I" * (n - 1 - i), scale, 2 * math.pi * i / n, 1 + i / (n - 1)] for i in range(n)]
+    return static, drive
+
+
+DRIVEN_BUILDERS = {"driven_heisenberg_chain": lambda task: driven_heisenberg_chain(task["system_qubits"])}
+# The bound on the target's error must sit this far below the floor of the verifier's numerical margin.
+DRIVEN_BOUND_FACTOR = 10.0
 
 
 MOLECULAR_MODELS = {"h4_chain_sto3g_jw", "lih_sto3g_fc_2e4o_jw", "n2_stretched_sto3g_6e6o_jw_tapered",
@@ -567,6 +618,21 @@ TAPERED_PARITIES = {"n2_stretched_sto3g_6e6o_jw_tapered": (1, 1)}
 def spectral_rule_time(evals):
     """t = pi / (lambda_max - lambda_min), rounded to two significant figures."""
     return float(f"{math.pi / float(evals[-1] - evals[0]):.2g}")
+
+
+def expm_vs_eigh_check(H, t):
+    """Cross-check scipy.linalg.expm(-iHt) against Hermitian eigendecomposition.
+
+    Uses divide-and-conquer (`driver="evd"`) rather than SciPy's default MRRR
+    driver (`evr`): on 10-qubit Hamiltonians with degenerate spectra, `zheevr`
+    can lose eigenvector orthogonality (||V^H V - I||_2 > 1e-12, and up to
+    ~5e-11 under multi-threaded BLAS), causing spurious disagreements even when
+    expm(-iHt) is accurate to ~1e-15.
+    """
+    U_expm = expm(-1j * H * t)
+    evals, evecs = eigh(H, driver="evd")
+    U_eigh = (evecs * np.exp(-1j * evals * t)) @ evecs.conj().T
+    return evals, float(np.linalg.norm(U_expm - U_eigh, ord=2))
 
 
 def sector_ground_energy(n_qubits, H, sector, tapered=None):
@@ -609,7 +675,7 @@ def dumps_canonical(obj: dict) -> str:
     """
     parts = []
     for key, value in obj.items():
-        if key == "terms":
+        if key in ("terms", "drive"):
             body = "[\n" + ",\n".join("  " + json.dumps(t) for t in value) + "\n ]"
         else:
             body = json.dumps(value, indent=1).replace("\n", "\n ")
@@ -642,12 +708,17 @@ def mixed_fields(task, suite):
     return {"mixtures": True, "mixed_variant_of": parent["id"]}
 
 
+MAX_BOUND_ANCILLAS = 64  # a task checked by a bound allows its entries' blocks this many ancillas at most
+
+
 def write_bound_task(task, suite, out_dir, manifest):
     """A task checked by a provable bound (verify/certified.py). It is too large for any matrix, so the file holds
     the terms and the caps, and none of the figures that need the spectrum."""
     tid, n, t = task["id"], task["system_qubits"], task["t"]
-    if task["controlled"] or task["max_ancillas"] != 0:
-        raise RuntimeError(f"{tid}: a task checked by a bound is uncontrolled and has no ancillas")
+    anc = task["max_ancillas"]
+    if task["controlled"] or type(anc) is not int or not 0 <= anc <= MAX_BOUND_ANCILLAS:
+        raise RuntimeError(f"{tid}: a task checked by a bound is uncontrolled, and its ancillas, for the local blocks of "
+                           f"verify/certified.py, number 0 to {MAX_BOUND_ANCILLAS}")
     if f"-t{t:g}-" not in tid:
         raise RuntimeError(f"{tid}: the task id does not carry t = {t:g}")
     terms = BOUND_BUILDERS[task["model"]](task)
@@ -658,7 +729,7 @@ def write_bound_task(task, suite, out_dir, manifest):
         "id": tid, "suite_version": task["suite_version"], "track": task["track"], "role": task["role"],
         "description": task["description"], "scenario": task.get("scenario"), "model": task["model"],
         "hamiltonian_source": None, "system_qubits": n, "controlled": False, "target_qubits": n,
-        "check": "bound", "max_ancillas": 0, "max_terms": task["max_terms"], "max_work": task["max_work"],
+        "check": "bound", "max_ancillas": anc, "max_terms": task["max_terms"], "max_work": task["max_work"],
         **({"patch_windows": task["patch_windows"]} if "patch_windows" in task else {}),
         **mixed_fields(task, suite),
         "t": t, "epsilon": suite["epsilon"],
@@ -669,14 +740,89 @@ def write_bound_task(task, suite, out_dir, manifest):
     (out_dir / f"{tid}.json").write_text(text)
     manifest["tasks"][tid] = {
         "sha256": sha256_text(text), "track": task["track"], "role": task["role"], "target_qubits": n,
-        "max_ancillas": 0, "check": "bound", "max_terms": task["max_terms"], "max_work": task["max_work"],
+        "max_ancillas": anc, "check": "bound", "max_terms": task["max_terms"], "max_work": task["max_work"],
         **mixed_fields(task, suite), "num_terms": len(terms), "t": t, "epsilon": suite["epsilon"],
     }
     print(f"{tid}: n_tgt={n} terms={len(terms):3d} checked by a bound")
 
 
+def write_driven_task(task, suite, out_dir, manifest):
+    """A task whose target is a time-ordered exponential (verify/time_ordered.py).
+
+    The integrator's steps, Taylor degree and order are pinned in suite.json. The build refuses the task unless the
+    bound on the target's error is DRIVEN_BOUND_FACTOR times below the floor of the numerical margin, the same
+    integrator at twice the steps agrees within the sum of both bounds, and the identity misses the target by the
+    non-triviality floor. There is no spectral rule, since H changes with time: the time is the task's own choice.
+    """
+    tid, n, t, eps = task["id"], task["system_qubits"], task["t"], suite["epsilon"]
+    if task["controlled"]:
+        raise RuntimeError(f"{tid}: a driven task is uncontrolled")
+    if f"-t{t:g}-" not in tid:
+        raise RuntimeError(f"{tid}: the task id does not carry t = {t:g}")
+    static, drive = DRIVEN_BUILDERS[task["model"]](task)
+    spec = {"id": tid, "system_qubits": n, "t": t, "terms": [[p, c] for p, c in static], "drive": drive,
+            "integrator": task["integrator"]}
+    U, parts = time_ordered.propagator(spec)
+    limit = suite["numerical_margin"]["floor"] / DRIVEN_BOUND_FACTOR
+    if parts["bound"] > limit:
+        raise RuntimeError(f"{tid}: the target's error bound {parts['bound']:.2e} is over {limit:.1e}")
+    finer = {**spec, "integrator": {**task["integrator"], "steps": 2 * task["integrator"]["steps"]}}
+    U2, parts2 = time_ordered.propagator(finer)
+    delta = float(np.linalg.norm(U - U2, ord=2))
+    if delta > parts["bound"] + parts2["bound"]:
+        raise RuntimeError(f"{tid}: twice the steps moves the target by {delta:.2e}, over the two bounds")
+    id_err = identity_error(list(np.angle(np.linalg.eigvals(U))))
+    floor = suite["identity_floor_factor"] * eps
+    if id_err < floor:
+        raise RuntimeError(f"{tid}: identity circuit error {id_err:.3e} is below the non-triviality floor {floor:.1e}")
+    if n + task["max_ancillas"] > suite["max_total_qubits"]:
+        raise RuntimeError(f"{tid}: target plus ancilla cap exceeds {suite['max_total_qubits']} qubits")
+    # Recorded at two significant figures and at least 4.5% above the bound, so that the file does not depend on the
+    # last digits of the arithmetic, and stays an upper bound.
+    bound = float(f"{1.1 * parts['bound']:.1e}")
+    lambda1 = math.fsum(abs(c) for _, c in static) + math.fsum(abs(a) for _, a, _, _ in drive)
+    bundle = {
+        "id": tid, "suite_version": task["suite_version"], "track": task["track"], "role": task["role"],
+        "description": task["description"], "scenario": task.get("scenario"), "model": task["model"],
+        "hamiltonian_source": None, "system_qubits": n, "controlled": False, "target_qubits": n,
+        "max_ancillas": task["max_ancillas"], "max_gates": task["max_gates"], "max_dense_ops": task["max_dense_ops"],
+        "t": t, "epsilon": eps,
+        "target": "time-ordered",
+        "integrator": task["integrator"],
+        "target_error_bound": bound,
+        "lambda1_t": round(lambda1 * t, DERIVED_DECIMALS),
+        "identity_circuit_error": round(id_err, DERIVED_DECIMALS),
+        "drive": drive,
+        "terms": [[p, c] for p, c in static],
+    }
+    text = dumps_canonical(bundle)
+    (out_dir / f"{tid}.json").write_text(text)
+    manifest["tasks"][tid] = {
+        "sha256": sha256_text(text), "track": task["track"], "role": task["role"], "target_qubits": n,
+        "max_ancillas": task["max_ancillas"], "max_gates": task["max_gates"], "max_dense_ops": task["max_dense_ops"],
+        "target": "time-ordered", "num_terms": len(static) + len(drive), "t": t, "epsilon": eps,
+        "identity_circuit_error": round(id_err, DERIVED_DECIMALS), "target_error_bound": bound,
+    }
+    print(f"{tid}: n_tgt={n} anc<={task['max_ancillas']} terms={len(static)}+{len(drive)} driven "
+          f"id_err={id_err:.3e} bound={parts['bound']:.2e} (drive {parts['drive']:.1e}, series {parts['series']:.1e}, "
+          f"rounding estimate {parts['rounding_estimate']:.1e}) twice the steps {delta:.1e}")
+
+
+def stamp_added(suite):
+    """Record in each new task and family the suite version in force when it is added, unless it records one.
+
+    Adding a task bumps no version and reserves none (CONTRIBUTING.md, "Suite versions"), so a new entry of
+    suite.json leaves `suite_version` out and the build fills in the current one. Two pull requests that add
+    tasks side by side both write the same version, which needs no coordination. A recorded value is never
+    rewritten: it is in the task's file, whose SHA-256 every receipt of its entries records.
+    """
+    for entry in [*suite["tasks"], *suite.get("families", [])]:
+        entry.setdefault("suite_version", suite["version"])
+
+
 def main():
     suite = json.loads((SUITE / "suite.json").read_text())
+    stamp_added(suite)
     out_dir = SUITE / "tasks"
     out_dir.mkdir(exist_ok=True)
     for stale in out_dir.glob("*.json"):
@@ -693,6 +839,9 @@ def main():
         if task.get("check") == "bound":
             write_bound_task(task, suite, out_dir, manifest)
             continue
+        if task["model"] in DRIVEN_BUILDERS:
+            write_driven_task(task, suite, out_dir, manifest)
+            continue
         if task["model"] in MOLECULAR_MODELS:
             terms, source = molecular_data(task["model"])
         elif member:
@@ -703,15 +852,12 @@ def main():
         H = hamiltonian_matrix(n_sys, terms)
         # Cross-check expm(-iHt) vs Hermitian eigendecomposition to certify reference target.
         t = task["t"]
-        U_expm = expm(-1j * H * t)
-        evals, evecs = eigh(H)
+        evals, ref_delta = expm_vs_eigh_check(H, t)
         if not member and t != spectral_rule_time(evals):
             raise RuntimeError(f"{tid}: t = {t} does not follow the spectral rule, which gives "
                                f"{spectral_rule_time(evals)}")
         if f"-t{t:g}-" not in tid:
             raise RuntimeError(f"{tid}: the task id does not carry t = {t:g}")
-        U_eigh = (evecs * np.exp(-1j * evals * t)) @ evecs.conj().T
-        ref_delta = float(np.linalg.norm(U_expm - U_eigh, ord=2))
         reference_tol = FAMILY_REFERENCE_TOL if member else REFERENCE_TOL
         if ref_delta > reference_tol:
             raise RuntimeError(f"{tid}: expm vs eigh disagreement {ref_delta:.3e}")
@@ -737,7 +883,7 @@ def main():
             raise RuntimeError(f"{tid}: a list of dense-op caps needs one for each ancilla count from 0 to the cap")
         bundle = {
             "id": tid,
-            "suite_version": task["suite_version"],  # the version that added the task: a frozen file never changes
+            "suite_version": task["suite_version"],  # the version in force when the task was added (stamp_added)
             "track": task["track"],
             "role": task["role"],
             "description": task["description"],

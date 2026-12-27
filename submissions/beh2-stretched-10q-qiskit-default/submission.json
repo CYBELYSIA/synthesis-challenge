@@ -1,0 +1,33 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3@0.16.0"
+ ],
+ "submission_id": "beh2-stretched-10q-qiskit-default",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "Qiskit (2.6.3) with default settings on a second-order Suzuki formula, 4 steps",
+  "tags": [
+   "trotter-product",
+   "peephole-optimization",
+   "phase-gadget-optimization"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "66c341eb1dae71946ae455d7d9ec8281e590272f20a64908837fdaddbd63d6ef"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "DeepSeek V4.1 Flash",
+  "agent_harness": "OpenCode"
+ },
+ "training_regime": "general"
+}
