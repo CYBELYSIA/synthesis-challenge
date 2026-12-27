@@ -377,7 +377,7 @@ def cmd_exact(args):
     rows = {}
     for grouping in ("pauli", "bonds"):
         for formula in FORMULAS:
-            for steps in args.steps:
+            for steps in args.steps or ((4, 8, 16, 32, 64) if formula.endswith("s2") else (1, 2, 4, 8, 16)):
                 c = circuit(inst, grouping, formula, steps, rotations.ExactRz(), None)
                 e = circuit_error(inst, c, U)
                 rows[f"{grouping} {formula} {steps}"] = {"error": e, "rotations": rotations_in(c)}
@@ -482,7 +482,7 @@ def main(argv=None):
         if name == "target":
             p.add_argument("--steps", type=int, default=16)
         if name == "exact":
-            p.add_argument("--steps", type=int, nargs="+", default=[1, 2, 3, 4, 6, 8, 12, 16])
+            p.add_argument("--steps", type=int, nargs="+", help="default: 4 to 64 for second-order sweeps, 1 to 16 else")
         if name == "tune":
             p.add_argument("formula", choices=FORMULAS)
             p.add_argument("grouping", choices=("pauli", "bonds"))

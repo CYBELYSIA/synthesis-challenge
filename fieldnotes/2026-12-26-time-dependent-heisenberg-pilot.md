@@ -60,9 +60,9 @@ The integrator takes 16 equal steps of h = 0.5. On each step it does three thing
 
 **Checks against the bound.**
 
-- The same integrator at 32 steps moves the target by 1.1e-15.
-- The fourth-order CFQM integrator with dense matrix exponentials converges onto it at fourth order: CF4_DENSE.
-- The unitarity drift of the target is UNITARITY.
+- The suite's version of the integrator moves the target by 1.1e-15 between 16 and 32 steps.
+- A second integrator, the fourth-order CFQM with dense matrix exponentials, is 9.1e-7 from it at 32 steps. On a 4-qubit chain the tests check that the same integrator converges onto it at fourth order.
+- The unitarity drift of the target, ||U*U - I||, is 1.0e-15.
 - The trusted rewrite of the suite change gives the same target within 3.5e-16, with a bound of 3.5e-12.
 
 **Cost.** Half a minute at 8 qubits on a loaded machine. Almost all of it goes to the recursion's products with the drive's diagonals.
@@ -90,7 +90,16 @@ The error is the verifier's phase-invariant error against the target above. The 
 | td-s2 | 34 | 1,231 | 72,556 | 22,088 | 0.949e-3 | 0.847e-3 | 2,335 |
 | cf4-s4 | 7 | 2,527 | 145,300 | 45,192 | 0.771e-3 | 0.457e-3 | 4,783 |
 
-BONDS_SECTION
+**By bonds (even bonds, odd bonds, then the field).** Reported, and not deciding. It agrees: the CFQM costs about half.
+
+| Formula | Steps | Rotations | T-count | T-depth | Error | Formula error | Dense ops |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| cf4-s2 | 9 | 696 | 35,868 | 6,636 | 0.843e-3 | 0.685e-3 | 1,080 |
+| td-s4 | 7 | 1,342 | 73,574 | 13,580 | 0.811e-3 | 0.514e-3 | 2,066 |
+| td-s2 | 34 | 1,304 | 78,354 | 14,478 | 0.939e-3 | 0.851e-3 | 2,008 |
+| cf4-s4 | 7 | 2,672 | 155,326 | 28,742 | 0.825e-3 | 0.457e-3 | 4,096 |
+
+Grouped by bonds, each group's rotations sit on disjoint pairs, so the T-depth falls to 60 to 65% of that by Pauli type, for 2 to 8% more T gates. The two largest circuits, cf4-s4 in either grouping, use 390,638 and 397,908 gates, just under the 400,000 that the 8-qubit tasks allow.
 
 **Exact rotations, by Pauli type.** These are the formulas' own errors, for every count of steps that the script swept.
 
@@ -114,11 +123,11 @@ BONDS_SECTION
 
 The suite change is its own pull request (see the verdict). It holds:
 
-- **`verify/time_ordered.py`**, the trusted integrator. It is the integrator of this pilot, rewritten without mpmath, since the verifier imports only numpy and scipy: the drive's Taylor coefficients come from numpy's cosine, and the tail of the series is bounded by a geometric majorant of the scalar recursion in place of the closed form. Its truncation parts stay proven; the coefficients' error joins the rounding estimate, at two ulps per cosine.
+- **A new verifier module, `time_ordered.py`**, the trusted integrator. It is the integrator of this pilot, rewritten without mpmath, since the verifier imports only numpy and scipy: the drive's Taylor coefficients come from numpy's cosine, and the tail of the series is bounded by a geometric majorant of the scalar recursion in place of the closed form. Its truncation parts stay proven; the coefficients' error joins the rounding estimate, at two ulps per cosine.
 - **`verify/verify.py`**: `target_unitary` calls it for a task whose file says `"target": "time-ordered"`, and refuses a drive without that field or the field without a drive. The circuit side, the error routine and the margin are unchanged.
 - **The task file** gains `target`, `drive` (one `[pauli, amplitude, phase, frequency]` per driven string, diagonal strings only), `integrator` (steps, Taylor degree and order, pinned in `suite/suite.json`) and `target_error_bound`. `terms` holds the static part. There is no `spectral_spread_t` or ground-state energy, since H has no one spectrum.
 - **`suite/generate/build_suite.py`** builds the model, and refuses the task unless the bound is at most a tenth of the margin's floor, the same integrator at twice the steps agrees within the two bounds, and the identity clears the non-triviality floor.
-- **Baselines** from `baselines/driven.py`: the time-dependent second- and fourth-order Suzuki circuits of this pilot, by the same tuning rule.
+- **Baselines** from a new script among the baselines, `driven.py`: the time-dependent second- and fourth-order Suzuki circuits of this pilot, by the same tuning rule.
 - **Calibration**: `calibration/calibrate_caps.py` adds the target's integration time to the error computation of a driven task.
 - **A method tag**, `time-quadrature`, for where and how a formula samples H in time.
 - **The board**: the task's problem, purpose and picture, the time-ordered target in its pass condition, the drive in its term list, and the rules page's account of times.
@@ -127,4 +136,4 @@ The suite change is its own pull request (see the verdict). It holds:
 
 - **Any optimum.** Only one CFQM was tried. Others, with three exponentials or of sixth order, and Magnus operators with commutators, are for entries.
 - **Other levers.** No paired rotations, phase folding, ancillas or fitted angles were tried, and no tuning of the shared precision against the step count beyond the rule above.
-- **Other instances.** Only this instance was measured. A slower drive would favour midpoints less badly, and a faster one would need more steps of every formula.
+- **Other instances.** Only this instance was measured. How the gap moves with the drive's frequency, the time or the size was not measured.
