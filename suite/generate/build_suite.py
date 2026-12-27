@@ -522,6 +522,12 @@ def _heisenberg_6x6(task):
     return heisenberg_grid(6, 6, J=1.0, fields=task["field"])
 
 
+def _heisenberg_10x10(task):
+    if task["system_qubits"] != 100:
+        raise ValueError("heisenberg_grid_10x10 is the 10 x 10 lattice")
+    return heisenberg_grid(10, 10, J=1.0, fields=task["field"])
+
+
 ISING_MIXED = {"J": 1.0, "hx": 0.8, "hz": 0.9}  # Sun et al., arXiv:2607.16116, Sec. IV and Eq. S14
 
 
@@ -542,6 +548,7 @@ BOUND_BUILDERS = {
     "hubbard_chain": lambda task: FAMILY_BUILDERS["hubbard_chain"]({"size": task["system_qubits"]}),
     "heisenberg_ring": lambda task: heisenberg_ring(task["system_qubits"], J=1.0, fields=task["field"]),
     "heisenberg_grid": _heisenberg_6x6,
+    "heisenberg_grid_10x10": _heisenberg_10x10,
     "tfim_grid": _tfim_10x10,
     "hubbard_grid": _hubbard_10x5,
     "hubbard_honeycomb": _honeycomb_50,

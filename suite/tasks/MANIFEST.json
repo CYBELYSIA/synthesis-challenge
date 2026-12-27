@@ -252,6 +252,19 @@
    "t": 0.4,
    "epsilon": 0.001
   },
+  "lattice-evolution.heisenberg-10x10-100q-t0.4-eps1e-3": {
+   "sha256": "6186bc289034fa727823c1e1cc33850755ccaed3bc64c7a30ad09160203feaa3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "target_qubits": 100,
+   "max_ancillas": 50,
+   "check": "bound",
+   "max_terms": 20000,
+   "max_work": 180000000,
+   "num_terms": 640,
+   "t": 0.4,
+   "epsilon": 0.001
+  },
   "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3-mixed": {
    "sha256": "05347a69c2187b26f8fe34bbb7db6fe4b01ba0ebe0855060d77430005afde17c",
    "track": "molecular-evolution",

@@ -151,9 +151,9 @@ def test_every_page_states_its_problem(board):
         assert "class=eq" in page and "Pauli terms" in page and "acts on qubit k" in page, i
         assert "Lower is better on T-count, T-depth and ancillas." in page, i
         assert "{" not in re.sub(r"(?s)<(script|style).*?</\1>", "", page), i  # an unfilled template
-        assert ("Childs et al.</a>" in page) == ("heisenberg" in i and "6x6" not in i and "driven" not in i), i
+        assert ("Childs et al.</a>" in page) == ("heisenberg" in i and "6x6" not in i and "10x10" not in i and "driven" not in i), i
         assert ("Casares et al.</a>" in page) == ("driven" in i), i
-        assert ("Decker et al.</a>" in page) == ("heisenberg-6x6" in i), i
+        assert ("Decker et al.</a>" in page) == ("heisenberg-6x6" in i or "heisenberg-10x10" in i), i
         assert set(re.findall(r"references\.html#([\w-]+)", page)) <= keys, i
     for i, family in FAMILIES.items():
         assert site_pages.prose(family["scenario"]) in pages[i] and site_pages.prose(family["member_description"]) in pages[i]
@@ -256,7 +256,7 @@ def _lattice_terms(task):
         p = "".join(at.get(f"q{k}", "I") for k in range(n))
         out[p] = out.get(p, 0) + coefficient
 
-    if task["model"] == "heisenberg_grid":
+    if task["model"].startswith("heisenberg_grid"):
         side = int(re.search(r"(\d+) &times; \1 grid", problem.symbols)[1])
         assert side * side == n and f"Qubit {side}r + c" in problem.qubits
         for r in range(side):

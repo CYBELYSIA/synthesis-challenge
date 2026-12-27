@@ -1354,14 +1354,15 @@ def run_layered(task_id, groupings, source_revision, out=SUBMISSIONS):
 CERTIFIED_GROUPING = {"heisenberg_chain": "even-odd", "hubbard_chain": "even-odd-hopping", "heisenberg_ring": "even-odd-ring",
                       "tfim_grid": "pauli-type", "hubbard_grid": "hopping-colours", "schwinger_truncated": "even-odd-diagonal",
                       "hubbard_honeycomb": "honeycomb-colours", "heisenberg_grid": "pauli-type",
-                      "ising_mixed_chain": "pauli-type"}
+                      "heisenberg_grid_10x10": "pauli-type", "ising_mixed_chain": "pauli-type"}
 CERTIFIED_EXPANSION = 6  # the order the bound is expanded to; one above the formula's own order is the least useful
 # Models whose bound fits the work cap only at a lower expansion order. At the formula's own order 4 the rows X_1 to X_3
 # vanish and the whole bound is in the remainder pieces: looser, but much cheaper. See
 # fieldnotes/2026-12-24-patch-norm-bound-pilot.md, fieldnotes/2026-12-25-schwinger-truncated-100q-pilot.md,
 # fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md and fieldnotes/2026-12-26-heisenberg-6x6-pilot.md.
 # Every other model keeps CERTIFIED_EXPANSION.
-CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "hubbard_honeycomb": 4, "heisenberg_grid": 4}
+CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "hubbard_honeycomb": 4,
+                                "heisenberg_grid": 4, "heisenberg_grid_10x10": 4}
 
 
 def certified_expansion(task):
