@@ -1,9 +1,10 @@
 # Tracks
 
-Two tracks group the six v0.1 tasks, the two size families and two 100-qubit tasks added in 0.2.0, the N₂ task added in 0.3.0, two more 100-qubit tasks added in 0.4.0, two in 0.5.0 and one in 0.6.0, and a 36-qubit lattice and the BeH₂ task added in 0.7.0, the seven mixed-unitary variants added in 0.9.0, and a third size family in 0.10.0. The tasks at 36 and 100 qubits are checked by a bound; [the README](README.md#tasks-at-application-size) describes them. A track is a grouping, never a ranking: each task has its own Pareto frontier of T-count, T-depth and ancillas, shown in nested ancilla cells (`ancillas ≤ k`), and no score is summed across a track. A family has one frontier too, over the figures at every scored size.
+Two evolution tracks group the six v0.1 tasks, the two size families and two 100-qubit tasks added in 0.2.0, the N₂ task added in 0.3.0, two more 100-qubit tasks added in 0.4.0, two in 0.5.0 and one in 0.6.0, and a 36-qubit lattice and the BeH₂ task added in 0.7.0, the seven mixed-unitary variants added in 0.9.0, and a third size family in 0.10.0. The tasks at 36 and 100 qubits are checked by a bound; [the README](README.md#tasks-at-application-size) describes them. A track is a grouping, never a ranking: each task has its own Pareto frontier of T-count, T-depth and ancillas, shown in nested ancilla cells (`ancillas ≤ k`), and no score is summed across a track. A family has one frontier too, over the figures at every scored size.
 
 - **`molecular-evolution`:** Molecular Hamiltonians: many non-local terms with a wide spread of coefficients. These reward term ordering, grouping and the handling of many small terms.
 - **`lattice-evolution`:** Lattice Hamiltonians: few, geometrically local terms. These reward commuting-layer parallelism and the structure of the lattice.
+- **`block-encoding`:** block encodings of molecular Hamiltonians, added in 0.12.0, [below](#the-block-encoding-track-v012).
 
 Every task and family member asks for e^{−iHt}, or its controlled version with qubit 0 as the control, to ε = 10⁻³.
 
@@ -95,3 +96,12 @@ The baselines of the v0.1 tasks are second-order Trotter circuits with gridsynth
 Each entry's note under [`notes/`](notes/) gives the details, and [`fieldnotes/`](fieldnotes/) records what did not work.
 
 The task files under [`suite/tasks/`](suite/tasks/) are binding, and `suite/tasks/MANIFEST.json` pins them by SHA-256. [`CONTRIBUTING.md`](CONTRIBUTING.md#adding-a-task) says how a task is added.
+
+## The block-encoding track (v0.12)
+
+A third track, `block-encoding`, ranks block encodings rather than evolutions: α × T per use, T-depth and logical qubits, with a pinned encoding error δ in Hartree and the electron-number shift of [the README](README.md#the-block-encoding-track). [`SUBMIT.md`](SUBMIT.md#entries-for-a-block-encoding-task) has the formats of an entry.
+
+| Task | Role | System qubits | Electrons | δ (Ha) | Description |
+| --- | --- | ---: | ---: | ---: | --- |
+| `block-encoding.h4-chain-sto3g-8q-delta1e-2` | scored | 8 | 4 | 0.01 | H₄: four hydrogens on a line, 1.0 A apart, STO-3G with Löwdin orbitals, spins interleaved under Jordan-Wigner. Block-encode its electronic Hamiltonian on the full space. |
+| `block-encoding.h8-chain-sto3g-16q-delta1e-2` | scored | 16 | 8 | 0.01 | H₈: eight hydrogens on a line, as H₄. |
