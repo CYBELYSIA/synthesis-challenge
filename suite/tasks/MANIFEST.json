@@ -155,6 +155,19 @@
    "t": 100,
    "epsilon": 0.001
   },
+  "lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3": {
+   "sha256": "05b24252999e18aacca4901c7e459853eb1233cb563d009753f4f1bdaf94ecf8",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "target_qubits": 100,
+   "max_ancillas": 0,
+   "check": "bound",
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "num_terms": 299,
+   "t": 50,
+   "epsilon": 0.001
+  },
   "lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3": {
    "sha256": "a8cabc3460b9281d712bedc823bf42cb9e6ee708627d22456794feee62bb1217",
    "track": "lattice-evolution",

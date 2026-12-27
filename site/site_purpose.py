@@ -102,6 +102,12 @@ BACKGROUND = {
         "critical field has been located by quantum Monte Carlo [[blote2002cluster]], and g = 3 is near it. "
         "[[beverland2022assessing|Beverland et al.]] take a 2D model of this kind with 100 spins as one of three applications for assessing "
         "what practical quantum advantage needs."),
+    "ising-mixed": Background(
+        "The Ising chain in a field with both a transverse and a longitudinal part is the standard non-integrable spin "
+        "chain: it thermalises, and it builds up entanglement fast, which limits tensor-network simulation. "
+        "[[sun2026quantum|Sun et al.]] place a quantum-classical crossover for its dynamics at about 100 sites, and this is "
+        "their chain, couplings and time.",
+        time="t = {t} = n / 2, the 1D time of [[sun2026quantum|Sun et al.]]"),
     "schwinger": Background(
         "The Schwinger model [[schwinger1962gauge]], quantum electrodynamics in one dimension, is the standard first test of "
         "simulating gauge theories, set on a lattice in the Hamiltonian form of [[kogut1975hamiltonian|Kogut and Susskind]]. "
@@ -117,7 +123,7 @@ KINDS = (
     ("hubbard_2x2", "hubbard-small"), ("hubbard_1x4", "hubbard-small"), ("hubbard_chain", "hubbard-chain"),
     ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard", "hubbard"),
     ("driven_heisenberg", "driven-heisenberg"), ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
-    ("tfim", "tfim"), ("schwinger", "schwinger"),
+    ("tfim", "tfim"), ("ising_mixed", "ising-mixed"), ("schwinger", "schwinger"),
 )
 
 CHEMICAL_ACCURACY = 1.6  # mHa, about 1 kcal/mol

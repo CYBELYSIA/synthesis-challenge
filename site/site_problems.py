@@ -54,9 +54,15 @@ _DECKER = ("The model is of the class that <a href='{rel}references.html#decker2
            "instance: they look at eigenstates, not at dynamics, and find localization only at a much stronger field than the one "
            "here. <a href='{rel}references.html#yoshioka2024hunting'>Yoshioka et al.</a> cost a relative on 6 &times; 6 sites, with "
            "a second kind of coupling and no field, for estimating a ground-state energy, so their counts do not compare with these.")
+_SUN = ("This is the chain of <a href='{rel}references.html#sun2026quantum'>Sun et al.</a> as their Eq. S14 writes it, with "
+        "their J, h<sub>x</sub>, h<sub>z</sub>, open ends, n = 100 and t = n / 2. Their main text calls h<sub>x</sub> the "
+        "transverse field, while in Eq. S14 it lies along the coupling; the task follows Eq. S14. Their error target is an "
+        "additive error of 0.1 or 0.01 on one observable from the state |0&hellip;0&#10217;, not &epsilon; in the spectral "
+        "norm on every state, and they give no T-count, so their figures do not compare with these.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
-               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER}
+               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
+               "ising_mixed_chain": _SUN}
 
 
 def follows_spectral_rule(task):
@@ -189,6 +195,7 @@ BOUND_MODEL_NAME = {
     "hubbard_chain": "Hubbard chain, as for its family",
     "heisenberg_ring": "Heisenberg ring, the t = n of Childs et al.",
     "tfim_grid": "Ising lattice, as for the Heisenberg chain",
+    "ising_mixed_chain": "mixed-field Ising chain, the t = n / 2 of Sun et al.",
     "heisenberg_grid": "Heisenberg lattice, as for the Heisenberg chain",
     "hubbard_grid": "Hubbard lattice, as for the Hubbard chain",
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
@@ -279,6 +286,12 @@ _TFIM = "H = &minus;&Sigma;<sub>&#10216;a,b&#10217;</sub> Z<sub>a</sub> Z<sub>b<
 _TFIM_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 10 &times; 10 grid with open edges, each "
                  "pair once. The coupling is J = 1 and the field g = 3, near the critical value of the 2D model.")
 _TFIM_QUBITS = "Qubit 10r + c is the spin in row r and column c: |0&#10217; is up and |1&#10217; is down along Z."
+
+_ISING_MIXED = ("H = 0.8 &Sigma;<sub>j = 0 .. n&minus;1</sub> X<sub>j</sub> + 0.9 &Sigma;<sub>j = 0 .. n&minus;1</sub> Z<sub>j</sub> + "
+                "&Sigma;<sub>j = 0 .. n&minus;2</sub> X<sub>j</sub> X<sub>j+1</sub>")
+_ISING_MIXED_SYMBOLS = ("The coupling is J = 1, the field along the coupling h<sub>x</sub> = 0.8 and the field across it "
+                        "h<sub>z</sub> = 0.9. The chain has open ends.")
+_ISING_MIXED_QUBITS = "Qubit j is the spin at site j: |0&#10217; is up and |1&#10217; is down along Z."
 
 _SCHWINGER = ("H = (m/2) &Sigma;<sub>j</sub> (&minus;1)<sup>j</sup> Z<sub>j</sub> + &frac14; &Sigma;<sub>j = 0 .. n&minus;2</sub> "
               "(X<sub>j</sub> X<sub>j+1</sub> + Y<sub>j</sub> Y<sub>j+1</sub>) + H<sub>E</sub>")
@@ -515,6 +528,17 @@ PROBLEMS = {
                    "not commute. All rotations of a group have the same angle, so one word serves a whole group: what is "
                    "left to choose is the formula, the number of steps and the precision of the words.",
         kinds=(lambda p: "Z" in p, "coupling neighbours", "for the field")),
+    "ising_mixed_chain": Problem(
+        lead="Simulate a chain of {n} spins, each coupled to its neighbours along X and turned by fields along X and Z, for a long time.",
+        formula=_ISING_MIXED, symbols=_ISING_MIXED_SYMBOLS, qubits=_ISING_MIXED_QUBITS,
+        why="With fields both along and across its coupling, the Ising chain is no longer solvable: it thermalises and "
+            "entangles fast, and a published estimate puts the point where a fault-tolerant computer overtakes tensor "
+            "networks for its dynamics at about this size and time.",
+        difficulty="The couplings and the X fields commute, and so do the Z fields, so a step has only two groups. The two do "
+                   "not commute. A factor has at most two angles, so one word serves many rotations: what is left to choose "
+                   "is the formula, the number of steps and the precision of the words. The time is long, so a step is "
+                   "repeated thousands of times.",
+        kinds=(lambda p: "X" in p, "along the coupling", "for the Z field")),
     "hubbard_grid": Problem(
         lead="Simulate electrons that hop on a 10 by 5 grid of sites and repel each other when two share a site.",
         formula=_hubbard_formula("&#10216;i,j&#10217;", U=4), symbols=_HUBBARD_GRID_SYMBOLS, pauli_rule=_HUBBARD_GRID_RULE,

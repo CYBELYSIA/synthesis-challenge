@@ -442,6 +442,27 @@
    "suite_version": "0.4.0"
   },
   {
+   "id": "lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "model": "ising_mixed_chain",
+   "system_qubits": 100,
+   "controlled": false,
+   "check": "bound",
+   "max_ancillas": 0,
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "patch_windows": {
+    "shape": "chain",
+    "width": 8
+   },
+   "caps_status": "max_work measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29), calibrate-caps run 52046495764, taking the slowest of its three runs: the cap of 120,000,000 takes about 140 s against a budget of 300 s, and the cap within the budget is 205,960,037. The cap is kept at the 120,000,000 of the other one-dimensional tasks with patch windows; the pilot's baselines take 13,202,169 and 13,404,915 units",
+   "t": 50,
+   "description": "Mixed-field Ising chain of Sun et al. (arXiv:2607.16116) at n = 100, open boundaries, as their Eq. S14 writes it: H = h_x sum_j X_j + h_z sum_j Z_j + J sum_j X_j X_(j+1), with J = 1, h_x = 0.8 and h_z = 0.9, site j on qubit j - 1. The 99 couplings come first, then the 100 X fields, then the 100 Z fields. Uncontrolled e^{-iHt}, t = n / 2 = 50, the paper's 1D time. Checked by a provable error bound, not by simulation, with the patch norm of the other one-dimensional tasks. The paper estimates a quantum-classical crossover for this instance (about 2 hours on about 3.7 x 10^5 physical qubits at p = 10^-3), but for an additive error of 0.1 or 0.01 on one observable from the state |0...0>, not epsilon = 1e-3 in the spectral norm on every state, and it gives no T-count, so no figure here compares with theirs. Its main text calls h_x the transverse field and h_z the longitudinal one, while in Eq. S14 h_x lies along the coupling; the task follows Eq. S14. The couplings and the X fields commute, and so do the Z fields, so a step has two groups, and a factor has one or two angles: word reuse is trivial, and the task ranks the formula, the step count and the precision.",
+   "scenario": "A non-integrable spin chain at 100 qubits and a long time, with the model, size and time of a published fault-tolerant crossover estimate. An entry is a product formula with one Clifford+T word per rotation, and its error is certified by a commutator bound.",
+   "suite_version": "0.14.0"
+  },
+  {
    "id": "lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3",
    "track": "lattice-evolution",
    "role": "scored",
@@ -975,7 +996,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "71b47656757c967f2609ec8b17cb95caa1d35aab70a5dd7b77a24f2297642a99",
+ "tasks_manifest_sha256": "34bbdcb13473c8b3afd9464c0ad0db04def2f05f0bcda93b25d4a2d29ec7ec5c",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1027,6 +1048,8 @@
   "baseline-hubbard-chain-suzuki4-even-odd-hopping-parallel",
   "baseline-hubbard-honeycomb-100q-bm4-certified",
   "baseline-hubbard-honeycomb-100q-suzuki4-certified",
+  "baseline-ising-mixed-chain-100q-bm4-certified",
+  "baseline-ising-mixed-chain-100q-suzuki4-certified",
   "baseline-lih-8q-ancilla-fanout",
   "baseline-lih-8q-commuting-groups",
   "baseline-n2-stretched-10q-layered",
