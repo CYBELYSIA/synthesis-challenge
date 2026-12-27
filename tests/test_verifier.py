@@ -21,8 +21,9 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUITE_DIR = ROOT / "suite"
 SUITE = json.loads((SUITE_DIR / "suite.json").read_text())
 # Tasks whose unitary is simulated. The others are checked by a bound (tests/test_certified.py).
-SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound"]
-BOUND = {t["id"] for t in SUITE["tasks"]} - {t["id"] for t in SIMULATED}
+BLOCK = {t["id"] for t in SUITE["tasks"] if t["track"] == "block-encoding"}  # tests/test_be_staged.py checks these
+SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound" and t["id"] not in BLOCK]
+BOUND = {t["id"] for t in SUITE["tasks"]} - {t["id"] for t in SIMULATED} - BLOCK
 SMOKE = hostile.SMOKE
 BASELINE_DIRS = sorted(d for d in (ROOT / "submissions").glob("*/")
                        if (d / "submission.json").is_file()
@@ -81,7 +82,7 @@ def entry(sid, t, d, a, passed=True):
 
 def test_suite_matches_adr_0009():
     assert SUITE["epsilon"] == 1e-3
-    assert set(SUITE["tracks"]) == {"molecular-evolution", "lattice-evolution"}
+    assert set(SUITE["tracks"]) == {"molecular-evolution", "lattice-evolution", "block-encoding"}
     by_track, first = {}, [t for t in SIMULATED if t["suite_version"] == "0.1.0"]
     for t in first:
         by_track.setdefault(t["track"], []).append(t)
@@ -103,6 +104,10 @@ def test_manifest_integrity_reference_check_and_identity_floor():
         assert task["id"] == tid
         if tid in BOUND:
             assert task["max_ancillas"] == 0 and task["max_terms"] > 0 and task["max_work"] > 0
+            continue
+        if tid in BLOCK:
+            assert task["track"] == "block-encoding" and task["target"]["orbitals"] * 2 == task["system_qubits"]
+            assert 0 < task["delta"] and task["max_operations"] > 0 and 0 < task["max_label_bits"] <= 28
             continue
         assert meta["expm_vs_eigh_below"] == (1e-11 if tid in members else 1e-12)
         assert 10 * meta["expm_vs_eigh_below"] <= SUITE["numerical_margin"]["floor"]
@@ -420,7 +425,7 @@ def test_canonical_reordering_keeps_resources_and_the_unitary(valid_h2_circuit):
 def test_oversized_file_is_not_read(tmp_path, monkeypatch):
     path = tmp_path / "circuit.txt"
     with open(path, "wb") as f:
-        f.truncate(verify.MAX_CIRCUIT_BYTES + 1)
+        f.truncate(verify.MAX_RECIPE_BYTES + 1)  # the most any circuit.txt may hold, a block-encoding recipe
     real = pathlib.Path.read_bytes
     monkeypatch.setattr(pathlib.Path, "read_bytes",
                         lambda self: pytest.fail("read an oversized file") if self == path else real(self))
@@ -492,6 +497,9 @@ def test_circuit_text_round_trips_with_one_spelling(valid_h2_circuit):
     for d in BASELINE_DIRS:
         raw = (d / "circuit.txt").read_bytes()
         p = verify.parse_circuit_text(raw)
+        if p.get("kind") == "block-encoding":  # its own grammar, round-tripped in tests/test_block_encoding.py
+            assert p["text"].encode("ascii") == raw, d.name
+            continue
         if "formula" in p:
             assert certified.dumps(p["task_id"], p["formula"]).encode("ascii") == raw, d.name
             continue
@@ -1051,6 +1059,10 @@ def test_baseline_submissions_verify_and_fit_their_caps(baseline_receipts):
         assert r["task_sha256"] == verify.task_sha256(r["task_id"])
         assert r["artifact_sha256"] == env["artifact"]["sha256"]
         task, _ = verify.load_task(r["task_id"])
+        if task["id"] in BLOCK:
+            assert r["error"]["achieved_error"] <= task["delta"] and env["recipe"]["check"] == "block-encoding", d.name
+            assert r["resources"]["logical_qubits"] <= task["max_qubits"], d.name
+            continue
         if "mixed_from" in env["recipe"]:  # a task with mixtures: tests/test_mixtures.py checks the rest
             assert task.get("mixtures") and d.name == baselines.mixed_baseline_id(env["recipe"]["mixed_from"])
             assert r["error"]["achieved_error"] <= baselines.MAX_ERROR_OVER_EPSILON * task["epsilon"], d.name

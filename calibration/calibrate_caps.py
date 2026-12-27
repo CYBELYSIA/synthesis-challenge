@@ -324,7 +324,7 @@ def main(argv=None):
         if args.only not in tid:
             continue
         task, _ = verify.load_task(tid)
-        if task["track"] == verify.BLOCK_ENCODING_TRACK:
+        if task.get("track") == verify.BLOCK_ENCODING_TRACK:
             row = be_row(task, args.block_budget)
             be_rows.append(row)
             print(f"{tid}: {row['seconds_per_operation'] * 1e6:.2f} us per operation on its baselines, "
