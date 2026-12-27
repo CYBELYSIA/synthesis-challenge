@@ -1,0 +1,35 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3@0.16.0"
+ ],
+ "submission_id": "heisenberg-ring-100q-bm4-windowed",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "method": {
+  "name": "Blanes-Moan fourth-order splitting (BM4) over the even-odd ring groups, step count from the verifier's patch-window bound",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "6172a4c9b37fb51daea0b68346d25af3f251356fac154c8217a3290204ea2b3b"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "DeepSeek V4.1 Flash",
+  "agent_harness": "OpenCode",
+  "references": [
+   "arXiv:2211.02691"
+  ]
+ },
+ "training_regime": "instance_specific"
+}

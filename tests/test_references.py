@@ -40,9 +40,18 @@ def _with(refs):
 
 
 def test_an_envelope_without_references_still_passes_and_every_merged_entry_stays_valid():
+    # The field is optional, so an envelope without it passes. A merged entry may use it: if it does, its
+    # list must have the schema's shape and pass the check that new entries get (known refs.bib keys, no
+    # repeats, at most 32 items).
     assert E.errors(ENV, E.load()) == []
+    schema, keys = E.load(), R.bib_keys()
     for p in sorted((ROOT / "submissions").glob("*/submission.json")):
-        assert "references" not in json.loads(p.read_text()).get("provenance", {}), p
+        env = json.loads(p.read_text())
+        refs = env.get("provenance", {}).get("references")
+        if refs is None:
+            continue
+        assert [m for m in E.errors(env, schema) if "references" in m] == [], p
+        assert R.problem(refs, keys) is None, (p, R.problem(refs, keys))
 
 
 @pytest.mark.parametrize("ref", GOOD)
