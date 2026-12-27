@@ -51,7 +51,7 @@
     "verify/frontmatter.py": "552ce9c8874181ddb9c1b36e5bcff37f79fee8c80d158c9d37d2d3793d6bdd51",
     "verify/hamiltonian.py": "7d3ec532cd97822ceb8968002edb61a74b84c23c39a6cbbe51548384a8654525",
     "verify/layout.py": "8ea212768fafe1cdbea4f11841a80975cf2d241a3134e744317d495aeb76c468",
-    "verify/local_blocks.py": "1159804b95403d1b68cdbb15b38e1ca567c575d5a488a975fa548d7860445b15",
+    "verify/local_blocks.py": "725c0b859a7fb79c01f30b023a31a2a3cfb966512c7d9b45407c6781af62a1c6",
     "verify/main_health_issue.py": "e261a975336bb1738fc203660a98c16a0ebb1b56e4217813727def08df16f8a9",
     "verify/mixtures.py": "106364551ed82271887eb41e81f4844abf80787723bb87625d06d26818ef9139",
     "verify/pr_diagnosis_comment.py": "63276608c34653f4a6d485c0fc48056abff59b286aa07aa52d9191c202eae4a5",
