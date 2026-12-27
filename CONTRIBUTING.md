@@ -28,7 +28,7 @@ make test
 
 A new task or family usually starts as a pilot in `fieldnotes/`. When a pilot's verdict is go and it proposes one, open an issue labelled `task-proposal` at once and name it by number in the note; a contributor who cannot set labels asks the maintainer to add it. The suite change follows as a maintainer's pull request, as below, without waiting for outside demand. The label stays until that pull request lands, or until the maintainer declines the proposal with the reason on the issue.
 
-A frozen task is never edited. Replacing one means adding a new task under a new id. Keep the old task in `suite/suite.json` and under `suite/tasks/` for as long as any merged entry names it: entries are immutable, and the verifier refuses one whose task it does not know. To add a task:
+A frozen task's terms and time are never edited. Replacing one means adding a new task under a new id. A change to the caps of an existing task is a [suite version bump](#suite-versions). Keep the old task in `suite/suite.json` and under `suite/tasks/` for as long as any merged entry names it: entries are immutable, and the verifier refuses one whose task it does not know. To add a task:
 
 1. **Define it in `suite/suite.json`.** Give it its track, model, qubits, whether it is controlled, its caps and its time `t`.
    - `t` must follow the spectral rule: `t = π / (λ_max − λ_min)`, rounded to two significant figures. The task id carries it (`…-t<t>-eps1e-3`).
@@ -52,7 +52,7 @@ A frozen task is never edited. Replacing one means adding a new task under a new
    The workflow fails when a dense-op cap does not fit and is not held at a merged entry, or when fewer than six runs reported. It keeps each run's `caps.json` and the combined `slowest.json` as run artifacts for the freeze pull request to cite. Their `pinned_runner` and `runner` fields are read from the runner's environment, including the image version, and `cpu_model` from the processor.
 4. **Seed the baselines** before the task opens: `uv run --frozen python baselines/baselines.py --task <id> --source-revision <commit>`. Then list the new baseline ids under `baselines` in `suite/suite.json`. The baselines go in the same pull request as the task, opened by a maintainer.
    - **Check that ancillas matter.** If the task allows ancillas, at least one baseline should use them and stay on the frontier, with fewer T gates or less T-depth than the best baseline without them. If none does, find out why before the task is frozen: a cap of 0, or one that no known method can use, leaves that axis idle.
-5. **Bump the suite's minor version** (recording the prior version in `compatible_versions` in `suite/suite.json` so previously merged immutable entries stay valid), re-pin the manifest and run the tests.
+5. **Leave the suite version alone.** Adding a task, family or track bumps no version and reserves none. Leave `suite_version` out of the new entry of `suite/suite.json`: the build fills in the version in force (see [Suite versions](#suite-versions)). Re-pin the manifest and run the tests.
 
 The scope check accepts submission changes next to a change of `suite/suite.json` when a maintainer opens the pull request and every one of them is a baseline:
 
@@ -64,7 +64,7 @@ A merged entry that is not a baseline stays immutable, and cannot be relabelled 
 
 ### Adding a family
 
-A family is an entry of `families` in `suite/suite.json`. It has an `id`, `track`, `role`, `description`, `status`, `suite_version` (the version that adds it), `model`, the evolution time `t` that all members share, and `members`. Each member has:
+A family is an entry of `families` in `suite/suite.json`. It has an `id`, `track`, `role`, `description`, `status`, `suite_version` (the version in force when it is added, which the build fills in), `revised` (only once a bump has changed a member's file), `model`, the evolution time `t` that all members share, and `members`. Each member has:
 
 - `label`, which names its circuit file: `8q` for `circuit.8q.txt`;
 - `task_id`, a pinned task file under `suite/tasks/` listed in `suite/tasks/MANIFEST.json`. It is not listed under `tasks`, so nobody can enter it on its own;
@@ -92,11 +92,31 @@ A task or family may set `gate_set` to `clifford+rz`. Its circuits then use `RZ`
 
 A task with `"check": "bound"` in `suite/suite.json` is too large to simulate. `suite/generate/build_suite.py` writes its terms without any figure that needs the spectrum, and `verify/certified.py` judges its entries by a commutator bound. Such a task has no ancillas and two caps: `max_terms`, the terms of one step, and `max_work`, the units of work the bound may take. Set `max_work` so that the slowest legal entry verifies within the 10 minutes of the pull-request check on the pinned runner. `uv run --frozen python baselines/baselines.py --certified <task id> --order 4` tunes and writes its baseline. A one-dimensional task can also give `patch_windows`, `{"shape": "chain" or "ring", "width": 2 to 10}`, which `verify/certified.py` uses for the patch norm of the bound's rows; a mixed variant must give the same. The windows' cost counts towards `max_work`, and `calibration/calibrate_caps.py` sets the cap from the slower of the expansion's rate and the windows'. The tuner still uses the Pauli norm, so a baseline tuned for such a task has a step or more to spare.
 
+## Suite versions
+
+The suite version in `suite/suite.json` labels the rules entries are judged by. It does not count the tasks.
+
+- **Adding needs no bump.** A pull request that adds a task, family or track leaves the version as it is. `suite/generate/build_suite.py` records in each new task and family `suite_version`, the version in force when it is added. Pull requests that add tasks side by side all write that same version, so none of them reserves a number or conflicts on one.
+- **Changing something existing does.** Bump the minor version in the same pull request, and only then, when it changes:
+  - the caps or anything else in the file of an existing task, or of a family member, under `suite/tasks/`;
+  - a verdict of the verifier on any entry;
+  - the receipt format;
+  - the baselines of an existing task or family.
+- **Record a changed task.** A task whose file the bump changes records the new version as `revised`, and a family records it for a changed member. A new entry may then not name an older version.
+- **Keep the old versions.** A bump moves the prior version into `compatible_versions`, so every merged entry stays valid.
+- **Release labels.** The maintainer may also cut a release label by bumping the version when they want one. Such a bump changes no task file.
+
+`verify/check_suite_versions.py` runs in the `checks` job and enforces these rules: a task file changed under the same id needs the bump and its `revised`, a new task's `suite_version` must be a version already accepted, a recorded `suite_version` is never rewritten, and a bump keeps every earlier version.
+
+An entry may name the current version or any version in `compatible_versions`. The real pin is the task id and the SHA-256 of the task file, which every receipt records. The verifier judges every entry on the task file now on `main`, and refuses a new entry that names a version older than its task's `revised`, or than its `suite_version` for a task never revised. So a bump does not invalidate an open submission pull request unless it changes that entry's own task.
+
+There is no handwritten changelog. The board's [Changes](https://unitaryfoundation.github.io/synthesis-challenge/changes.html) page lists the merges that moved a frontier, and the git history of `suite/suite.json` lists every suite change.
+
 ## Regenerating the baselines
 
 `baselines/baselines.py` tunes each variant against the verifier, with a verified error of at most 0.98 ε. It skips a variant that another variant of the same task matches or beats. `--rebuild` checks that every committed baseline still rebuilds byte for byte from its recipe; the tests run it. A merged baseline is never rewritten: when `--certified` later finds a cheaper formula for a task, the new one is a baseline of its own, with its step count in its id, and `SUPERSEDED_CERTIFIED` in `baselines/baselines.py` keeps the old id for the steps it was committed with.
 
-A baseline joins the replay at its merge place: it raises the bar only for the entries merged after it, and never re-judges an earlier one, whose level was final when it merged. Its place is when its directory first appeared on `main`, so a baseline changed in place keeps its old place and would re-judge the entries merged since then; to raise the bar, add the stronger baseline under a new id. A baseline with no place in that history, as in a test tree outside git, counts from the start. Changing the baselines always comes with a suite version bump, in the same pull request and under the same rule as above.
+A baseline joins the replay at its merge place: it raises the bar only for the entries merged after it, and never re-judges an earlier one, whose level was final when it merged. Its place is when its directory first appeared on `main`, so a baseline changed in place keeps its old place and would re-judge the entries merged since then; to raise the bar, add the stronger baseline under a new id. A baseline with no place in that history, as in a test tree outside git, counts from the start. Changing the baselines of an existing task or family comes with a suite version bump in the same pull request (see [Suite versions](#suite-versions)). Seeding the baselines of a task the pull request adds does not.
 
 Merge a pull request that changes the baselines with a merge commit, not a squash, so the commit named in each baseline's `provenance.source_revision` stays reachable from `main`.
 

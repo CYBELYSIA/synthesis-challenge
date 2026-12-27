@@ -1113,6 +1113,8 @@ def cmd_new(args):
         artifact = {"kind": verify.CIRCUIT_KIND, "path": verify.CIRCUIT_FILE,
                     "sha256": verify.sha256_bytes(text.encode("ascii"))}
     authors = [a if a.startswith("@") else "@" + a for a in args.author]
+    # The current version: always accepted, and never older than the task's file (layout.entry_floor). An entry
+    # may name an earlier accepted one; a bump while its pull request is open leaves it valid.
     env = {
         "schema_version": "0.1.0",
         "challenge_id": verify.CHALLENGE_ID,
@@ -1146,7 +1148,7 @@ def cmd_new(args):
         for name, text in texts.items():
             (staged / name).write_text(text, encoding="ascii")
         (staged / verify.ENVELOPE_FILE).write_text(env_text, encoding="utf-8")
-        r = verify.verify_submission_dir(staged, require_current_version=True)
+        r = verify.verify_submission_dir(staged, new_entry=True)
     if not r["passed"]:
         if args.json:
             print(json.dumps({"passed": False, "written": False, "dry_run": bool(args.dry_run), "receipt": r},

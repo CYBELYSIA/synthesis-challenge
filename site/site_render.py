@@ -46,7 +46,8 @@ OG_IMAGE_PATH = "og-image.png"
 # URL fetch a redrawn card. None (no query string) outside a build.
 OG_IMAGE_VERSION = None
 # What the pages were built from, set by build.py: {"sha": full commit id or None, "time": its commit time in UTC
-# (ISO 8601) or None, "suite": the suite version}. None outside a build, and then no page shows a stamp.
+# (ISO 8601) or None, "suite": the suite version, which labels the rules and not the set of tasks}. None outside a
+# build, and then no page shows a stamp.
 BUILD = None
 
 OG_IMAGE_WIDTH = 1200
@@ -425,7 +426,7 @@ def challenges_block():
 
 
 def build_stamp():
-    """The footer's line naming the commit and suite the board was built from, or an empty string outside a build."""
+    """The footer's line naming the commit the board was built from and the suite rules; empty outside a build."""
     if not BUILD:
         return ""
     parts = []
@@ -433,7 +434,8 @@ def build_stamp():
         sha = html.escape(BUILD["sha"])
         when = f", committed {html.escape(BUILD['time'][:16].replace('T', ' '))} UTC" if BUILD.get("time") else ""
         parts.append(f"Board built from <a href='{REPO_ROOT}/commit/{sha}'><code>{sha[:7]}</code></a>{when}")
-    parts.append(f"suite {html.escape(str(BUILD['suite']))}")
+    # The version labels the rules, not the tasks: adding a task leaves it as it is, so the commit names the tasks.
+    parts.append(f"suite rules <a href='{REPO}/CONTRIBUTING.md#suite-versions'>{html.escape(str(BUILD['suite']))}</a>")
     return f"<div class=buildstamp>{' &middot; '.join(parts)}</div>"
 
 

@@ -208,7 +208,8 @@ def test_every_page_has_its_own_description_and_the_build_stamp(built):  # noqa:
     assert re.search(r'<meta name=description content="H₂, 4 qubits: [^"]*submitted entr', task)
     # Outside git the build knows the suite but not a commit.
     home = (out / "index.html").read_text()
-    assert f"<div class=buildstamp>suite {board['suite']['version']}</div>" in home
+    rules = f"<a href='{site_render.REPO}/CONTRIBUTING.md#suite-versions'>{board['suite']['version']}</a>"
+    assert f"<div class=buildstamp>suite rules {rules}</div>" in home
 
 
 def test_the_build_stamp_names_the_commit_in_the_footer_and_the_dataset(monkeypatch):
@@ -216,7 +217,9 @@ def test_the_build_stamp_names_the_commit_in_the_footer_and_the_dataset(monkeypa
     monkeypatch.setattr(site_render, "BUILD", {"sha": sha, "time": "2026-12-26T23:07:33Z", "suite": "0.11.0"})
     stamp = site_render.page_footer()
     assert f"<a href='{site_render.REPO_ROOT}/commit/{sha}'><code>0123456</code></a>" in stamp
-    assert "committed 2026-12-26 23:07 UTC &middot; suite 0.11.0" in stamp
+    # The version labels the rules; the commit, not the version, says which tasks the board holds.
+    assert ("committed 2026-12-26 23:07 UTC &middot; suite rules "
+            f"<a href='{site_render.REPO}/CONTRIBUTING.md#suite-versions'>0.11.0</a>") in stamp
     data = site_pages.dataset_markup({"suite": {"version": "0.11.0"}})
     assert f'"version": "{sha}"' in data and '"dateModified": "2026-12-26T23:07:33Z"' in data
     monkeypatch.setattr(site_render, "BUILD", None)
