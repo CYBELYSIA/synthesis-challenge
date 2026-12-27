@@ -77,3 +77,16 @@ Every T-count, T-depth, error and work figure comes from `verify/certified.py`; 
 The tuning was not run for these three. `tune_certified` takes its candidates from the fewest steps that leave the words 5% of the budget to 8 more, so a BM4 baseline would take at most 11 + 8 = 19 steps: C4 cannot hold. C1, C3 and, by these figures, C6 would. The work of the triangular and cubic lattices is two to four times that of the square one, from the extra bonds a site, and still leaves room.
 
 The square lattice on the board would fail this C4 too: its Suzuki 4 baseline takes 17 steps (`submissions/baseline-tfim-10x10-100q-suzuki4-certified/`). That task was admitted under a different rule. Where it leaves these three: the same lattices at a longer time would pass C4, since the steps grow faster than t. By the step counts above, BM4 would need about t = 0.7 for 20 steps (an estimate from the bound's order, not measured). That time would be ours, with no source, as t = 0.4 is.
+
+## Not piloted in this round
+
+The rest of issue 370's unchecked items, with why each waits:
+
+- **Lattice phi^4, both grids (A).** Their open questions (the paired second-order circuit, the gate cap, ancillas, the time) need the exact tuner of `spikes/bosonic_task.py` at 8 qubits, minutes to an hour a circuit; not reached here.
+- **Cuprate and pnictide Hubbard models (B).** The sign convention of the hoppings is unsettled, and the pnictide's inter-orbital v has no value in arXiv:2411.02160's main text; both have to be read from its source before a builder can be written.
+- **Vibrational and Bose-Hubbard Hamiltonians (B).** HamLib (arXiv:2306.13126) states no data licence; the instances would have to be regenerated, which needs their own builders.
+- **Kitaev honeycomb in a field (B).** Couplings, field and time from a source are still missing; `spikes/honeycomb_hubbard.py` measured 7.1% of the cap at values of its own.
+- **Hubbard at U = 8, small and simulated (B).** Suite 0.6.0 added the chain family at U = 2, 4 and 6; whether the order of methods changes at U = 8 is an exact-simulation question, not reached.
+- **Extended Hubbard at 100 qubits (B).** Not built; arXiv:2501.10314's honeycomb values (U = 4, V = 2, per issue 370) would be the source to check first.
+- **Every item of C except the Ising ones above,** and the exact-simulation items of G: these need the exact tuner, a source to check, or both, and none was reached.
+- **The bound-checked items of G** other than the cubic Heisenberg lattice: Z2 gauge theory (static charges missing), Pariser-Parr-Pople acenes, the Anderson model (bath energies missing), KYbSe2, SrCu2(BO3)2, the cubic Hubbard lattice and pionless EFT each need a builder and a source read in full.
