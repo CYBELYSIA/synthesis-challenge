@@ -17,6 +17,7 @@ import sys
 import pytest
 
 import baselines
+import board_memo
 import build
 import check_added_blobs
 import check_pr_duplicates
@@ -194,7 +195,7 @@ def test_a_family_entry_goes_from_new_to_the_board(entry, repo, tmp_path, gate_l
     assert again["entries"]["chain-b"]["receipt"] == board["entries"]["chain-b"]["receipt"]
     monkeypatch.undo()
     (entry / "stray.txt").write_text("x\n")
-    assert site_data._receipt_cache_key(entry, "chain-a", {}, {}) is None
+    assert board_memo.dependencies(entry, "chain-a", None) is None
 
 
 def check_family_page_and_exports(site, board, receipt, by_size):

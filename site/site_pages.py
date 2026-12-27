@@ -140,6 +140,11 @@ FIELD = {
     "certified": ("Certified", "the error is a proven upper bound, not a simulated value"),
     "formula_bound": ("Product-formula part", "of the error bound"),
     "word_error": ("Rotation part", "of the error bound"),
+    "block_error": ("Block part", "of the error bound: each placed block's distance from the exponential of its terms"),
+    "largest_block_error": ("Largest block error", "of one block, once"),
+    "placements": ("Block placements", "in all steps"),
+    "blocks": ("Distinct blocks", "each checked densely once"),
+    "block_gates": ("Block gates", "in all steps"),
     "averaged_channel": ("Averaged channel", "the error is for the average over fresh draws of every mixture, in half "
                          "the diamond norm, not for one fixed draw"),
     "polar_circuit_error": ("Circuit of polar factors", "error of the circuit with each mixture replaced by the polar "
@@ -1675,13 +1680,18 @@ def rules_page(board):
     if bound:
         P.append(f"<h3 id=checked-by-a-bound>Tasks checked by a bound</h3><p>{_task_links(bound)} are too large for the exact check. "
                  "An entry there is not a circuit but a product formula: the factors of one step, each a set of commuting "
-                 "Pauli rotations, the number of steps, and one Clifford+T word per rotation. It uses no ancillas, and has "
-                 "caps on the terms of a step and on the work the check may take. It is valid when the number of steps, times "
-                 "the sum of a proven commutator bound on one step's error and the errors of its words, is at most "
-                 f"&epsilon; = {esc(suite['epsilon'])}. The error shown for such an entry is that upper bound, and the "
-                 f"circuit may be better than it says. <a href='{REPO}/verify/certified.py'>verify/certified.py</a> is the "
-                 f"check, and <a href='{REPO}/SUBMIT.md#entries-for-a-task-checked-by-a-bound'>SUBMIT.md</a> has the "
-                 "format.</p>")
+                 "Pauli rotations, the number of steps, and one Clifford+T word per rotation. A factor may also hold local "
+                 "blocks: Clifford+T circuits of at most 10 qubits, ancillas included, each standing for the exponential of "
+                 "the Pauli terms it declares, which need not commute. The 100-qubit tasks allow up to 50 ancillas for them; "
+                 "an ancilla starts in |0&#10217; and must return to it. An entry has caps on the terms of a step and on the "
+                 "work the check may take. It is valid when the number of steps, times the sum of a proven commutator bound "
+                 "on one step's error, the errors of its words and the errors of its placed blocks, is at most "
+                 f"&epsilon; = {esc(suite['epsilon'])}. A block's error is its distance, ancillas included, from the "
+                 "exponential of its terms, computed by dense simulation with a proven allowance for rounding. The error "
+                 "shown for such an entry is that upper bound, and the circuit may be better than it says. "
+                 f"<a href='{REPO}/verify/certified.py'>verify/certified.py</a> and "
+                 f"<a href='{REPO}/verify/local_blocks.py'>verify/local_blocks.py</a> are the check, and "
+                 f"<a href='{REPO}/SUBMIT.md#entries-for-a-task-checked-by-a-bound'>SUBMIT.md</a> has the format.</p>")
     mixed = [tb["task"] for tb in board["tasks"].values() if tb["task"].get("mixtures")]
     if mixed:
         P.append(f"<h3 id=mixed-unitary>Mixed-unitary tasks</h3><p>{_task_links(mixed)} admit mixtures, and no other task "

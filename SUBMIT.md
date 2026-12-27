@@ -180,7 +180,7 @@ The entry passes only if every member does. [How it is ranked](#how-it-is-ranked
 
 ### Entries for a task checked by a bound
 
-The tasks checked by a bound, at 36 and 100 qubits, take a product formula instead of a circuit, because their error is certified and never simulated (see the README). The entry still holds `circuit.txt` and `submission.json`, and `circuit.txt` reads:
+The tasks checked by a bound, at 36 and 100 qubits, take a product formula instead of a circuit, because their error is certified and never simulated (see the README). The entry still holds `circuit.txt` and `submission.json`, and `circuit.txt` reads, for a formula of words only:
 
 ```text
 synthesis-formula 1
@@ -201,6 +201,36 @@ Z0 -0.0481 THTSHT
 - **Command:** `synth.py new <task id> <id> --formula formula.json ...`, with `{"steps": 12, "order": 6, "factors": [[["X0X1", 0.0123, "HTSHTHtH"], ...], ...]}`.
 
 `baselines/baselines.py` has a worked example in `certified_formula` and `tune_certified`.
+
+#### Local blocks
+
+A factor may also hold *local blocks*: small Clifford+T circuits, each checked densely against the exponential of the terms it declares. A block can implement several terms at once, such as the three exchange terms of a Heisenberg bond as one rotation on the AND of its two qubits, held in an ancilla. The file then starts with `synthesis-formula 2` and lists its blocks before its factors:
+
+```text
+synthesis-formula 2
+task <task id>
+steps 7
+order 6
+block 2 1
+term X0X1 0.0123
+term Y0Y1 0.0123
+term Z0Z1 0.0123
+gates H:0 CNOT:0:1 T:2 Tdg:2 CNOT:0:1 H:0
+factor
+Z0 -0.0481 THTSHT
+place 0 1,2 100
+place 0 3,4 101
+```
+
+- **A block** is `block <system qubits> <ancillas>`, at most 10 qubits in all, then its declared terms, `term <Pauli string> <coefficient>` on its system qubits 0, 1, ..., and one line of gates over H, S, Sdg, X, Y, Z, T, Tdg, CNOT and CZ on its qubits, system qubits first, then ancillas. The terms of a block need not commute. It stands for e^{-i H_b}, H_b the sum of its declared terms.
+- **A placement** is `place <block> <system qubits> <ancillas>`: where the block's system qubits go on the task's qubits, and where its ancillas go, on qubits from the task's width up to its ancilla cap (100 to 149 on the 100-qubit tasks), or `-` for none. Ancillas start in |0⟩ once, for the whole circuit. A block may assume its ancillas are clean and must leave them clean; two placements may share an ancilla, and then run one after the other.
+- **A factor** lists its terms first, then its placements. Its operator is the sum of its terms and of its placed blocks' declared terms, each Pauli string at most once. Two strings of different terms or placements that share a qubit must commute; within one block they need not.
+- **One spelling:** blocks are numbered from 0 in the order they are first placed, each is placed at least once and no two are the same, and a block's terms rise by their bit masks (x, then z, with qubit q on bit q).
+- **The check:** each block's error is the distance, up to a phase, of its circuit, ancillas starting and ending in |0⟩, from e^{-i H_b} with its ancillas in |0⟩. [`verify/local_blocks.py`](verify/local_blocks.py) computes it by dense simulation with a proven allowance for rounding, and it counts towards `max_work`. Then `steps` × (the bound on the step + the word errors + the error of every placement) ≤ ε.
+- **The figures:** a placement adds its block's T gates, and its block's T-depth by the rule of section 2 counts in the layout as a word's T gates do; a placement shares a layer with no item on its qubits or its ancillas. The ancillas are the highest one placed, less the task's width, plus one.
+- **Command:** the JSON for `--formula` takes `"blocks": [{"qubits": 2, "ancillas": 1, "terms": [["X0X1", 0.0123], ...], "gates": [["H", 0], ["CNOT", 0, 1], ...]}]`, and a factor also takes placements `{"block": 0, "qubits": [1, 2], "ancillas": [100]}`; `synth.py new` writes the one spelling. [`schemas/formula_input.schema.json`](schemas/formula_input.schema.json) describes the JSON.
+
+Ancillas are ranked, so an entry with blocks that uses ancillas lands in its own ancilla cell of the frontier and displaces no entry without them. The construction in `spikes/certified_blocks.py` builds bond and on-site blocks for the Heisenberg and Hubbard chains ([`fieldnotes/2026-12-25-certified-blocks-pilot.md`](fieldnotes/2026-12-25-certified-blocks-pilot.md)).
 
 ### Entries with mixtures
 

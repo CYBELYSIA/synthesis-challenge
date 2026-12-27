@@ -56,6 +56,7 @@ cap of the file, one byte a letter at most, and the worst case adds that many le
 """
 
 import argparse
+import functools
 import json
 import os
 import pathlib
@@ -255,6 +256,44 @@ def patch_rate(task, nesting=4):
     return time.perf_counter() - start, work.done
 
 
+# (system qubits, ancillas, gates) of the blocks block_rate checks: from a bond on its AND to the widest allowed.
+BLOCK_SHAPES = ((1, 0, 60), (2, 1, 300), (4, 1, 1000), (3, 3, 1000), (6, 2, 600), (5, 5, 400), (8, 1, 200), (8, 0, 300))
+
+
+def calibration_block(rng, n, m, gates):
+    """A random Clifford+T block of this shape, with random declared terms, for timing only."""
+    import local_blocks  # noqa: F401  (verify/local_blocks.py, as certified.certify imports it)
+    w, out = n + m, []
+    names1, names2 = ("H", "S", "Sdg", "X", "Y", "Z", "T", "Tdg"), ("CNOT", "CZ")
+    for _ in range(gates):
+        if w > 1 and rng.random() < 0.3:
+            a, b = (int(q) for q in rng.choice(w, size=2, replace=False))
+            out.append((names2[int(rng.integers(2))], a, b))
+        else:
+            out.append((names1[int(rng.integers(8))], int(rng.integers(w))))
+    keys = sorted({(int(rng.integers(1 << n)), int(rng.integers(1, 1 << n))) for _ in range(2 * n)})
+    return certified.Block(n, m, [(x, z, float(rng.uniform(-0.2, 0.2))) for x, z in keys], out)
+
+
+@functools.lru_cache(maxsize=1)
+def block_rate():
+    """(seconds, units of work) of the slowest shape in BLOCK_SHAPES, per unit, of the dense block check of
+    verify/local_blocks.py. The bound's work cap counts these units with the expansion's, so the cap that fits is set
+    by the slowest of the rates."""
+    import local_blocks
+    rng = np.random.default_rng(340)
+    worst = None
+    for n, m, gates in BLOCK_SHAPES:
+        blk = calibration_block(rng, n, m, gates)
+        units = local_blocks.block_cost(blk)
+        start = time.perf_counter()
+        local_blocks.block_errors([blk])
+        seconds = time.perf_counter() - start
+        if worst is None or seconds / units > worst[0] / worst[1]:
+            worst = (seconds, units)
+    return worst
+
+
 def mixture_costs(n_mixtures=200, elements=4, length=250):
     """(seconds per letter, seconds per mixture) of the mixtures' part of a check: the letters' 2x2 products, then the
     polar factor and delta of each mixture, measured on mixtures of `elements` random words of `length` letters."""
@@ -312,6 +351,7 @@ def main(argv=None):
     suite = verify.load_suite()
     rows, totals, bound_rows = [], {}, []
     per_letter, per_mixture = mixture_costs() if any(t.get("mixtures") for t in suite["tasks"]) else (0.0, 0.0)
+    blocks = block_rate() if any(t.get("check") == "bound" for t in suite["tasks"]) else None
     families = {m["task_id"]: f["id"] for f in suite.get("families", []) for m in f["members"]}
     for tid in [*(t["id"] for t in suite["tasks"]), *families]:
         if args.only not in tid:
@@ -327,6 +367,9 @@ def main(argv=None):
                 # The cap counts the windows' units with the expansion's: a cap's worth at the slower of the two rates.
                 rate = min(expansion_rate, patch[1] / patch[0])
                 seconds = max(seconds, task["max_work"] / rate)
+            # And the blocks' units: an entry may spend its work on blocks instead.
+            rate = min(rate, blocks[1] / blocks[0])
+            seconds = max(seconds, task["max_work"] / rate)
             fits = int(0.8 * (args.bound_budget - extra) * rate)
             bound_rows.append({"task": tid, "draft_work_cap": task["max_work"], "work_done": units,
                                "seconds_at_draft_cap": round(seconds + extra, 1),
@@ -335,11 +378,13 @@ def main(argv=None):
                                **({"expansion_units_per_second": round(expansion_rate),
                                    "patch_units_per_second": round(patch[1] / patch[0]),
                                    "patch_seconds_measured": round(patch[0], 1)} if patch else {}),
+                               "block_units_per_second": round(blocks[1] / blocks[0]),
                                "work_cap_within_budget": fits,
                                "draft_work_cap_fits": seconds + extra <= args.bound_budget})
             seconds += extra
             print(f"{tid}: bound stopped at {units} units of work | {rate:.0f} units/s"
-                  f"{f' (expansion {expansion_rate:.0f}, windows {patch[1] / patch[0]:.0f})' if patch else ''} | "
+                  f"{f' (expansion {expansion_rate:.0f}, windows {patch[1] / patch[0]:.0f})' if patch else ''}"
+                  f" (blocks {blocks[1] / blocks[0]:.0f}) | "
                   f"{seconds:.1f} s at the cap | cap within {args.bound_budget:g} s, with 20% to spare: {fits} "
                   f"(draft {task['max_work']}: {'fits' if seconds <= args.bound_budget else 'DOES NOT FIT'})", flush=True)
             continue

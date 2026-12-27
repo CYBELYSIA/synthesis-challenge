@@ -701,9 +701,16 @@ def recipe_input(built):
     """(file name, data) of what a recipe built, as `new` takes it: a gate list (--gates) or a formula (--formula)."""
     import certified
     if isinstance(built, certified.Formula):
-        return "formula.json", {"steps": built.steps, "order": built.order,
-                                "factors": [[[certified.string_text(x, z), c, word] for x, z, c, word in factor]
-                                            for factor in built.factors]}
+        data = {"steps": built.steps, "order": built.order,
+                "factors": [[[certified.string_text(x, z), c, word] for x, z, c, word in factor]
+                            for factor in built.factors]}
+        if built.has_blocks():
+            data["blocks"] = [{"qubits": b.n, "ancillas": b.m,
+                               "terms": [[certified.string_text(x, z), c] for x, z, c in b.terms],
+                               "gates": [list(g) for g in b.gates]} for b in built.blocks]
+            for factor, placed in zip(data["factors"], built.placements):
+                factor += [{"block": k, "qubits": list(s), "ancillas": list(a)} for k, s, a in placed]
+        return "formula.json", data
     return "gates.json", built[1]
 
 
@@ -1063,20 +1070,62 @@ def cmd_import_qasm(args):
 def _formula_text(task, path):
     """The canonical formula file from JSON {"steps", "order", "factors": [[[string, coefficient, word], ...], ...]}.
 
-    A string is written like "X3Y4" and a word over H S s X Y Z T t, as in the file (verify/certified.py).
+    A string is written like "X3Y4" and a word over H S s X Y Z T t, as in the file (verify/certified.py). With
+    local blocks ("synthesis-formula 2"), the JSON also has "blocks": [{"qubits": n, "ancillas": m, "terms":
+    [[string on qubits 0 .. n - 1, coefficient], ...], "gates": [["H", 0], ["CNOT", 0, 1], ...]}, ...], and a factor
+    may also hold placements {"block": index, "qubits": [...], "ancillas": [...]}. The file lists a factor's terms
+    before its placements, numbers the blocks in the order they are first placed, and sorts each block's terms.
     """
     import certified
+    import envelope_schema
     data = json.loads(pathlib.Path(path).read_text())
-    lines = [certified.MAGIC, f"task {task['id']}", f"steps {data['steps']}", f"order {data['order']}"]
-    for factor in data["factors"]:
-        lines.append("factor")
-        lines += [f"{string} {float(c)!r} {word or '-'}" for string, c, word in factor]
-    text = "\n".join(lines) + "\n"
+    problems = envelope_schema.errors(data, envelope_schema.load("formula_input.schema.json"))
+    if problems:
+        sys.exit(f"{path}: " + "; ".join(problems[:5]) + " (schemas/formula_input.schema.json)")
     try:
+        if not data.get("blocks"):
+            lines = [certified.MAGIC, f"task {task['id']}", f"steps {data['steps']}", f"order {data['order']}"]
+            for factor in data["factors"]:
+                lines.append("factor")
+                lines += [f"{string} {float(c)!r} {word or '-'}" for string, c, word in factor]
+            text = "\n".join(lines) + "\n"
+        else:
+            text = certified.dumps(task["id"], _block_formula(certified, data))
         certified.parse(text, path)
-    except ValueError as e:
+    except (ValueError, KeyError, TypeError, IndexError) as e:
         sys.exit(f"{path}: {e}")
     return text
+
+
+def _block_formula(certified, data):
+    """A certified.Formula with local blocks from the JSON form that _formula_text describes."""
+    def masks(text):
+        if not certified._STRING_RE.fullmatch(text):
+            raise ValueError(f"{text!r} is not a Pauli string such as X0Z1")
+        return certified._masks(text, "-")
+    given = []
+    for b in data["blocks"]:
+        terms = sorted((*masks(string), float(c)) for string, c in b["terms"])
+        given.append(certified.Block(int(b["qubits"]), int(b["ancillas"]), terms,
+                                     [(g[0], *map(int, g[1:])) for g in b["gates"]]))
+    number, blocks, factors, placements = {}, [], [], []
+    for factor in data["factors"]:
+        terms, placed = [], []
+        for item in factor:
+            if isinstance(item, dict):
+                k = int(item["block"])
+                if k not in number:
+                    number[k] = len(blocks)
+                    blocks.append(given[k])
+                placed.append((number[k], tuple(map(int, item["qubits"])), tuple(map(int, item.get("ancillas", ())))))
+            else:
+                string, c, word = item
+                terms.append((*masks(string), float(c), word or ""))
+        factors.append(terms)
+        placements.append(placed)
+    if len(number) != len(given):
+        raise ValueError(f"block {min(set(range(len(given))) - set(number))} is never placed")
+    return certified.Formula(int(data["steps"]), int(data["order"]), factors, blocks, placements)
 
 
 def cmd_new(args):
@@ -1577,7 +1626,8 @@ def main(argv=None):
                      "with mixtures [\"MIX\", 0, [[count, word], ...]]")
     src.add_argument("--qasm", help="OpenQASM 2.0 file using the Clifford+T gate set")
     src.add_argument("--formula", help="for a task checked by a bound: JSON with steps, order and factors, each a "
-                                       "list of [Pauli string such as \"X3Y4\", coefficient, word]")
+                                       "list of [Pauli string such as \"X3Y4\", coefficient, word], and optionally "
+                                       "local blocks and their placements (SUBMIT.md)")
     src.add_argument("--member", action="append", metavar="LABEL=PATH",
                      help="for a family: the circuit of one member, as OpenQASM if the path ends in .qasm and as a "
                           "JSON gate list otherwise; repeat for every member")

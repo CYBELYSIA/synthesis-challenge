@@ -693,12 +693,17 @@ def mixed_fields(task, suite):
     return {"mixtures": True, "mixed_variant_of": parent["id"]}
 
 
+MAX_BOUND_ANCILLAS = 64  # a task checked by a bound allows its entries' blocks this many ancillas at most
+
+
 def write_bound_task(task, suite, out_dir, manifest):
     """A task checked by a provable bound (verify/certified.py). It is too large for any matrix, so the file holds
     the terms and the caps, and none of the figures that need the spectrum."""
     tid, n, t = task["id"], task["system_qubits"], task["t"]
-    if task["controlled"] or task["max_ancillas"] != 0:
-        raise RuntimeError(f"{tid}: a task checked by a bound is uncontrolled and has no ancillas")
+    anc = task["max_ancillas"]
+    if task["controlled"] or type(anc) is not int or not 0 <= anc <= MAX_BOUND_ANCILLAS:
+        raise RuntimeError(f"{tid}: a task checked by a bound is uncontrolled, and its ancillas, for the local blocks of "
+                           f"verify/certified.py, number 0 to {MAX_BOUND_ANCILLAS}")
     if f"-t{t:g}-" not in tid:
         raise RuntimeError(f"{tid}: the task id does not carry t = {t:g}")
     terms = BOUND_BUILDERS[task["model"]](task)
@@ -709,7 +714,7 @@ def write_bound_task(task, suite, out_dir, manifest):
         "id": tid, "suite_version": task["suite_version"], "track": task["track"], "role": task["role"],
         "description": task["description"], "scenario": task.get("scenario"), "model": task["model"],
         "hamiltonian_source": None, "system_qubits": n, "controlled": False, "target_qubits": n,
-        "check": "bound", "max_ancillas": 0, "max_terms": task["max_terms"], "max_work": task["max_work"],
+        "check": "bound", "max_ancillas": anc, "max_terms": task["max_terms"], "max_work": task["max_work"],
         **({"patch_windows": task["patch_windows"]} if "patch_windows" in task else {}),
         **mixed_fields(task, suite),
         "t": t, "epsilon": suite["epsilon"],
@@ -720,7 +725,7 @@ def write_bound_task(task, suite, out_dir, manifest):
     (out_dir / f"{tid}.json").write_text(text)
     manifest["tasks"][tid] = {
         "sha256": sha256_text(text), "track": task["track"], "role": task["role"], "target_qubits": n,
-        "max_ancillas": 0, "check": "bound", "max_terms": task["max_terms"], "max_work": task["max_work"],
+        "max_ancillas": anc, "check": "bound", "max_terms": task["max_terms"], "max_work": task["max_work"],
         **mixed_fields(task, suite), "num_terms": len(terms), "t": t, "epsilon": suite["epsilon"],
     }
     print(f"{tid}: n_tgt={n} terms={len(terms):3d} checked by a bound")
