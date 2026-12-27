@@ -92,7 +92,7 @@ BACKGROUND = {
         "time-dependent Suzuki formulas of [[wiebe2010higher|Wiebe et al.]]. They leave the phases and frequencies of the field "
         "free; this task pins its own.",
         time="t = {t} = n, the time of the comparison in Fig. 4 of [[casares2024quantum|Casares et al.]]: the field on each "
-             "spin swings through one to three periods."),
+             "spin swings through 1.3 to 2.5 periods."),
     "heisenberg-grid": Background(
         "Layers of spins coupled to their neighbours are the simplest model of a layered magnet. In a random field, the 2D "
         "lattice is where many-body localization is least understood, studied by [[decker2022many|Decker et al.]], and "
