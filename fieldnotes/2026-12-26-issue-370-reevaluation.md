@@ -46,3 +46,34 @@ For **R1**: the work and steps of Suzuki 4, BM4 and O4 on the t = 14 task at exp
 For **R2**: no measurement. The note records the maintainer's decision and what it implies for the step criterion of later pilots.
 
 Every T-count, T-depth, error and work figure comes from `verify/certified.py`; anything else is labelled an estimate. The title of this note will be rewritten once the verdicts are known; nothing else above this line changes after the first commit.
+
+## Verdicts in brief
+
+<!-- R1 P1 P5 P6 pending -->
+- **R2, BeH2 with one step: settled by the maintainers.** Suite 0.7.0 added it (https://github.com/unitaryfoundation/synthesis-challenge/pull/378) with the step criterion missed, since several scored tasks already have leaders at one or two steps. No measurement is needed. For later pilots it means that a task whose cheapest circuits take one step is not refused for that alone, provided what it ranks is then said in its text (there: the order of the groups and how one step is compiled). This note's own C4 is about the bound tasks, where one step of a baseline is a large share of a T-count in the millions, and is kept.
+- **P2, periodic Ising 10 x 10 at t = 0.4: no-go on C4.** It fits with much room (BM4 at 10.6% of the cap), but BM4 needs only 8 to 9 steps.
+- **P3, triangular Ising 10 x 10 at t = 0.4: no-go on C4.** Suzuki 4 needs 22 steps, BM4 10, at 35% and 44% of the cap.
+- **P4, cubic Ising 5 x 5 x 4 at t = 0.4: no-go on C4.** Suzuki 4 needs 20 steps, BM4 9 to 10, at 25% and 31% of the cap.
+
+## The three Ising lattices at t = 0.4 (P2, P3, P4)
+
+`work --case <case> --order 4 bm4 --middle 0 1`, expansion order 6 as for the board's Ising task. "Steps" are the fewest for the bound's rows alone to reach 0.98 epsilon, and for them to leave 5% of it to the words; "T estimate" is the estimate of `spikes/relevance_scale.py` at half of epsilon. Each ran in 10 to 75 s of CPU and under 130 MB.
+
+| case | formula | middle group | factors | rotations a step | work | of 60M | steps | steps, 95% | T estimate |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| periodic | Suzuki 4 | ZZ | 11 | 1,600 | 4,896,200 | 8.2% | 18 | 18 | 2.8M |
+| periodic | Suzuki 4 | X | 11 | 1,700 | 5,161,300 | 8.6% | 18 | 18 | 2.9M |
+| periodic | BM4 | ZZ | 13 | 1,900 | 6,122,900 | 10.2% | 9 | 9 | 1.5M |
+| periodic | BM4 | X | 13 | 2,000 | 6,388,000 | 10.6% | 8 | 9 | 1.6M |
+| triangular | Suzuki 4 | ZZ | 11 | 1,905 | 19,971,892 | 33.3% | 22 | 22 | 4.0M |
+| triangular | Suzuki 4 | X | 11 | 2,066 | 21,320,859 | 35.5% | 22 | 22 | 4.3M |
+| triangular | BM4 | ZZ | 13 | 2,266 | 25,032,685 | 41.7% | 10 | 11 | 2.2M |
+| triangular | BM4 | X | 13 | 2,427 | 26,381,652 | 44.0% | 10 | 10 | 2.4M |
+| cubic | Suzuki 4 | ZZ | 11 | 1,775 | 13,991,163 | 23.3% | 20 | 20 | 3.5M |
+| cubic | Suzuki 4 | X | 11 | 1,910 | 14,935,962 | 24.9% | 20 | 20 | 3.8M |
+| cubic | BM4 | ZZ | 13 | 2,110 | 17,542,990 | 29.2% | 10 | 10 | 1.9M |
+| cubic | BM4 | X | 13 | 2,245 | 18,487,789 | 30.8% | 9 | 10 | 2.0M |
+
+The tuning was not run for these three. `tune_certified` takes its candidates from the fewest steps that leave the words 5% of the budget to 8 more, so a BM4 baseline would take at most 11 + 8 = 19 steps: C4 cannot hold. C1, C3 and, by these figures, C6 would. The work of the triangular and cubic lattices is two to four times that of the square one, from the extra bonds a site, and still leaves room.
+
+The square lattice on the board would fail this C4 too: its Suzuki 4 baseline takes 17 steps (`submissions/baseline-tfim-10x10-100q-suzuki4-certified/`). That task was admitted under a different rule. Where it leaves these three: the same lattices at a longer time would pass C4, since the steps grow faster than t. By the step counts above, BM4 would need about t = 0.7 for 20 steps (an estimate from the bound's order, not measured). That time would be ours, with no source, as t = 0.4 is.
