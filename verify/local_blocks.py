@@ -30,7 +30,8 @@ gamma_k = k U / (1 - k U) (Higham, Accuracy and Stability of Numerical Algorithm
    from the exact isometry, whose Frobenius norm is sqrt N, e_k <= e_{k-1} + gamma_3 (sqrt N + e_{k-1}), so after g
    of them e_g <= ((1 + gamma_3)^g - 1) sqrt N <= g gamma_3 e^{g gamma_3} sqrt N.
 2. The exponential, W^. M^ is the matrix of H_b, built as verify/certified.py builds a window (_window_matrix), so
-   ||H_b - M^|| <= h = 2 gamma_{2t+8} l1 for t terms of absolute sum l1 (once a string and once a chunk). LAPACK gives Q and lambda; with
+   ||H_b - M^|| <= h = 2 gamma_{2t+8} l1 for t terms of absolute sum l1 (an entry rounds once a string and once a
+   chunk of strings). LAPACK gives Q and lambda; with
    r >= ||M^ Q - Q Lambda|| and o >= ||Q* Q - I|| < 1/2 proven as in _window_norm, Q = Q_u P with Q_u unitary and
    ||Q - Q_u|| <= ||P - I|| <= ||P^2 - I|| <= o. Then H' = Q_u Lambda Q_u* is Hermitian and
    ||H_b - H'|| <= h + ||M^ Q_u - Q_u Lambda|| <= h + r + (l1 + h + mu) o, mu = max |lambda|, and
