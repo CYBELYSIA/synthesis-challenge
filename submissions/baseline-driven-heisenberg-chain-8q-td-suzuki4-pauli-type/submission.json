@@ -1,0 +1,44 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.13.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3@0.13.0"
+ ],
+ "submission_id": "baseline-driven-heisenberg-chain-8q-td-suzuki4-pauli-type",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "time-dependent fourth-order Suzuki + gridsynth (Ross-Selinger)",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product",
+   "time-quadrature"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/driven.py",
+  "variant": "td-suzuki4-pauli-type",
+  "steps": 7,
+  "rotation_precision": 6.98e-06,
+  "pygridsynth": "2.0.0",
+  "max_error_over_epsilon": 0.98
+ },
+ "self_reported": {
+  "rotations": 1267,
+  "achieved_over_epsilon": 0.8456133093158639
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "7ef18de29f62e0c5801b20ade82f84dfb813d0c1d93a3edc69dc33fdfe721aff"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "649ea5053384067cbb1e162811df2e90840ed17b"
+ },
+ "training_regime": "general"
+}
