@@ -966,6 +966,8 @@
   "baseline-beh2-stretched-10q-layered-pairs",
   "baseline-beh2-stretched-10q-layered-pairs-1-ancilla",
   "baseline-beh2-stretched-10q-layered-pairs-2-ancillas",
+  "baseline-driven-heisenberg-chain-8q-td-suzuki2-pauli-type",
+  "baseline-driven-heisenberg-chain-8q-td-suzuki4-pauli-type",
   "baseline-h2-4q-commuting-groups",
   "baseline-h2-4q-parity-ancillas",
   "baseline-h4-chain-8q-multirate",

@@ -479,9 +479,10 @@ PROBLEMS = {
              "can only approximate by sampling H at chosen times."),
         difficulty=("The couplings do not commute with each other or with the field, and the field changes during a step. A "
                     "formula has to decide where in time to sample H, and how: at midpoints, at Gauss nodes, or in weighted "
-                    "sums as commutator-free Magnus operators do. In the pilot the same circuit structure cost half as many "
-                    "T gates with Gauss nodes as with midpoints. No ancillas are allowed."),
-        kinds=_HEISENBERG_KINDS, start="--order 2 --steps 34 --precision 1e-6", example=_driven_spin_example),
+                    "sums as commutator-free Magnus operators do. In the pilot, a fourth-order commutator-free Magnus operator "
+                    "with second-order sweeps inside took half the T gates of the best time-dependent Suzuki circuit. No "
+                    "ancillas are allowed."),
+        kinds=_HEISENBERG_KINDS, start="--order 4 --steps 7 --precision 6.98e-06 --dry-run", example=_driven_spin_example),
     "heisenberg_ring": Problem(
         lead="Simulate a ring of {n} spins, each coupled to its neighbours and to a random magnetic field of its own, for "
              "as long as a published estimate did.",
