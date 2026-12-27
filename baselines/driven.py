@@ -3,7 +3,8 @@
 The formulas are those of Wiebe, Berry, Hoyer and Sanders (arXiv:0812.0562): the second-order formula over a step
 takes every group at the step's midpoint, and the fourth-order one is Suzuki's five stages of it, each at its own
 midpoint. The groups are by Pauli type, all XX, all YY, then all ZZ with the driven Z strings, so the drive sits in the
-group a sweep applies once. Each group is one Clifford and its rotations (research/kit/formulas.py).
+group a sweep applies once. Each term is its own Pauli gadget (baselines.pauli_gadget): trusted code and the
+baselines never import research/.
 
 The tuner is the rule of the pilot (fieldnotes/2026-12-26-time-dependent-heisenberg-pilot.md): from the fewest steps
 whose error with exact rotations is at most 0.9 x 0.98 epsilon, and for two step counts more, bisect one shared
@@ -20,7 +21,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "verify"), str(ROOT / "baselines")) if p not in sys.path]
+sys.path[:0] = [p for p in (str(ROOT / "verify"), str(ROOT / "baselines")) if p not in sys.path]
 
 import baselines as b  # noqa: E402
 import verify  # noqa: E402
@@ -78,11 +79,15 @@ def schedule(task, order, steps):
 
 
 def circuit(task, order, steps, synth, precision):
-    from research.kit import formulas as kf
+    """The verifier's circuit: each term of each factor as its own Pauli gadget, then the peephole pass."""
     gates = []
     for _, ang in schedule(task, order, steps):
-        gates += kf.exponential([(p, x) for p, x in ang.items() if x], 1.0, synth, precision)
-    return kf.finish(task, gates)
+        for p, x in ang.items():
+            if x:
+                gates += b.pauli_gadget(p, 2.0 * x, synth, precision)  # exp(-i x P)
+    gates = b.peephole_circuit(task["target_qubits"], gates)
+    gates = [["RZ", g[1], g[0][1]] if isinstance(g[0], tuple) else g for g in gates]
+    return {"task_id": task["id"], "n_qubits": task["target_qubits"], "gates": gates}
 
 
 def _tuples(gates):
