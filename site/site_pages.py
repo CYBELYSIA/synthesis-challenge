@@ -54,6 +54,7 @@ MODEL_NAME = {
     "hubbard_chain": "Hubbard chain",
     "hubbard_chain_couplings": "Hubbard chain, three couplings",
     "heisenberg_ring": "Heisenberg ring",
+    "driven_heisenberg_chain": "Driven Heisenberg chain",
     "heisenberg_grid": "Heisenberg lattice 6x6",
     "tfim_grid": "Ising lattice 10x10",
     "hubbard_grid": "Hubbard lattice 10x5",

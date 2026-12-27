@@ -21,8 +21,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUITE_DIR = ROOT / "suite"
 SUITE = json.loads((SUITE_DIR / "suite.json").read_text())
 # Tasks whose unitary is simulated. The others are checked by a bound (tests/test_certified.py).
-SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound"]
-BOUND = {t["id"] for t in SUITE["tasks"]} - {t["id"] for t in SIMULATED}
+# A driven task (verify/time_ordered.py) is simulated too, but has no e^{-iHt}: tests/test_time_ordered.py covers it.
+DRIVEN = {t["id"] for t in SUITE["tasks"] if "integrator" in t}  # the task file says "target": "time-ordered"
+SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound" and t["id"] not in DRIVEN]
+BOUND = {t["id"] for t in SUITE["tasks"] if t.get("check") == "bound"}
 SMOKE = hostile.SMOKE
 BASELINE_DIRS = sorted(d for d in (ROOT / "submissions").glob("*/")
                        if (d / "submission.json").is_file()
@@ -103,6 +105,10 @@ def test_manifest_integrity_reference_check_and_identity_floor():
         assert task["id"] == tid
         if tid in BOUND:
             assert task["max_ancillas"] == 0 and task["max_terms"] > 0 and task["max_work"] > 0
+            continue
+        if tid in DRIVEN:
+            assert meta["target_error_bound"] == task["target_error_bound"] <= SUITE["numerical_margin"]["floor"] / 10
+            assert task["identity_circuit_error"] >= floor
             continue
         assert meta["expm_vs_eigh_below"] == (1e-11 if tid in members else 1e-12)
         assert 10 * meta["expm_vs_eigh_below"] <= SUITE["numerical_margin"]["floor"]

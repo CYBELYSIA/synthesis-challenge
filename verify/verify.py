@@ -64,6 +64,11 @@ bound on it. The reference unitary expm(-iHt) is cross-checked against an
 eigendecomposition when the suite is built (agreement < 1e-12, recorded in
 MANIFEST.json) but is not inside m. The check is therefore numerical,
 not a machine-checked proof.
+
+A task with "target": "time-ordered" has a Hamiltonian that changes with time, and its target is the
+time-ordered exponential, from verify/time_ordered.py. Its truncation errors are bounded by proof and its
+rounding by a stated estimate; the sum, recorded in the task file as target_error_bound when the suite is
+built, is at least ten times below the floor of m. The circuit side is unchanged.
 """
 
 import argparse
@@ -88,6 +93,7 @@ import envelope_schema
 import frontier
 import layout
 import mixtures
+import time_ordered
 from hamiltonian import hamiltonian_matrix
 
 HERE = pathlib.Path(__file__).parent.resolve()
@@ -955,19 +961,33 @@ _TARGET_UNITARY_CACHE = {}
 def target_unitary(task: dict) -> np.ndarray:
     """Build exact target unitary U_target (with qubit 0 as control when controlled=True).
 
+    A task with "target": "time-ordered" has a drive, and its target is the time-ordered exponential of
+    verify/time_ordered.py, within the task's target_error_bound; every other task's is expm(-iHt).
+
     Cached in-process by exact Hamiltonian parameters (system_qubits, controlled,
-    t, terms) as a read-only array so batch verification computes expm(-iHt) once
-    per task.
+    t, terms, and the drive and integrator) as a read-only array so batch verification
+    computes the target once per task.
     """
+    driven = task.get("target") == "time-ordered"
+    if driven != ("drive" in task) or task.get("target", "time-ordered") != "time-ordered":
+        raise ValueError(f"{task['id']}: a drive goes with \"target\": \"time-ordered\", and only with it")
     key = (
         int(task["system_qubits"]),
         bool(task["controlled"]),
         float(task["t"]),
         tuple((p, float(c)) for p, c in task["terms"]),
+        json.dumps([task.get("drive"), task.get("integrator")]),
     )
     cached = _TARGET_UNITARY_CACHE.get(key)
     if cached is not None:
         return cached
+    if driven:
+        if task["controlled"]:
+            raise ValueError(f"{task['id']}: a driven task is uncontrolled")
+        U, _ = time_ordered.propagator(task)
+        U.setflags(write=False)
+        _TARGET_UNITARY_CACHE[key] = U
+        return U
     H = hamiltonian_matrix(task["system_qubits"], task["terms"])
     from scipy.linalg import expm
 

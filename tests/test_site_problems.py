@@ -29,6 +29,7 @@ LATTICE = [t for t in [*TASKS.values(), *MEMBERS.values()] if t["model"].startsw
 EXAMPLES = [t for t in TASKS.values() if t.get("check") != "bound"] + [
     next(m["task"] for m in f["members"] if m["scored"]) for f in FAMILIES.values()]
 BOUND = [t for t in TASKS.values() if t.get("check") == "bound"]
+DRIVEN = [t for t in TASKS.values() if t.get("target") == "time-ordered"]
 
 
 @pytest.fixture(scope="module")
@@ -44,7 +45,8 @@ def board():
 def test_the_rules_page_says_which_tasks_follow_the_spectral_rule(board):
     ruled = {i for i, t in {**TASKS, **MEMBERS}.items() if site_problems.follows_spectral_rule(t)}
     # 0.2.0 added the families' models, and no task checked by a bound has a spectrum to follow the rule with
-    assert ruled == {t["id"] for t in SUITE["tasks"] if t["suite_version"] != "0.2.0" and t.get("check") != "bound"}
+    assert ruled == {t["id"] for t in SUITE["tasks"] if t["suite_version"] != "0.2.0" and t.get("check") != "bound"
+                     and t["model"] not in site_problems.DRIVEN_MODEL_NAME}
     assert all(site_problems.follows_spectral_rule(t) is None for t in BOUND)
     text = site_pages.rules_page(board).split("<h2>Evolution times</h2>")[1].split("<h2")[0]
     assert f"{len(ruled)} of the {len(TASKS)} single tasks" in text and "families do not follow" in text
@@ -52,6 +54,8 @@ def test_the_rules_page_says_which_tasks_follow_the_spectral_rule(board):
         assert str(family["members"][0]["task"]["t"]) in text
     for task in BOUND:
         assert f"t = {task['t']} for the {site_problems.BOUND_MODEL_NAME[task['model']]}" in text
+    for task in DRIVEN:
+        assert f"t = {task['t']} for the {site_problems.DRIVEN_MODEL_NAME[task['model']]}" in text
 
 
 def test_the_rules_page_covers_the_tasks_checked_by_a_bound(board):
@@ -65,7 +69,7 @@ def test_the_rules_page_covers_the_tasks_checked_by_a_bound(board):
 def test_term_summaries_count_the_task_file():
     for task in [*TASKS.values(), *MEMBERS.values()]:
         rest, identity = site_problems.terms(task)
-        assert len(rest) + (identity is not None) == len(task["terms"])
+        assert len(rest) + (identity is not None) == len(task["terms"]) + len(task.get("drive", []))
         summary = site_problems.term_summary([task])
         assert summary.startswith(f"{len(rest)} Pauli terms") and ("identity" in summary) == (identity is not None)
         assert "e-" not in summary
@@ -147,7 +151,8 @@ def test_every_page_states_its_problem(board):
         assert "class=eq" in page and "Pauli terms" in page and "acts on qubit k" in page, i
         assert "Lower is better on T-count, T-depth and ancillas." in page, i
         assert "{" not in re.sub(r"(?s)<(script|style).*?</\1>", "", page), i  # an unfilled template
-        assert ("Childs et al.</a>" in page) == ("heisenberg" in i and "6x6" not in i), i
+        assert ("Childs et al.</a>" in page) == ("heisenberg" in i and "6x6" not in i and "driven" not in i), i
+        assert ("Casares et al.</a>" in page) == ("driven" in i), i
         assert ("Decker et al.</a>" in page) == ("heisenberg-6x6" in i), i
         assert set(re.findall(r"references\.html#([\w-]+)", page)) <= keys, i
     for i, family in FAMILIES.items():
@@ -376,7 +381,11 @@ def test_the_worked_example_is_what_the_target_does(task):
     n = task["system_qubits"]
     text = _text(site_problems.PROBLEMS[task["model"]].example(task))
     shown = [float(x) for x in re.findall(r"0\.\d+", text)]
-    if task["model"].startswith(("hubbard", "heisenberg")):
+    if task in DRIVEN:  # the verifier's own target, from the flipped spin's column
+        column = np.abs(np.asarray(verify.target_unitary(task))[:, 1 << (n - 1)]) ** 2
+        at = [column[1 << (n - 1 - q)] for q in range(n)]
+        assert shown == [round(x, 3) for x in at if x >= 0.0005]
+    elif task["model"].startswith(("hubbard", "heisenberg")):
         start, per_site = "1" + "0" * (n - 1), 2 if task["model"].startswith("hubbard") else 1
         p = _evolved(task, start)
         at = [p[1 << (n - 1 - q)] for q in range(0, n, per_site)]
@@ -412,7 +421,7 @@ def test_each_kind_of_page_says_what_only_it_needs(pages):
         # The 1x4 chain at U = 2 is a member of both Hubbard chain families, whose U = 2 members are the same H
         assert (" is the same as in " in page) == ("hubbard-1x4" in i or ("hubbard-chain-" in i and i in FAMILIES)), i
         others = {j for j, (ts, _) in PAGES.items() if j != i and ts[0]["model"].split("_")[0] == tasks[0]["model"].split("_")[0]}
-        if "heisenberg" in i or "hubbard" in i:
+        if ("heisenberg" in i or "hubbard" in i) and "driven" not in i:
             assert others and all(f"{j}.html" in _block(page) for j in others), i
         else:
             assert "Not to confuse with" not in page, i
@@ -425,6 +434,10 @@ def test_each_kind_of_page_says_what_only_it_needs(pages):
 def test_the_term_list_is_the_task_files(pages):
     for i, task in TASKS.items():
         lines = re.search(r"<pre class=terms[^>]*>(.*?)</pre>", pages[i], re.S)[1].split("\n")
+        driven = [line.split(" ", 2) for line in lines[len(task["terms"]):]]
+        assert [[p, float(a), d] for p, a, d in driven] == [[p, a, f"cos({ph!r} + {w!r} t)"]
+                                                            for p, a, ph, w in task.get("drive", [])], i
+        lines = lines[:len(task["terms"])]
         assert [float(line.split()[1]) for line in lines] == [c for _, c in task["terms"]], i
         for line, (p, _) in zip(lines, task["terms"]):
             name = line.split()[0]
