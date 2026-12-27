@@ -13,7 +13,7 @@ Read on 2026-12-24 at `main` commit 439c8f9, suite 0.3.0. Entries merge every da
 
 `fieldnotes/2026-12-24-baseline-headroom.md` estimates the room left on every task, and `fieldnotes/2026-12-24-entry-diversity.md` drafted the list of absent methods that this page turns into items. Every arXiv id below was checked against its abstract page on 2026-12-24.
 
-**Not on this page:** methods the gate set or the caps rule out. Measurement, feed-forward and catalysis are outside the gate set, mixed-unitary synthesis is admitted only on the `-mixed` tasks, and qubitization or linear combinations of unitaries do not fit under the 12-qubit limit ([`README.md`](../README.md#scope)).
+**Not on this page:** methods the gate set or the caps rule out. Measurement, feed-forward and catalysis are outside the gate set, mixed-unitary synthesis is admitted only on the `-mixed` tasks, and qubitization or linear combinations of unitaries do not fit under the 12-qubit limit ([`README.md`](../README.md#scope)). The last section is different: it lists candidate tasks and checks that need a rules or a verifier decision, not methods.
 
 ## On every task
 
@@ -188,6 +188,20 @@ Open:
 - **A fermionic swap network** (Kivlichan et al., arXiv:1711.04789). May fail: with the two spins of a site next to each other, the on-site terms are already local, and swaps do not cut the rotation count.
 
 Closed or measured: `fieldnotes/2026-12-24-first-wave-size-families.md` (default public compilers exceed the gate cap at 10 qubits).
+
+## Candidate tasks and checks waiting on a rules or a verifier decision
+
+Carried from issue 370, section D, which lists the candidate tasks left out for want of a verifier change or a rules decision. The maintainer decided on 2026-12-27 that every item below is to be taken up, item by item, each closing with its own issue or decision. None is a method this page's other sections cover, and none can be piloted until its blocker is settled:
+
+- **2D Heisenberg 10 x 10 and spinless t-V 10 x 10.** Need a work cap near 160 million units, against the 60 million of `suite/suite.json`; t-V needs over 150 million at expansion order 4 in the three group orders tried. Look again if the bound of `verify/certified.py` gets cheaper to compute; the patch-norm bound of issue 338 makes it tighter, not cheaper.
+- **A driven Heisenberg chain:** issue 309. arXiv:2506.08182 also has alpha-RuCl3 in a time-varying field; LANL's public generator (github.com/lanl-ansi/qc-applications) holds 19 published coupling sets at 48, 70 or 96 sites, but its field strength and time look like placeholders.
+- **An error per site at 100 qubits:** issue 281.
+- **epsilon = 1e-6 over Clifford+T.** Needs a tighter unitarity tolerance and a lower gate cap in the verifier, and a stated need from an application; the pilot argued mainly against the Clifford+Rz gate set and found the best textbook formula is a lookup (`fieldnotes/2026-12-23-high-precision-clifford-rz.md`).
+- **Hubbard away from half filling.** The hard regime is also 10% to 20% below half filling; it only makes a difference with a chemical potential or a sector-only error.
+- **Mixed-unitary variants:** issue 366. **Molecular block encodings at 50 or more orbitals:** issue 280.
+- **Arithmetic: 1/sqrt(x) at 10 bits, arcsin at 16 bits, modular arithmetic.** Needs a second trusted checker; the track was closed after three pilots (`fieldnotes/2026-12-24-v02-ten-bit-pilot.md`), and modular arithmetic was never piloted.
+- **State preparation, Dicke states of weight 2.** Needs a second trusted checker; the note names it as the place where two methods may still compete (`fieldnotes/2026-12-23-v03-state-preparation.md`).
+- **Open-system (Lindblad) evolution** (arXiv:2509.02268). Needs a channel check, which issue 304 also discusses.
 
 ## Keeping this page current
 
