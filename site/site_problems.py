@@ -476,8 +476,8 @@ PROBLEMS = {
                    "Stars and plaquettes commute with one another, and only the two fields, one Z and one X a link, fail to "
                    "commute with them, so a step has two groups: every Z term, and every X term. A group's rotations have one "
                    "of two angles, so word reuse is trivial: what is left to choose is the formula, the number of steps and "
-                   "the precision of the words. The bound fits the work cap only when it is expanded to the formula's own "
-                   "order, 4.",
+                   "the precision of the words. The baselines expand the bound to the formula's own order, 4, at about "
+                   "a tenth of the work cap.",
         kinds=(lambda p: "Z" in p, "electric (Z)", "magnetic (X)")),
     "tfim_grid": Problem(
         lead="Simulate a 10 by 10 grid of spins, each coupled to its neighbours along Z and turned by a field along X.",

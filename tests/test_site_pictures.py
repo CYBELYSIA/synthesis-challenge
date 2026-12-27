@@ -28,6 +28,7 @@ PICTURED = {i: t for i, t in TASKS.items() if t.get("model") in site_pictures.PI
 MOLECULES = {i: t for i, t in PICTURED.items() if isinstance(site_pictures.PICTURES[t["model"]], site_pictures.Molecule)}
 LATTICES = {i: t for i, t in PICTURED.items() if i not in MOLECULES}
 GRAPHED = {i: t for i, t in TASKS.items() if isinstance(site_pictures.spec(t), site_pictures.Graph)}
+LINKED = {i: t for i, t in TASKS.items() if isinstance(site_pictures.spec(t), site_pictures.Links)}
 MEMBERS = {m["task_id"]: m["task"] for f in FAMILIES.values() for m in f["members"]}
 DRAWN = {**TASKS, **{i: t for i, t in MEMBERS.items() if site_pictures.spec(t) is not None}}  # every task and member
 
@@ -64,7 +65,7 @@ def _numbered(svg):
 
 def test_every_task_and_family_has_a_picture():
     """The pages are alike: every task, family and family member has a drawing and a thumbnail."""
-    assert {LIH, HUBBARD_2X2} <= set(PICTURED) and set(PICTURED) | set(GRAPHED) == set(TASKS)
+    assert {LIH, HUBBARD_2X2} <= set(PICTURED) and set(PICTURED) | set(GRAPHED) | set(LINKED) == set(TASKS)
     for i, task in DRAWN.items():
         assert site_pictures.figure(task).startswith("<figure class=picture>") and site_pictures.thumbnail(task), i
     assert set(MEMBERS) <= set(DRAWN)
@@ -509,3 +510,18 @@ def test_a_new_model_of_a_kind_already_drawn_gets_its_picture(monkeypatch):
     assert figure and "The members have U = 2 and 4, and the drawing shows U = 2." in figure
     big = at(next(t for t in TASKS.values() if t["model"] == "hubbard_chain"), 6)
     assert isinstance(site_pictures.spec(big), site_pictures.Graph) and "U = 6." in site_pictures.figure(big)
+
+
+# ---- Qubits on links ----
+
+def test_the_cubic_lattice_draws_the_star_and_plaquette_of_its_task_file():
+    """The star is the six links of site 0 and the plaquette four links clear of it, read from the task's terms, and
+    the drawing has a line or ring for every link."""
+    (i, task), = LINKED.items()
+    links = site_pictures.spec(task)
+    star, plaquette = site_pictures.links_terms(task, links)
+    assert star == {0, 1, 2, 9, 37, 50} and len(plaquette) == 4 and not star & plaquette
+    svg = site_pictures.links_svg(task, links)
+    assert svg.count("<line ") + svg.count('<circle class="link') == task["system_qubits"]
+    assert svg.count('class="link c0"') == 6 and svg.count('class="link c3"') == 4
+    assert site_pictures.figure(task).startswith("<figure class=picture>") and site_pictures.thumbnail(task)
