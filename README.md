@@ -1,5 +1,9 @@
 # Synthesis Challenge
 
+[![submissions](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Funitaryfoundation.github.io%2Fsynthesis-challenge%2Fstats.json&query=%24.submissions&label=submissions&color=blue)](https://unitaryfoundation.github.io/synthesis-challenge/) [![tasks](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Funitaryfoundation.github.io%2Fsynthesis-challenge%2Fstats.json&query=%24.tasks&label=tasks&color=blue)](https://unitaryfoundation.github.io/synthesis-challenge/) [![significant records](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Funitaryfoundation.github.io%2Fsynthesis-challenge%2Fstats.json&query=%24.significant_records&label=significant%20records&color=brightgreen)](https://unitaryfoundation.github.io/synthesis-challenge/) [![suite draft](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Funitaryfoundation.github.io%2Fsynthesis-challenge%2Fstats.json&query=%24.draft&label=suite%20draft&color=lightgrey)](https://unitaryfoundation.github.io/synthesis-challenge/)
+
+The badges read the board's published [`stats.json`](https://unitaryfoundation.github.io/synthesis-challenge/stats.json) with shields.io, so they track the live board without a commit.
+
 Find cheaper fault-tolerant circuits for Hamiltonian evolution. A submission is a Clifford+T circuit for e^{−iHt}, or its controlled version, for a pinned Hamiltonian. A static verifier checks it to ε = 10⁻³, and each task ranks circuits on an exact Pareto frontier of T-count, T-depth and ancillas.
 
 ## The question to beat
