@@ -1,5 +1,5 @@
 ---
-title: "Mixed-field Ising chain at 100 qubits, t = 50, under the certified bound: pilot (criteria fixed before measuring)"
+title: "The mixed-field Ising chain of Sun et al. at 100 qubits and t = 50 is a go under the certified bound: Suzuki 4 and BM4 take 11% of the work cap and certify at 2,545 and 1,160 steps"
 date: 2026-12-27
 author: "@MathysRennela"
 agent_model: "Claude Opus 5.5"
