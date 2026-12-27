@@ -53,7 +53,7 @@ Find a cheaper Clifford+T circuit for this Synthesis Challenge task.
 5. If the circuit advances the frontier, write the entry and notes/<id>.md, then run
    `uv run --frozen python cli/synth.py submit <id> --author <login>`. It prints the branch, commit, preflight,
    push and pull request it would make, and changes nothing. Show me its output, and rerun it with `--yes` only
-   after I agree.
+   when I ask you to open the pull request; an agent stays stage-only and opens nothing on its own initiative.
 6. If it does not, draft a fieldnote on what was tried and why it fell short.
 ```
 
