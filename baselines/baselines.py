@@ -1469,10 +1469,17 @@ def _formula_slug(order):
 SUPERSEDED_CERTIFIED = {"baseline-heisenberg-ring-100q-suzuki4-certified": 10996}
 
 
+# Tasks that share a model and a size with an earlier task and differ in their time: their baselines keep the time in
+# their ids, so that the two tasks' ids do not collide. The earlier task's ids stay as they were merged.
+TIMED_CERTIFIED_IDS = {"lattice-evolution.schwinger-truncated-100q-t14-eps1e-3"}
+
+
 def certified_baseline_id(task, order, steps=None):
     """The baseline's id; given its steps, a baseline that supersedes a committed one gets its own id."""
     # The task's name without its time and epsilon: "-t" and a digit, so that a name such as "schwinger-truncated" stays.
-    name = re.sub(r"-t[0-9][0-9.]*-eps.*$", "", task["id"].split(".", 1)[1])
+    # A task of TIMED_CERTIFIED_IDS keeps its time.
+    pattern = r"-eps.*$" if task["id"] in TIMED_CERTIFIED_IDS else r"-t[0-9][0-9.]*-eps.*$"
+    name = re.sub(pattern, "", task["id"].split(".", 1)[1])
     sid = f"baseline-{name}-{_formula_slug(order)}-certified"
     if steps is None or SUPERSEDED_CERTIFIED.get(sid, steps) == steps:
         return sid
