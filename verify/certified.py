@@ -297,7 +297,8 @@ def _parse_blocks(text, lines, what):
     while i < len(lines) and lines[i] != "factor":
         m = _BLOCK_RE.fullmatch(lines[i])
         if not m:
-            raise ValueError(f"line {i + 1}: expected 'block <system qubits> <ancillas>' or 'factor': {lines[i][:40]!r}")
+            raise ValueError(f"line {i + 1}: expected 'block <system qubits> <ancillas>' or 'factor': "
+                             f"{lines[i][:40]!r}")
         n, a = int(m.group(1)), int(m.group(2))
         if n + a > MAX_BLOCK_QUBITS:
             raise ValueError(f"line {i + 1}: a block has at most {MAX_BLOCK_QUBITS} qubits, system and ancillas")

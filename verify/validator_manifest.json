@@ -34,7 +34,7 @@
     "verify/attribution.py": "0edff6d0aa978763362964892a36fce8a70fb0d9e4a36d33dead4b999b45b313",
     "verify/be_recipe.py": "113d9e494e653d1aab1ef1f996f86a38e6950cf8a3d20214aa793e0f9375d1e4",
     "verify/block_encoding.py": "708b47af25f5fed90378a0e0167e3b239dd7f9a46c66ffd288d95e3ac2d7386b",
-    "verify/certified.py": "4fc096f024a690bdf7061cfa59a28ac32d3c075e5f7067d9f1b75300dfb7309c",
+    "verify/certified.py": "b6fd7098d5e60f99209f1d5534c5fa2a60d580d9d399784ccc1ef5ccd2e0e5ee",
     "verify/check_added_blobs.py": "afa14dfd58396791b2f969160aeb4877b4f71a3b3239ed29906df23016354f66",
     "verify/check_authorship.py": "0e79ec8ba4be93012cf83135b2bdcf477b972cd7db9adf4818c5119ee296a5ef",
     "verify/check_pr_duplicates.py": "e0915653b8b6b8b9665b057fd04f99d2ae2de2bbc57ce9b219d6aff264d2f7f4",

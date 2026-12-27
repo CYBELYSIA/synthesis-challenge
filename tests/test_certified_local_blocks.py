@@ -449,8 +449,9 @@ def test_a_wrong_block_fails_the_certificate():
     t = next(i for i, g in enumerate(blk.gates) if g[0] == "T")
     gates = list(blk.gates)
     gates[t] = ("Tdg", gates[t][1])
-    bad = certified.Formula(f.steps, f.order, f.factors, f.blocks[:k] + [certified.Block(blk.n, blk.m, blk.terms, gates)]
-                            + f.blocks[k + 1:], f.placements)
+    blocks = list(f.blocks)
+    blocks[k] = certified.Block(blk.n, blk.m, blk.terms, gates)
+    bad = certified.Formula(f.steps, f.order, f.factors, blocks, f.placements)
     assert certified.certify(bad, task)["certified_error"] > good + 0.01
 
 
