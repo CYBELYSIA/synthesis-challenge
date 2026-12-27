@@ -9,9 +9,9 @@ prints "true".
 A committed entry's verdict depends on its own files, which a trusted pull request cannot change, and on the
 inputs the board's receipt memo is keyed on (site_data.memo_key_paths: the verifier closure, uv.lock,
 pyproject.toml, whose [tool.uv] table changes how uv installs the dependencies, and the file that pins the
-Python). The sweep runs when the pull request changes one of those, or anything under suite/. The memo key
-hashes every file of that one list and this script watches every one, so the memo and the sweep cannot
-disagree on what a verdict depends on. A
+Python). The sweep runs when the pull request changes one of those, or anything under suite/. Every memo key
+hashes each file of that one list, whole or the part its entry reads (site/board_memo.py), and this script
+watches every one, so the memo and the sweep cannot disagree on what a verdict depends on. A
 change only to the board builder, the workflows, the repository checks or the tests runs no sweep; the weekly
 reverify run still verifies every entry without the memo.
 """
