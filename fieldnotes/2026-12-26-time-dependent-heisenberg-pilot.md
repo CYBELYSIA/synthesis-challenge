@@ -41,7 +41,7 @@ This section is committed on its own, before any code is written and before anyt
 - **(1) Target integrator: pass.** The bound is 3.6e-12, of which 1.7e-15 is proven and the rest is the rounding estimate, 28 times below 1e-10.
 - **(2) Ranking: pass.** The cheapest verified CFQM circuit has 35,168 T gates, and the cheapest verified time-dependent Suzuki circuit 69,416. The Suzuki circuit costs 97% more, so the gap is far past 5%.
 
-The suite change that adds the task is its own pull request, which closes issue 309.
+The suite change that adds the task is its own pull request, #410.
 
 ## The target integrator
 
@@ -60,12 +60,13 @@ The integrator takes 16 equal steps of h = 0.5. On each step it does three thing
 
 **Checks against the bound.**
 
-- The suite's version of the integrator moves the target by 1.1e-15 between 16 and 32 steps.
-- A second integrator, the fourth-order CFQM with dense matrix exponentials, is 9.1e-7 from it at 32 steps. On a 4-qubit chain the tests check that the same integrator converges onto it at fourth order.
+- The same integrator at 32 steps moves the target by 8.9e-16, and its bound there is 4.3e-12.
+- A second integrator, the fourth-order CFQM with dense matrix exponentials, converges onto it at fourth order. It is 5.7e-8 from it at 64 steps, 3.5e-9 at 128 and 2.2e-10 at 256: 16.0 times closer at each doubling.
 - The unitarity drift of the target, ||U*U - I||, is 1.0e-15.
+- The suite's version of the integrator moves its own target by 1.1e-15 between 16 and 32 steps.
 - The trusted rewrite of the suite change gives the same target within 3.5e-16, with a bound of 3.5e-12.
 
-**Cost.** Half a minute at 8 qubits on a loaded machine. Almost all of it goes to the recursion's products with the drive's diagonals.
+**Cost.** 17 to 32 seconds at 8 qubits on a loaded machine. Almost all of it goes to the recursion's products with the drive's diagonals.
 
 **What is proven and what is not.** The truncation is proven: both the drive's polynomial and the series. The rounding is an estimate, as criterion (1) allows. It assumes that numpy's sums and scipy's sparse products round as the gamma_k model says. Under that model the estimate holds whatever the order of summation, but it is not a proof. It is 28 times below 1e-10, and the numerical margin's floor is 1e-10.
 
@@ -121,7 +122,7 @@ Grouped by bonds, each group's rotations sit on disjoint pairs, so the T-depth f
 
 ## What the verifier and suite change contain
 
-The suite change is its own pull request (see the verdict). It holds:
+The suite change is #410. It holds:
 
 - **A new verifier module, `time_ordered.py`**, the trusted integrator. It is the integrator of this pilot, rewritten without mpmath, since the verifier imports only numpy and scipy: the drive's Taylor coefficients come from numpy's cosine, and the tail of the series is bounded by a geometric majorant of the scalar recursion in place of the closed form. Its truncation parts stay proven; the coefficients' error joins the rounding estimate, at two ulps per cosine.
 - **`verify/verify.py`**: `target_unitary` calls it for a task whose file says `"target": "time-ordered"`, and refuses a drive without that field or the field without a drive. The circuit side, the error routine and the margin are unchanged.

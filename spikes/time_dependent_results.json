@@ -161,6 +161,26 @@
    "rotations": 1447
   }
  },
+ "target-8q-T8": {
+  "M": 44,
+  "P": 28,
+  "bound": 3.605149124431953e-12,
+  "bound_at_double_steps": 4.312821799531071e-12,
+  "diff_cf4_dense_expm": {
+   "128": 3.5466555601928955e-09,
+   "256": 2.2159975618445322e-10,
+   "64": 5.6815095073634146e-08
+  },
+  "diff_double_steps": 8.913278503176587e-16,
+  "drive": 1.7480900810339097e-15,
+  "h0_exact_in_binary": true,
+  "rounding_estimate": 3.603401034350919e-12,
+  "seconds": 16.86,
+  "series": 6.818288159047531e-30,
+  "spread_H0": 0.7400450149279212,
+  "steps": 16,
+  "unitarity_drift": 1.0365781037931064e-15
+ },
  "tune-8q-T8 bonds cf4-s2": {
   "best": {
    "error": 0.000843371969867125,
