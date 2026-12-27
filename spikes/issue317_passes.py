@@ -132,7 +132,7 @@ def build(task, method, schedule, steps, precision, ancillas=0, synth=None, stat
 def cmd_census(args):
     """The paper's count: one rotation per piece and per ordinary term (a controlled Rz counting one), per factor."""
     task, _ = verify.load_task(args.task)
-    for method in ("plain", "ge-plain"):
+    for method in ("layered", "ge-layered") if args.schedule == "two-rate" else ("plain", "ge-plain"):
         stats, t0 = {}, time.time()
         c = build(task, method, args.schedule, args.steps, None, args.ancillas, stats=stats)
         out = {"method": method, "schedule": args.schedule, "steps": args.steps, "ancillas": args.ancillas,

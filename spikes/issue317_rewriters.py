@@ -12,7 +12,8 @@ of an H only add even coefficients or quadratic terms, which never change whethe
 
 - `folded`: the number of parities with an odd coefficient. Phase folding reaches it, and so does T-merging in any
   over the path variables.
-- `merged`: the T gates left after greedy merging of Pauli rotations (`pauli_merge`), which can also merge across H.
+- `merged`: the T gates left after greedy merging of Pauli rotations (`pauli_merge`), which can also merge across H;
+  `shared`: the T gates whose Pauli another T gate shares anywhere in the circuit, the most any merging could touch.
 - `rank`: the GF(2) rank of those parities. An optimiser of the TODD family (arXiv:1712.01557, and TOHPE and FastTODD
   of Vandaele, Quantum 9, 1860 (2025), DOI 10.22331/q-2025-09-16-1860) removes parities by adding a vector of the
   null space of an extended parity matrix that contains the parity matrix itself. When the parities are linearly
@@ -118,7 +119,7 @@ def fold(n, gates):
     return out
 
 
-def pauli_merge(n, gates):
+def pauli_merge(n, gates, with_shared=False):
     """T gates left after merging pi/8 Pauli rotations in the form of Zhang and Chen (arXiv:1903.12456).
 
     Every Clifford is pushed to the end, so that the T gates become rotations about Paulis P_i = C_i^dag Z C_i. A
@@ -126,11 +127,14 @@ def pauli_merge(n, gates):
     set of k rotations leaves one T gate if k is odd and none if k is even, whatever their signs, so the Paulis are kept
     without their phases. The Clifford a merge leaves behind is not pushed on, so later merges it would allow are
     missed: this counts what greedy merging finds, a lower bound on what an optimal merging pass removes.
+
+    With `with_shared`, also the number of T gates whose Pauli some other T gate of the circuit shares, wherever it
+    sits: only those can ever be merged, by any reordering that keeps the Paulis.
     """
     zb = [(0, 1 << q) for q in range(n)]  # C^dag Z_q C and C^dag X_q C as (x bits, z bits)
     xb = [(1 << q, 0) for q in range(n)]
     mul = lambda a, b: (a[0] ^ b[0], a[1] ^ b[1])  # noqa: E731
-    rotations, sizes = [], []
+    rotations, sizes, every = [], [], {}
 
     def commute(a, b):
         return bin((a[0] & b[1]) ^ (a[1] & b[0])).count("1") % 2 == 0
@@ -152,6 +156,7 @@ def pauli_merge(n, gates):
             xb[a], xb[b2] = mul(xb[a], zb[b2]), mul(xb[b2], zb[a])
         elif name in ("T", "Tdg"):
             p = zb[g[1]]
+            every[p] = every.get(p, 0) + 1
             for k in range(len(rotations) - 1, -1, -1):
                 if rotations[k] == p:
                     sizes[k] += 1
@@ -165,6 +170,8 @@ def pauli_merge(n, gates):
                 sizes.append(1)
         elif name not in ("X", "Y", "Z"):
             raise ValueError(f"unexpected gate {name}")
+    if with_shared:
+        return sum(k % 2 for k in sizes), sum(k for k in every.values() if k > 1)
     return sum(k % 2 for k in sizes)
 
 
@@ -272,8 +279,8 @@ def cmd_census(args):
             odd = [m for m, c in terms.items() if c % 2]
             row = {"task": task_id, "entry": sid, "t_count": t_count, "receipt_t": entry["t_count"],
                    "ancillas": entry["ancillas"], "max_ancillas": task["max_ancillas"], "folded": len(odd),
-                   "rank": rank(odd), "merged": pauli_merge(circuit["n_qubits"], circuit["gates"]),
-                   "internal_h": internal}
+                   "rank": rank(odd), "internal_h": internal}
+            row["merged"], row["shared"] = pauli_merge(circuit["n_qubits"], circuit["gates"], with_shared=True)
             print(json.dumps(row), flush=True)
             rows.append(row)
     if args.json:
