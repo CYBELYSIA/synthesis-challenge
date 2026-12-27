@@ -73,12 +73,37 @@ rounding of the allowance's own arithmetic, and the few roundings that follow
 (the norms, the divisions and the final sums, each relative and at most U) are
 covered by ROUNDING. A word's 2x2 product has its own bound, word_slack.
 
-Stdlib only, but for the patch norm, which imports numpy (a dependency of the
-verifier already) when a task asks for it, and holds numpy's OpenBLAS to one
-thread while it runs. Its eigenvalues come from LAPACK in floating point and are
-turned into proven upper bounds by an a posteriori check (_window_norm), so the
-bound still assumes nothing of LAPACK's accuracy, only round-to-nearest
-arithmetic in the products that check it.
+Local blocks ("synthesis-formula 2", issue 340). A factor may also hold
+placements of blocks. A block has n system qubits and m local ancillas, at
+most MAX_BLOCK_QUBITS in all, a declared Hamiltonian H_b (Pauli strings on its
+n system qubits with real coefficients, which need not commute) and a list of
+Clifford+T gates on its n + m qubits. A placement maps its system qubits to
+distinct qubits of the task and its ancillas to distinct qubits from the task's
+width up to its ancilla cap; the placed H_b joins B_k. The proof above never
+uses that the strings of B_k commute, only that the factor is exactly
+e^{-i B_k}. Within a factor, two strings of different terms or placements that
+share a qubit must commute, so e^{-i B_k} is the product of the terms'
+rotations and the placements' e^{-i H_b}, in any order. A block's error is
+the phase-invariant spectral distance of its clean-ancilla isometry U_b P_b
+from e^{-i H_b} tensor |0^m> (verify/local_blocks.py, a dense computation with
+a proven rounding allowance). Write P for the projector of every ancilla onto
+|0> and V_j for each ideal factor piece; every V_j keeps P's range, so the
+telescoping sum U_N ... U_1 P - V_N ... V_1 P = sum_j U_N ... U_{j+1} (U_j - V_j)
+P V_{j-1} ... V_1 P bounds the whole circuit's error by the sum of its pieces'
+errors: r (formula bound + word errors + block errors) bounds the distance of
+the circuit, ancillas starting and ending in |0>, from e^{-iHt}, the metric of
+every task with ancillas. Ancillas start in |0> once; a block may assume them
+clean and must leave them so, to within its error, which measures the leak. Two
+placements may share an ancilla; they then run one after the other. A block's
+T-count and T-depth (the per-qubit rule of verify.count_resources) stand in the
+layout for a term's word, and a placement shares its ancillas' qubits too.
+
+Stdlib only, but for the patch norm and the blocks, which import numpy (a
+dependency of the verifier already) when an entry needs them, and hold numpy's
+OpenBLAS to one thread while they run. Their eigenvalues come from LAPACK in
+floating point and are turned into proven upper bounds by an a posteriori check
+(_window_norm, local_blocks), so the bound still assumes nothing of LAPACK's
+accuracy, only round-to-nearest arithmetic in the products that check it.
 """
 
 import math
@@ -87,7 +112,15 @@ import re
 import mixtures
 
 MAGIC = "synthesis-formula 1"
+MAGIC_BLOCKS = "synthesis-formula 2"  # a formula whose factors may also hold placements of local blocks
+MAGICS = (MAGIC, MAGIC_BLOCKS)
 KIND = "formula"
+MAX_BLOCK_QUBITS = 10  # system qubits and ancillas of one block
+MAX_BLOCKS = 1024  # distinct blocks of one entry
+MAX_BLOCK_GATES = 100_000  # gates of one block
+MAX_BLOCK_NORM = 64.0  # the sum of a block's absolute declared coefficients; far above any that passes
+BLOCK_GATES_1Q = ("H", "S", "Sdg", "X", "Y", "Z", "T", "Tdg")
+BLOCK_GATES_2Q = ("CNOT", "CZ")
 MAX_ORDER = 8
 MAX_STEPS = 1_000_000
 ROUNDING = 1e-9  # relative, for the last few roundings of the bound (each at most U), with a wide margin
@@ -102,6 +135,12 @@ _STRING_RE = re.compile(r"(?:[XYZ]" + _INDEX + r")+")
 _FACTOR_RE = re.compile(r"[XYZ](" + _INDEX + r")")
 _TERM_RE = re.compile(r"(" + _STRING_RE.pattern + r") (\S{1,32}) ([HSsXYZTt]+|-|\{[^{}\s]+\})")
 _COUNT_RE = re.compile(r"[1-9][0-9]{0,6}")
+_SMALL = r"(?:0|[1-9][0-9]?)"
+_BLOCK_RE = re.compile(r"block ([1-9][0-9]?) (" + _SMALL + r")")
+_BLOCK_TERM_RE = re.compile(r"term (" + _STRING_RE.pattern + r") (\S{1,32})")
+_GATE_TOKEN_RE = re.compile(r"(H|S|Sdg|X|Y|Z|T|Tdg):(" + _SMALL + r")|(CNOT|CZ):(" + _SMALL + r"):(" + _SMALL + r")")
+_QUBIT_LIST = _INDEX + r"(?:," + _INDEX + r")*"
+_PLACE_RE = re.compile(r"place (" + _INDEX + r") (" + _QUBIT_LIST + r") (-|" + _QUBIT_LIST + r")")
 
 _R = math.sqrt(0.5)
 _W = complex(_R, _R)
@@ -112,14 +151,47 @@ _GATE = {
 }
 
 
-class Formula:
-    """One parsed entry: steps, order, and factors of (x, z, coefficient, word)."""
+class Block:
+    """A local block: n system qubits, m ancillas, declared terms ((x, z, c), ...) on its system qubits 0 .. n - 1
+    as bit masks, and gates ((name, q) or (name, q0, q1), ...) on its qubits 0 .. n + m - 1, system qubits first."""
 
-    def __init__(self, steps, order, factors):
+    def __init__(self, n, m, terms, gates):
+        self.n, self.m = n, m
+        self.terms = tuple((x, z, c) for x, z, c in terms)
+        self.gates = tuple(tuple(g) for g in gates)
+
+    def key(self):
+        return (self.n, self.m, self.terms, self.gates)
+
+    def __eq__(self, other):
+        return isinstance(other, Block) and self.key() == other.key()
+
+    def __hash__(self):
+        return hash(self.key())
+
+
+class Formula:
+    """One parsed entry: steps, order, and factors of (x, z, coefficient, word).
+
+    A "synthesis-formula 2" entry also has blocks, a list of Block, and placements: for each factor a list of
+    (block index, system qubits, ancilla qubits), which run after the factor's terms. A formula without blocks is
+    written as "synthesis-formula 1".
+    """
+
+    def __init__(self, steps, order, factors, blocks=(), placements=None):
         self.steps, self.order, self.factors = steps, order, factors
+        self.blocks = list(blocks)
+        self.placements = placements if placements is not None else [[] for _ in factors]
 
     def terms(self):
         return sum(len(f) for f in self.factors)
+
+    def has_blocks(self):
+        return bool(self.blocks)
+
+    def declared_terms(self):
+        """The Pauli strings of one step: the terms and every placed block's declared terms."""
+        return self.terms() + sum(len(self.blocks[k].terms) for p in self.placements for k, _, _ in p)
 
 
 class WorkCap(ValueError):
@@ -154,17 +226,166 @@ def word_text(word):
     return mixtures.dumps(word) if isinstance(word, mixtures.Mixture) else word or "-"
 
 
+def gate_text(g):
+    return ":".join([g[0], *map(str, g[1:])])
+
+
 def dumps(task_id, formula):
-    lines = [MAGIC, f"task {task_id}", f"steps {formula.steps}", f"order {formula.order}"]
-    for factor in formula.factors:
+    blocks = formula.has_blocks()
+    lines = [MAGIC_BLOCKS if blocks else MAGIC, f"task {task_id}", f"steps {formula.steps}", f"order {formula.order}"]
+    for blk in formula.blocks:
+        lines.append(f"block {blk.n} {blk.m}")
+        lines += [f"term {string_text(x, z)} {c!r}" for x, z, c in blk.terms]
+        lines.append(" ".join(["gates", *map(gate_text, blk.gates)]))
+    for k, factor in enumerate(formula.factors):
         lines.append("factor")
         lines += [f"{string_text(x, z)} {c!r} {word_text(word)}" for x, z, c, word in factor]
+        if blocks:
+            lines += [f"place {b} {','.join(map(str, s))} {','.join(map(str, a)) or '-'}"
+                      for b, s, a in formula.placements[k]]
     return "\n".join(lines) + "\n"
+
+
+def _masks(spec, i):
+    """(x, z) of a Pauli string such as X0Z3, whose qubits must rise."""
+    x = z = 0
+    last = -1
+    for letter, q in ((f.group(0)[0], int(f.group(1))) for f in _FACTOR_RE.finditer(spec)):
+        if q <= last:
+            raise ValueError(f"line {i}: the qubits of a Pauli string must rise")
+        last = q
+        x |= (letter in "XY") << q
+        z |= (letter in "ZY") << q
+    return x, z
+
+
+def _parse_head(lines, what, magic):
+    if lines[0] != magic:
+        raise ValueError(f"{what} needs the lines {magic!r}, task, steps, order, and at least one factor")
+    if not lines[1].startswith("task ") or not TASK_ID_RE.fullmatch(lines[1][5:]):
+        raise ValueError("line 2: expected 'task <task id>'")
+    head = {}
+    for i, name in ((2, "steps"), (3, "order")):
+        if not lines[i].startswith(name + " ") or not _COUNT_RE.fullmatch(lines[i][len(name) + 1:]):
+            raise ValueError(f"line {i + 1}: expected '{name} <count>'")
+        head[name] = int(lines[i][len(name) + 1:])
+    if head["steps"] > MAX_STEPS or head["order"] > MAX_ORDER:
+        raise ValueError(f"steps may be at most {MAX_STEPS} and order at most {MAX_ORDER}")
+    return head
+
+
+def _parse_term(line, i):
+    m = _TERM_RE.fullmatch(line)
+    if not m:
+        return None
+    x, z = _masks(m.group(1), i)
+    try:
+        word = m.group(3)
+        word = "" if word == "-" else mixtures.parse(word) if word.startswith("{") else word
+        return (x, z, _coefficient(m.group(2)), word)
+    except ValueError as e:
+        raise ValueError(f"line {i}: {e}") from None
+
+
+def _parse_blocks(text, lines, what):
+    """A "synthesis-formula 2" file: the header, the blocks, then the factors with their terms and placements."""
+    if len(lines) < 8:
+        raise ValueError(f"{what} needs the lines {MAGIC_BLOCKS!r}, task, steps, order, a block (its size, terms and "
+                         "gates) and at least one factor")
+    head = _parse_head(lines, what, MAGIC_BLOCKS)
+    blocks, i = [], 4
+    while i < len(lines) and lines[i] != "factor":
+        m = _BLOCK_RE.fullmatch(lines[i])
+        if not m:
+            raise ValueError(f"line {i + 1}: expected 'block <system qubits> <ancillas>' or 'factor': "
+                             f"{lines[i][:40]!r}")
+        n, a = int(m.group(1)), int(m.group(2))
+        if n + a > MAX_BLOCK_QUBITS:
+            raise ValueError(f"line {i + 1}: a block has at most {MAX_BLOCK_QUBITS} qubits, system and ancillas")
+        if len(blocks) == MAX_BLOCKS:
+            raise ValueError(f"line {i + 1}: an entry has at most {MAX_BLOCKS} blocks")
+        i += 1
+        terms = []
+        while i < len(lines) and lines[i].startswith("term "):
+            t = _BLOCK_TERM_RE.fullmatch(lines[i])
+            if not t:
+                raise ValueError(f"line {i + 1}: expected 'term <Pauli string> <coefficient>': {lines[i][:40]!r}")
+            x, z = _masks(t.group(1), i + 1)
+            if (x | z) >> n:
+                raise ValueError(f"line {i + 1}: a declared term acts on a qubit that is not one of the block's {n} "
+                                 "system qubits")
+            if terms and (x, z) <= terms[-1][:2]:
+                raise ValueError(f"line {i + 1}: a block's terms must rise by (x, z) bit masks, each once")
+            try:
+                terms.append((x, z, _coefficient(t.group(2))))
+            except ValueError as e:
+                raise ValueError(f"line {i + 1}: {e}") from None
+            i += 1
+        if not terms:
+            raise ValueError(f"line {i + 1}: a block declares at least one term")
+        if i == len(lines) or not lines[i].startswith("gates "):
+            raise ValueError(f"line {i + 1}: expected 'gates <gate> ...' after a block's terms")
+        tokens = lines[i][6:].split(" ")
+        if len(tokens) > MAX_BLOCK_GATES:
+            raise ValueError(f"line {i + 1}: a block has at most {MAX_BLOCK_GATES} gates")
+        gates = []
+        for tok in tokens:
+            g = _GATE_TOKEN_RE.fullmatch(tok)
+            if not g:
+                raise ValueError(f"line {i + 1}: {tok[:20]!r} is not a gate such as H:0 or CNOT:0:1")
+            gate = (g.group(1), int(g.group(2))) if g.group(1) else (g.group(3), int(g.group(4)), int(g.group(5)))
+            if any(q >= n + a for q in gate[1:]) or (len(gate) == 3 and gate[1] == gate[2]):
+                raise ValueError(f"line {i + 1}: the gate {tok} is not on {n + a} distinct qubits of its block")
+            gates.append(gate)
+        blocks.append(Block(n, a, terms, gates))
+        i += 1
+    if not blocks:
+        raise ValueError(f"line 5: a {MAGIC_BLOCKS!r} file starts with its blocks; without any, use {MAGIC!r}")
+    if len(set(blocks)) != len(blocks):
+        raise ValueError(f"{what}: two blocks are the same; place one of them twice")
+    factors, placements, seen = [], [], []
+    for i, line in enumerate(lines[i:], start=i + 1):
+        if line == "factor":
+            if factors and not (factors[-1] or placements[-1]):
+                raise ValueError(f"line {i}: the factor before this one is empty")
+            factors.append([])
+            placements.append([])
+            continue
+        if not factors:
+            raise ValueError(f"line {i}: expected 'factor'")
+        m = _PLACE_RE.fullmatch(line)
+        if m:
+            b = int(m.group(1))
+            if b > len(seen) or b >= len(blocks):
+                raise ValueError(f"line {i}: block {b} is not defined, or not placed in the order of its definition")
+            if b == len(seen):
+                seen.append(b)
+            sys_q = tuple(int(q) for q in m.group(2).split(","))
+            anc_q = () if m.group(3) == "-" else tuple(int(q) for q in m.group(3).split(","))
+            placements[-1].append((b, sys_q, anc_q))
+            continue
+        if placements[-1]:
+            raise ValueError(f"line {i}: a factor lists its terms before its placements: {line[:40]!r}")
+        term = _parse_term(line, i)
+        if term is None:
+            raise ValueError(f"line {i}: expected 'factor', '<Pauli string> <coefficient> <word>' or "
+                             f"'place <block> <qubits> <ancillas>': {line[:40]!r}")
+        factors[-1].append(term)
+    if not factors or not (factors[-1] or placements[-1]):
+        raise ValueError(f"{what}: the last factor is empty")
+    if len(seen) != len(blocks):
+        raise ValueError(f"{what}: block {len(seen)} is never placed")
+    formula = Formula(head["steps"], head["order"], factors, blocks, placements)
+    if dumps(lines[1][5:], formula) != text:
+        raise ValueError(f"{what} is not in canonical form")
+    return {"task_id": lines[1][5:], "kind": KIND, "formula": formula}
 
 
 def parse(text, what):
     """Parse the text of a formula file, accepting only its one spelling. Raises ValueError."""
     lines = text[:-1].split("\n")
+    if lines[0] == MAGIC_BLOCKS:
+        return _parse_blocks(text, lines, what)
     if len(lines) < 6 or lines[0] != MAGIC:
         raise ValueError(f"{what} needs the lines {MAGIC!r}, task, steps, order, and at least one factor with a term")
     if not lines[1].startswith("task ") or not TASK_ID_RE.fullmatch(lines[1][5:]):
@@ -665,12 +886,68 @@ def hamiltonian(task):
     return H
 
 
+def placed_strings(block, sys_q):
+    """The declared terms of a placed block as ((x, z), c) on the task's qubits."""
+    out = []
+    for x, z, c in block.terms:
+        gx = gz = 0
+        for i, q in enumerate(sys_q):
+            gx |= (x >> i & 1) << q
+            gz |= (z >> i & 1) << q
+        out.append(((gx, gz), c))
+    return out
+
+
+def _block_structure(formula, task):
+    """The rules of local blocks; see the module's docstring. Raises ValueError."""
+    n, cap = task["target_qubits"], task["max_ancillas"]
+    for b, blk in enumerate(formula.blocks):
+        if not (1 <= blk.n and 0 <= blk.m and blk.n + blk.m <= MAX_BLOCK_QUBITS):
+            raise ValueError(f"block {b}: at most {MAX_BLOCK_QUBITS} qubits, system and ancillas")
+        if blk.m > cap:
+            raise ValueError(f"block {b} has {blk.m} ancillas, and {task['id']} allows {cap}")
+        if math.fsum(abs(c) for _, _, c in blk.terms) > MAX_BLOCK_NORM:
+            raise ValueError(f"block {b}: its declared coefficients add up to more than {MAX_BLOCK_NORM:g} in "
+                             "absolute value")
+    for k, (factor, placed) in enumerate(zip(formula.factors, formula.placements), start=1):
+        owner = {(x, z): -1 for x, z, _, _ in factor}  # -1 for the terms, which commute by the rule above
+        for p, (b, sys_q, anc_q) in enumerate(placed):
+            blk = formula.blocks[b]
+            if len(sys_q) != blk.n or len(anc_q) != blk.m:
+                raise ValueError(f"factor {k}: a placement of block {b} maps {len(sys_q)} system qubits and "
+                                 f"{len(anc_q)} ancillas; the block has {blk.n} and {blk.m}")
+            if len(set(sys_q)) != len(sys_q) or len(set(anc_q)) != len(anc_q):
+                raise ValueError(f"factor {k}: a placement of block {b} maps two of its qubits to one")
+            if any(q >= n for q in sys_q):
+                raise ValueError(f"factor {k}: a placement of block {b} puts a system qubit at or above {n}")
+            if any(not n <= q < n + cap for q in anc_q):
+                raise ValueError(f"factor {k}: a placement of block {b} puts an ancilla outside {n} to {n + cap - 1}, "
+                                 "the qubits above the task's for its ancilla cap" if cap else
+                                 f"factor {k}: {task['id']} allows no ancillas")
+            for key, _ in placed_strings(blk, sys_q):
+                if key in owner:
+                    raise ValueError(f"factor {k}: the string {string_text(*key)} appears twice")
+                owner[key] = p
+        at = _by_qubit(owner)
+        for key, p in owner.items():
+            for other in _touching(at, *key):
+                q = owner[other]
+                if (p != q or p == -1) and _anticommute(*key, *other):
+                    raise ValueError(f"factor {k}: {string_text(*key)} does not commute with {string_text(*other)}, "
+                                     "which shares a qubit with it in another term or placement")
+
+
 def structure(formula, task):
     """Refuse what the task does not allow, before any work. Raises ValueError."""
     n = task["target_qubits"]
     if not task.get("mixtures") and has_mixtures(formula):
         raise ValueError(f"{task['id']} does not admit mixtures: a term holds one word, and mixtures are accepted only "
                          "on the tasks marked for them")
+    if formula.has_blocks():
+        if formula.declared_terms() > task["max_terms"]:
+            raise ValueError(f"{formula.declared_terms()} declared terms, those of the placed blocks included, exceed "
+                             f"the task's cap of {task['max_terms']}")
+        _block_structure(formula, task)
     if formula.terms() > task["max_terms"]:
         raise ValueError(f"{formula.terms()} terms exceed the task's cap of {task['max_terms']}")
     for k, factor in enumerate(formula.factors, start=1):
@@ -687,32 +964,62 @@ def structure(formula, task):
                 raise ValueError(f"factor {k}: {string_text(x, z)} does not commute with another of its terms")
 
 
+def block_figures(block):
+    """(T-count, T-depth) of a block's gates, by the per-qubit rule of verify.count_resources: a T or Tdg adds one
+    to its qubit, and a two-qubit gate takes both qubits to the larger of their two counts."""
+    t, depth = 0, [0] * (block.n + block.m)
+    for g in block.gates:
+        if len(g) == 2:
+            if g[0] in ("T", "Tdg"):
+                t += 1
+                depth[g[1]] += 1
+        else:
+            depth[g[1]] = depth[g[2]] = max(depth[g[1]], depth[g[2]])
+    return t, max(depth)
+
+
 def resources(formula, n_qubits):
     """The ranked figures. They depend on the words and the layout only, never on the bound."""
     t_step = depth_step = 0
     mean_t = []
-    for factor in formula.factors:
+    figures = [block_figures(blk) for blk in formula.blocks]
+    for factor, placed in zip(formula.factors, formula.placements):
         last, layers = {}, []
-        for x, z, _, word in factor:
-            mixed = isinstance(word, mixtures.Mixture)
-            t = word.max_t if mixed else word.count("T") + word.count("t")
-            mean_t.append(word.mean_t() if mixed else t)
+        items = [([q for q in range((x | z).bit_length()) if (x | z) >> q & 1], word, None) for x, z, _, word in factor]
+        items += [([*sys_q, *anc_q], None, b) for b, sys_q, anc_q in placed]
+        for qubits, word, b in items:
+            if b is not None:
+                t, depth = figures[b]
+                mean_t.append(t)
+            else:
+                mixed = isinstance(word, mixtures.Mixture)
+                t = depth = word.max_t if mixed else word.count("T") + word.count("t")
+                mean_t.append(word.mean_t() if mixed else t)
             t_step += t
-            qubits = [q for q in range((x | z).bit_length()) if (x | z) >> q & 1]
             layer = 1 + max((last.get(q, -1) for q in qubits), default=-1)
             for q in qubits:
                 last[q] = layer
             if layer == len(layers):
                 layers.append(0)
-            layers[layer] = max(layers[layer], t)
+            layers[layer] = max(layers[layer], depth)
         depth_step += sum(layers)
     t_count = formula.steps * t_step
+    ancillas = max((q + 1 - n_qubits for p in formula.placements for _, _, anc_q in p for q in anc_q), default=0)
+    qubits = n_qubits + ancillas
     out = {
-        "t_count": t_count, "t_depth": formula.steps * depth_step, "ancillas": 0,
-        "logical_qubits": n_qubits, "steps": formula.steps, "factors": len(formula.factors),
+        "t_count": t_count, "t_depth": formula.steps * depth_step, "ancillas": ancillas,
+        "logical_qubits": qubits, "steps": formula.steps, "factors": len(formula.factors),
         "rotations": formula.steps * formula.terms(), "total_gates": formula.steps * formula.terms(),
-        "toffoli_equivalents": t_count / 4, "logical_spacetime_volume": n_qubits * t_count / 4,
+        "toffoli_equivalents": t_count / 4, "logical_spacetime_volume": qubits * t_count / 4,
     }
+    if formula.has_blocks():
+        # A placement counts as one item in total_gates, as a term's word does; block_gates counts its gates.
+        placements = sum(len(p) for p in formula.placements)
+        out["placements"] = formula.steps * placements
+        out["blocks"] = len(formula.blocks)
+        out["total_gates"] = formula.steps * (formula.terms() + placements)
+        out["block_gates"] = formula.steps * sum(len(formula.blocks[b].gates) for p in formula.placements
+                                                 for b, _, _ in p)
     if has_mixtures(formula):
         # Reported, never ranked: the T-count of a draw on average, below the most any draw can have.
         out["mixture_terms"] = sum(isinstance(w, mixtures.Mixture) for f in formula.factors for _, _, _, w in f)
@@ -735,14 +1042,32 @@ def certify(formula, task):
     scale = 1.0 / formula.steps
     H = {k: c * scale for k, c in hamiltonian(task).items()}
     factors = [{(x, z): c for x, z, c, _ in f} for f in formula.factors]
+    for B, placed in zip(factors, formula.placements):
+        for b, sys_q, _ in placed:
+            B.update(placed_strings(formula.blocks[b], sys_q))  # structure() refused a string twice in a factor
+    if formula.has_blocks():
+        import local_blocks
+        for blk in formula.blocks:  # all counted before any is computed, and before the bound
+            work.add(local_blocks.block_cost(blk))
     words = math.fsum(term_error(word, c) for f in formula.factors for _, _, c, word in f)
     try:
         bound = formula_bound(factors, H, formula.order, work, hamiltonian_error(task, formula.steps),
                               patch_windows(task))
     except OverflowError:  # fsum of coefficients so large that their sum overflows
         bound = math.inf
-    certified_error = formula.steps * (bound + words)
+    blocks = 0.0
+    if formula.has_blocks():
+        each = local_blocks.block_errors(formula.blocks)
+        # fsum of nonnegative doubles is correctly rounded, to within U; 8 U also covers the rounding of this sum's
+        # share in the two operations below, each at most U of it (that of the bound and the words is covered as in
+        # a formula without blocks, by ROUNDING and word_slack).
+        blocks = math.fsum(each[b] for p in formula.placements for b, _, _ in p) * (1 + 8 * U)
+    certified_error = formula.steps * (bound + words + blocks)
     if not math.isfinite(certified_error):  # an overflow, possibly as inf - inf
         bound = certified_error = math.inf
-    return {"formula_bound": formula.steps * bound, "word_error": formula.steps * words,
-            "certified_error": certified_error, "work": work.done}
+    out = {"formula_bound": formula.steps * bound, "word_error": formula.steps * words,
+           "certified_error": certified_error, "work": work.done}
+    if formula.has_blocks():
+        out["block_error"] = formula.steps * blocks
+        out["largest_block_error"] = max(each)
+    return out

@@ -265,9 +265,10 @@ def _board(board):
     if bound:
         sizes = " and ".join(str(n) for n in bound)
         text += (f" At {sizes} qubits nothing can be simulated: an entry there is a product formula with one word for each "
-                 "rotation, and the verifier computes <a href='rules.html#checked-by-a-bound'>a proven upper bound</a> on "
+                 "rotation, or small blocks of a few qubits checked densely, and the verifier computes "
+                 "<a href='rules.html#checked-by-a-bound'>a proven upper bound</a> on "
                  f"its error, a commutator bound on the formula ({ref('childs2021theory', 'Childs et al. 2021')}) plus the "
-                 "exact error of each word.")
+                 "error of each word and block.")
     text += (
         "</p><p>There is no single score. Each task keeps the "
         f"{term('pareto-frontier', 'Pareto frontier')} of <span class=nobr>T-count</span>, <span class=nobr>T-depth</span> "

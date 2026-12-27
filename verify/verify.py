@@ -211,6 +211,7 @@ def sha256_file(path) -> str:
 VERIFIER_FILES = (
     "verify/verify.py",
     "verify/certified.py",
+    "verify/local_blocks.py",
     "verify/hamiltonian.py",
     "verify/frontier.py",
     "verify/layout.py",
@@ -407,7 +408,7 @@ def parse_circuit_text(raw: bytes, what: str = CIRCUIT_FILE):
         raise ValueError(f"{what} must end with a newline")
     text = raw.decode("ascii")
     lines = text[:-1].split("\n")
-    if lines[0] == certified.MAGIC:  # a formula, for a task that is checked by a bound
+    if lines[0] in certified.MAGICS:  # a formula, for a task that is checked by a bound
         return certified.parse(text, what)
     if len(lines) < 3:
         raise ValueError(f"{what} needs the three header lines")
@@ -1465,6 +1466,8 @@ def verify_submission_dir(path, *, require_current_version: bool = False):
 BOUND_METHOD = "provable commutator bound in the Pauli norm, plus the exact error of every Clifford+T word"
 PATCH_METHOD = ("provable commutator bound in the Pauli norm, its rows in the patch norm over the task's windows, plus "
                 "the exact error of every Clifford+T word")
+BLOCK_METHOD = (", plus the error of every local block, its clean-ancilla isometry simulated densely and compared with "
+                "the exponential of its declared terms, with a proven rounding allowance")
 
 
 def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, manifest_sha256, artifact_sha256):
@@ -1476,6 +1479,26 @@ def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, 
                           artifact_sha256=artifact_sha256)
     passed = cert["certified_error"] <= task["epsilon"]
     mixed = certified.has_mixtures(formula)
+    blocks = formula.has_blocks()
+    statement = (
+        "the averaged channel of the declared product formula, with each rotation compiled as its declared "
+        "Clifford+T word or drawn from its mixture afresh and independently on every use, is within epsilon "
+        "of the pinned target unitary in half the diamond norm, by a commutator bound computed in doubles "
+        "with an allowance that bounds its rounding error, given round-to-nearest arithmetic and a cos and "
+        "sin within an ulp, plus each term's bound; one fixed draw has no guarantee" if mixed else
+        "the declared product formula, with each rotation compiled as its declared Clifford+T word, is within "
+        "epsilon of the pinned target unitary in the phase-invariant spectral norm, by a commutator bound "
+        "computed in doubles with an allowance that bounds its rounding error, given round-to-nearest "
+        "arithmetic and a cos and sin within an ulp")
+    if blocks:
+        statement = statement.replace(
+            "with each rotation compiled as its declared Clifford+T word",
+            "with each rotation compiled as its declared Clifford+T word and each block as its declared Clifford+T "
+            "gates on its qubits and ancillas").replace(
+            "of the pinned target unitary in", "of the pinned target unitary, on inputs with every ancilla in |0> "
+            "and with them back in |0>, in") + (
+            ", plus each block's distance from the exponential of its declared terms, computed densely with a "
+            "proven rounding allowance")
     return {
         "schema_version": "0.1.0",
         "challenge_id": CHALLENGE_ID,
@@ -1491,24 +1514,16 @@ def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, 
         "verification": {
             "tier": "static",
             "method": ((PATCH_METHOD if task.get("patch_windows") else BOUND_METHOD)
-                       + (", or a bound on the half diamond distance of each mixture" if mixed else "")),
-            "statement": (None if not passed else
-                "the averaged channel of the declared product formula, with each rotation compiled as its declared "
-                "Clifford+T word or drawn from its mixture afresh and independently on every use, is within epsilon "
-                "of the pinned target unitary in half the diamond norm, by a commutator bound computed in doubles "
-                "with an allowance that bounds its rounding error, given round-to-nearest arithmetic and a cos and "
-                "sin within an ulp, plus each term's bound; one fixed draw has no guarantee" if mixed else
-                "the declared product formula, with each rotation compiled as its declared Clifford+T word, is within "
-                "epsilon of the pinned target unitary in the phase-invariant spectral norm, by a commutator bound "
-                "computed in doubles with an allowance that bounds its rounding error, given round-to-nearest "
-                "arithmetic and a cos and sin within an ulp"
-            ),
+                       + (", or a bound on the half diamond distance of each mixture" if mixed else "")
+                       + (BLOCK_METHOD if blocks else "")),
+            "statement": None if not passed else statement,
         },
         "environment": _environment(),
         "passed": passed,
         "reason": None if passed else (f"certified error {cert['certified_error']:.6e} (formula bound "
-                                       f"{cert['formula_bound']:.3e} + words {cert['word_error']:.3e}) > epsilon "
-                                       f"{task['epsilon']:.6e}"),
+                                       f"{cert['formula_bound']:.3e} + words {cert['word_error']:.3e}"
+                                       + (f" + blocks {cert['block_error']:.3e}" if blocks else "")
+                                       + f") > epsilon {task['epsilon']:.6e}"),
         "evidence": ["structurally_valid"] + (["correctness_checked", "bound_checked"] if passed else []),
         "resources": certified.resources(formula, task["target_qubits"]),
         "error": {
@@ -1519,6 +1534,8 @@ def _certified_receipt(formula, task, suite, t0, *, submission_id, task_digest, 
             **({"averaged_channel": True} if mixed else {}),
             "formula_bound": cert["formula_bound"],
             "word_error": cert["word_error"],
+            **({"block_error": cert["block_error"], "largest_block_error": cert["largest_block_error"]}
+               if blocks else {}),
         },
         "bound_work": cert["work"],
         "verify_seconds": round(time.perf_counter() - t0, 4),

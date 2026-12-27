@@ -135,7 +135,7 @@ The headroom fieldnote finds at most about 14% left from words; only fewer rotat
 
 ## Heisenberg chain, 100 qubits (checked by a bound)
 
-`lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3`. An entry is an explicit product formula without ancillas ([`README.md`](../README.md#tasks-at-application-size)), so circuit optimisers and rotation sharing cannot enter.
+`lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3`. An entry is an explicit product formula ([`README.md`](../README.md#tasks-at-application-size)), so circuit optimisers cannot enter; since suite 0.16.0 its factors may hold local blocks of at most 10 qubits with up to 50 ancillas, so rotations can be shared within a block. The pilot's bond blocks reach 838,320 T and T-depth 13,454 with 50 ancillas (`fieldnotes/2026-12-25-certified-blocks-pilot.md`); no entry uses blocks yet.
 
 - **To beat:** 1,567,248 T, T-depth 25,968 (`submissions/heisenberg-chain-100q-fitted-splitting/`, `instance_specific`).
 - **Best general:** 2,558,232 T, T-depth 42,264 (`submissions/baseline-heisenberg-chain-100q-suzuki4-certified/`).

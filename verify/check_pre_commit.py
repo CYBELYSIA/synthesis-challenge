@@ -162,7 +162,7 @@ def check_circuit_bytes(raw: bytes):
     lines = text[:-1].split("\n")
     if len(lines) < 3:
         return "the file needs the three header lines"
-    if lines[0] == certified.MAGIC:  # a formula, for a task that is checked by a bound
+    if lines[0] in certified.MAGICS:  # a formula, for a task that is checked by a bound
         try:
             certified.parse(text, "the file")
         except ValueError as e:

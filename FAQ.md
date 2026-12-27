@@ -6,7 +6,7 @@ The rules are in the [README](README.md#what-counts), and the verifier in `verif
 
 **What error must my circuit meet?** The spectral-norm distance between your circuit, with its ancillas starting in |0⟩, and e^{−iHt} (or its controlled version) with every ancilla back in |0⟩, minimised over one global phase. That distance plus a small numerical margin must be at most ε = 10⁻³. The verifier simulates the whole circuit; it does not sample states.
 
-**And on the tasks at 36 and 100 qubits?** They are too large for this check, so nothing is simulated. An entry is a product formula with one Clifford+T word per rotation, and `verify/certified.py` computes a proven upper bound on its error, which must be at most ε = 10⁻³. The board shows that bound as the entry's error. See [Tasks at application size](README.md#tasks-at-application-size).
+**And on the tasks at 36 and 100 qubits?** They are too large for this check, so nothing is simulated. An entry is a product formula with one Clifford+T word per rotation, or small Clifford+T blocks checked densely, and `verify/certified.py` computes a proven upper bound on its error, which must be at most ε = 10⁻³. The board shows that bound as the entry's error. See [Tasks at application size](README.md#tasks-at-application-size).
 
 **Would these T-counts hold at a useful size?** Not as they stand. Entries are tuned to the exact error, which can be computed only for small instances. A compiler for 50 or 100 qubits has a provable bound instead, and needs more T gates to satisfy it. See [Scope](README.md#scope).
 
