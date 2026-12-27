@@ -1888,6 +1888,18 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
             print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
             bad += [] if same else [d.name]
             continue
+        if rec.get("script") == "baselines/driven.py":  # a driven task's time-dependent Suzuki baselines
+            import driven
+            if rec["pygridsynth"] != version("pygridsynth"):
+                raise SystemExit(f"{d.name}: recorded pygridsynth {rec['pygridsynth']!r} is not installed")
+            task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+            order = next(o for o, v in driven.VARIANTS.items() if v == rec["variant"])
+            circ = driven.circuit(task, order, rec["steps"], synth, rec["rotation_precision"])
+            same = verify.dumps_circuit(task["id"], circ["n_qubits"], circ["gates"]).encode() == (
+                d / verify.CIRCUIT_FILE).read_bytes()
+            print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
+            bad += [] if same else [d.name]
+            continue
         task_id, _, task_version = env["task_ids"][0].partition("@")
         # A rebuild only means something in the environment and a compatible suite version.
         if rec.get("pygridsynth") != version("pygridsynth"):

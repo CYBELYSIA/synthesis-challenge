@@ -215,6 +215,7 @@ VERIFIER_FILES = (
     "verify/frontier.py",
     "verify/layout.py",
     "verify/mixtures.py",
+    "verify/time_ordered.py",
     "verify/envelope_schema.py",
     "schemas/submission.schema.json",
     "schemas/PINS.json",
