@@ -378,11 +378,12 @@ def test_a_reused_receipt_equals_a_fresh_one_after_changes_it_does_not_depend_on
 
     # A module the exact path does not run changes.
     append(tree / "verify" / "certified.py")
-    reused, verified, _ = build(tree, cache, verify.verify_submission_dir)
-    assert verified == {BOUND}
+    memo = board_memo.Memo(cache, tree, verify.load_suite(), site_data.memo_key_paths())
+    assert memo.lookup(BOUND, tree / "submissions" / BOUND) is None
+    reused = memo.lookup(EXACT, tree / "submissions" / EXACT)
     fresh = verify.verify_submission_dir(tree / "submissions" / EXACT)
-    assert board_memo._same(reused[EXACT], fresh) == []
-    assert reused[EXACT]["evaluator_sha256"] == verify.verifier_hashes()
+    assert board_memo._same(reused, fresh) == [] and list(reused) == list(fresh)
+    assert reused["evaluator_sha256"] == verify.verifier_hashes() != first[EXACT]["evaluator_sha256"]
 
 
 def test_the_audit_finds_a_receipt_that_differs_from_a_fresh_one(tree, tmp_path):
@@ -454,3 +455,29 @@ def test_the_schema_pin_is_the_only_one_the_verifier_reads():
         text = (ROOT / rel).read_text()
         assert re.findall(r"envelope_schema\.load\(([^)]*)\)", text) in ([], [""]), rel
         assert "PINS.json" not in text or rel in ("verify/envelope_schema.py", "verify/verify.py"), rel
+
+
+def test_the_keys_the_memo_narrows_are_read_where_it_says():
+    """Each read of a key the memo holds in part, by the function of verify.py that reads it. A new read fails here
+    until board_memo._suite_view is checked against it."""
+    src = (ROOT / "verify" / "verify.py").read_text()
+    reads = {}
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.FunctionDef):
+            keys = {a or b for a, b in re.findall(SUITE_READ, ast.get_source_segment(src, node))}
+            if keys & board_memo.NARROWED_SUITE_KEYS:
+                reads[node.name] = keys & board_memo.NARROWED_SUITE_KEYS
+    assert reads == {
+        "load_task": {"tasks_manifest_sha256"},          # the pin, checked by load_board on every task
+        "load_family": {"families", "tasks"},            # the entry's family, and whether a member is a task too
+        "check_envelope": {"tasks"},                     # the entry's own task
+        "accepted_suite_versions": {"version", "compatible_versions"},  # whether the declared version is accepted
+        "_envelope_problem": {"baselines", "method_tags"},  # whether the id is a baseline, the tags are known
+        "read_family_entry": {"baselines"},              # only with require_current_version, never on the board
+        "structural_family_entry": {"baselines"},        # not on the path of verify_submission_dir
+        "_verify_family_dir": {"baselines"},             # whether the id is a baseline
+        "verify_submission_dir": {"baselines"},          # the same
+        "_rejection": {"version"},                       # the suite version a receipt records, restamped
+        "_certified_receipt": {"version"},
+        "verify_circuit": {"version"},
+    }
