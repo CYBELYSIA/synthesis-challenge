@@ -5,8 +5,9 @@ from datetime import datetime, timezone
 import html
 import math
 
-# Series colours of the size chart, in fixed order; entries past the last share the grey of "other".
-SERIES = ("#2a78d6", "#eb6834", "#1baa7a", "#8a4fd0")
+# Series colours of the size chart, in fixed order; entries past the last share the grey of "other". Each is at least
+# 3:1 against white, as WCAG 2.1 asks of a graphical object.
+SERIES = ("#2a78d6", "#eb6834", "#138a63", "#8a4fd0")
 OTHER = "#8a8a8a"
 
 # How the progress charts tell a family's sizes apart: (line dash, point shape), in the order of the sizes. Colour is

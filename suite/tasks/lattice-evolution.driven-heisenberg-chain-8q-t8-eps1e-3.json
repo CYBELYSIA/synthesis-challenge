@@ -1,6 +1,6 @@
 {
  "id": "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3",
- "suite_version": "0.13.0",
+ "suite_version": "0.15.0",
  "track": "lattice-evolution",
  "role": "scored",
  "description": "8-site open Heisenberg chain under a Z drive, Eq. 34 of Casares, Shokrian Zini and Arrazola (arXiv:2403.13889): H(t) = (1/32) [sum_i (X_i X_i+1 + Y_i Y_i+1 + Z_i Z_i+1) + sum_i cos(phi_i + omega_i t) Z_i], with phi_i = 2 pi i / 8 and omega_i = 1 + i / 7. Uncontrolled; the target is the time-ordered exponential from t = 0 to 8, not e^{-iHt}.",

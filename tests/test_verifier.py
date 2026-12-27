@@ -1254,6 +1254,20 @@ def test_calibration_pinned_runner_is_read_from_the_environment():
         cc.main(["--pinned-runner"])
 
 
+def test_calibration_counts_the_dense_ops_of_merged_entries_as_the_verifier_does():
+    cc = _calibrate_caps()
+    # A cap is never lowered below a merged entry (issue #355): the script finds the most dense ops per width.
+    for sub, name in [("baseline-hubbard-chain-suzuki4-even-odd-hopping-2-ancillas", "circuit.10q.txt"),
+                      ("baseline-h4-chain-8q-multirate-mixed", "circuit.txt")]:  # with mixtures
+        circuit = verify.parse_circuit_text((ROOT / "submissions" / sub / name).read_bytes())
+        task, _ = verify.load_task(circuit["task_id"])
+        n, _, parsed = verify.validate_circuit_structure(circuit, task, SUITE)
+        assert cc.circuit_dense_ops(circuit) == verify.count_dense_ops(n, parsed)
+    most = cc.entry_dense_ops("lattice-evolution.hubbard-chain-10q-t0.97-eps1e-3")
+    assert most[12] >= 975 and set(most) <= {10, 11, 12}
+    assert cc.held_at(975) == 980 and cc.held_at(980) == 980 and cc.held_at(0) == 0
+
+
 @pytest.mark.parametrize("budget, want_rc", [(-5.0, 1), (1e6, 0)])
 def test_calibration_exits_nonzero_when_a_cap_does_not_fit(tmp_path, monkeypatch, capsys, budget, want_rc):
     cc = _calibrate_caps()
