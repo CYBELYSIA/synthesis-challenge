@@ -3,12 +3,14 @@
 The rule (issue #355, CONTRIBUTING.md): a dense-op cap must fit the budget in
 the slowest of at least MIN_RUNS runs on the pinned runner, with no further
 margin, and is never lowered below a merged entry. The slowest of six runs is
-itself the margin. In the eleven runs of December 2026 on image 20261129.29.1,
-a dense op at 12 qubits over 10 target qubits took 23 to 31 ms in five runs and
-42 to 63 ms in the other six, up to 2.7 times as long, and one dispatch of three
-runs (51985858220) had no slow run at all. The cost of a monomial gate and of
-the error computation do not follow it, so no single speed probe can normalise
-it, and the slow runs are too common to drop as outliers.
+itself the margin. In the 17 runs of December 2026 on image 20261129.29.1, a
+dense op at 12 qubits over 10 target qubits took 23 to 31 ms in eight runs and
+42 to 61 ms in the other nine, and one dispatch of three runs (51985858220) had
+no slow run at all. In the first dispatch that recorded the processor
+(52027123409), the three slow runs were on Intel Xeon and the three fast ones on
+AMD EPYC. The cost of a monomial gate and of the error computation does not
+follow the dense-op cost, so no single speed probe can normalise it, and the
+slow runs are too common to drop as outliers.
 
 The calibrate-caps workflow runs MIN_RUNS calibrations side by side and this
 script reads their caps.json files; caps.json files of earlier dispatches on
