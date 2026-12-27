@@ -152,6 +152,8 @@ def envelope(task, suite, sid, order, text, params, source_revision):
                      "sha256": verify.sha256_bytes(text.encode("ascii"))},
         "provenance": {"source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
                        "source_revision": source_revision},
+        # Only the steps and one shared precision were chosen on this task, so by SUBMIT.md the regime is general.
+        "training_regime": "general",
     }
 
 
