@@ -7,16 +7,12 @@ provenance, which the pages label as such.
 """
 
 from datetime import datetime, timezone
-import hashlib
-from importlib.metadata import version
 import json
 import os
 import pathlib
-import platform
 import re
 import subprocess
 import sys
-import tempfile
 import warnings
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -26,6 +22,8 @@ import layout  # noqa: E402
 import frontmatter  # noqa: E402  the fieldnote parser the prose check binds authors with
 import verify  # noqa: E402
 import worker_pool  # noqa: E402
+sys.path.insert(0, str(ROOT / "site"))
+import board_memo  # noqa: E402
 
 LEVELS = ("invalid", "valid", "record", "significant_record")
 MAX_NOTE_BYTES = 32 * 1024
@@ -240,105 +238,16 @@ def build_stamp(root: pathlib.Path, suite_version):
 
 
 def memo_key_paths():
-    """The repository files a memoized receipt depends on, besides the entry's own: the inputs of its key.
+    """The repository files a memoized receipt can depend on, besides the entry's own.
 
     The verifier closure (also `evaluator_sha256`), the lockfile, which pins numpy and scipy,
     pyproject.toml, whose [tool.uv] table changes how uv installs them even under --frozen, and
-    .python-version, which pins the Python. The key hashes every file of this list
-    (`_memo_environment`), so the list and the key cannot disagree. `machine` is the runner's.
+    .python-version, which pins the Python. Every key hashes each file of this list that is not a
+    verifier file, and the part of each verifier file its entry reads (site/board_memo.py).
     pr-checks.yml runs the compatibility sweep only when a pull request changes one of these, or the
     suite (verify/sweep_scope.py).
     """
     return (*verify.VERIFIER_FILES, "uv.lock", "pyproject.toml", ".python-version")
-
-
-def _memo_environment(root: pathlib.Path) -> dict:
-    """What, beyond the entry's own files, can change a receipt: every file of memo_key_paths and the runtime.
-
-    Each file is read from `root`, or from this checkout when `root` has none.
-    """
-    inputs = {}
-    for rel in memo_key_paths():
-        path = root / rel
-        if not path.is_file():
-            path = ROOT / rel
-        inputs[rel] = verify.sha256_file(path) if path.is_file() else None
-    return {
-        "inputs_sha256": inputs,
-        "python": platform.python_version(),
-        "machine": platform.machine(),
-        "numpy": version("numpy"),
-        "scipy": version("scipy"),
-    }
-
-
-def _receipt_cache_key(d: pathlib.Path, sid: str, vhashes: dict, menv: dict):
-    """Content-addressed cache key for one submission directory, or None if not regular files.
-
-    Returns (key, circuit_sha256), with the fingerprint of all its circuits for a family entry.
-    A directory with any other file in it is not memoized: a stray file can change a family entry's verdict.
-    """
-    env = d / verify.ENVELOPE_FILE
-    if d.is_symlink():
-        return None
-    files = sorted(d.iterdir())
-    if layout.problem(p.name for p in files) or any(p.is_symlink() or not p.is_file() for p in files):
-        return None
-    circuit_sha = layout.fingerprint({p.name: verify.sha256_file(p) for p in files if p != env})
-    payload = {
-        "v": 3,
-        "sid": sid,
-        "circuit_sha256": circuit_sha,
-        "envelope_sha256": verify.sha256_file(env),
-        "evaluator_sha256": vhashes,
-        "environment": menv,
-    }
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest(), circuit_sha
-
-
-def _read_cached_receipt(cache_path: pathlib.Path, *, circuit_sha: str, vhashes: dict, menv: dict):
-    """A memoized receipt, or None unless it was computed for these exact inputs.
-
-    The key already covers them; the receipt's own hashes and environment are
-    checked as well, so a stale or misplaced memo file is never served.
-    """
-    try:
-        data = json.loads(cache_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict) or "passed" not in data:
-        return None
-    if data.get("evaluator_sha256") != vhashes:
-        return None
-    if data.get("artifact_sha256") not in (None, circuit_sha):
-        return None
-    renv = data.get("environment")
-    if renv is not None and any(renv.get(k) != menv[k] for k in ("python", "machine", "numpy", "scipy")):
-        return None
-    return data
-
-
-def _write_cached_receipt(cache_path: pathlib.Path, receipt: dict):
-    """Write one memo file whole or not at all: a temporary file, renamed into place once complete.
-
-    The board job saves the memo even after a failed or timed-out build, so a write cut off midway
-    (the runner's interrupt included) must leave neither a truncated receipt nor its temporary file.
-    A failure to write is not an error: the receipt is just not memoized.
-    """
-    cache_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=str(cache_path.parent), prefix=".tmp-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(receipt, fh, indent=1)  # key order is what the pages render
-            fh.write("\n")
-        os.replace(tmp_name, cache_path)
-    except BaseException as exc:
-        try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
-        if not isinstance(exc, OSError):
-            raise
 
 
 def _verify_dir_worker(path_str: str):
@@ -354,13 +263,13 @@ def _resolve_jobs(jobs) -> int:
     return max(1, int(jobs))
 
 
-def load_board(root=ROOT, *, cache_dir=None, jobs=None):
+def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=False):
     """Verify every submission under `root` and replay each task's levels, in merge order.
 
-    `cache_dir` (or `$SYNTH_BOARD_CACHE`) enables content-addressed receipt
-    memoization keyed on each entry's files, every file of memo_key_paths (the
-    trusted verifier closure, uv.lock, pyproject.toml and .python-version) and
-    the Python, numpy and scipy versions.
+    `cache_dir` (or `$SYNTH_BOARD_CACHE`) enables the receipt memo of site/board_memo.py: a receipt is
+    reused while nothing it depends on has changed (its entry's files, the parts of the verifier
+    files its path reads, the other files of memo_key_paths and the runtime). `cold` recomputes every
+    receipt and memoizes it afresh; `prune_memo` then deletes the memo files this build did not use.
     `jobs` controls multiprocessing (`1` = sequential, `0` = auto CPU count).
     """
     root = pathlib.Path(root)
@@ -371,8 +280,7 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None):
         cache_dir = pathlib.Path(cache_dir)
 
     suite = verify.load_suite()
-    vhashes = verify.verifier_hashes()
-    menv = _memo_environment(root) if cache_dir is not None else None
+    memo = board_memo.Memo(cache_dir, root, suite, memo_key_paths(), cold=cold) if cache_dir is not None else None
     baseline_ids = set(suite["baselines"])
     notes_dir = root / "notes"
 
@@ -386,33 +294,31 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None):
         candidates.append((sid, d))
 
     receipts = {}
-    cache_paths = {}
     to_verify = []
     for sid, d in candidates:
-        if cache_dir is not None:
-            keyed = _receipt_cache_key(d, sid, vhashes, menv)
-            if keyed is not None:
-                key, circuit_sha = keyed
-                cp = cache_dir / f"{key}.json"
-                cache_paths[sid] = cp
-                hit = _read_cached_receipt(cp, circuit_sha=circuit_sha, vhashes=vhashes, menv=menv)
-                if hit is not None:
-                    receipts[sid] = hit
-                    continue
-        to_verify.append((sid, d))
+        hit = memo.lookup(sid, d) if memo is not None else None
+        if hit is not None:
+            receipts[sid] = hit
+        else:
+            to_verify.append((sid, d))
+
+    def done(sid, receipt):
+        receipts[sid] = receipt
+        if memo is not None:
+            memo.store(sid, receipt)
 
     workers = _resolve_jobs(jobs)
     if workers > 1 and len(to_verify) > 1:
         for sid, receipt in worker_pool.map_in_processes(_verify_dir_worker, [str(d) for _, d in to_verify], workers):
-            receipts[sid] = receipt
-            if sid in cache_paths:
-                _write_cached_receipt(cache_paths[sid], receipt)
+            done(sid, receipt)
     else:
         for sid, d in to_verify:
-            receipt = verify.verify_submission_dir(d)
-            receipts[sid] = receipt
-            if sid in cache_paths:
-                _write_cached_receipt(cache_paths[sid], receipt)
+            done(sid, verify.verify_submission_dir(d))
+    memo_stats = None
+    if memo is not None:
+        memo_stats = {**memo.stats, "computed": len(to_verify), "verified": [sid for sid, _ in to_verify]}
+        if prune_memo:
+            memo_stats["pruned"] = memo.prune()
 
     entries = {}
     for sid, d in candidates:
@@ -523,6 +429,7 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None):
         "merged_order": merged_ids,
         "fieldnotes": fieldnotes,
         "contributors": contributors(entries, merged_ids, fieldnotes),
+        "memo": memo_stats,
     }
 
 

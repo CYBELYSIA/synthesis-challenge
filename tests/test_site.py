@@ -11,6 +11,7 @@ import re
 import pytest
 
 import baselines
+import board_memo
 import build
 import site_data
 import site_exports
@@ -614,17 +615,17 @@ def test_board_receipt_cache_reuses_and_invalidates(tmp_path, smoke_circuit, mon
     assert list(hit["resources"]) == list(fresh["resources"])
 
     # A different numpy, scipy or Python invalidates the memo.
-    real_env = site_data._memo_environment
-    monkeypatch.setattr(site_data, "_memo_environment", lambda r: {**real_env(r), "numpy": "0.0.0"})
+    real_env = board_memo.environment
+    monkeypatch.setattr(board_memo, "environment", lambda r, p: {**real_env(r, p), "numpy": "0.0.0"})
     site_data.load_board(root, cache_dir=cache, jobs=1)
     assert calls == ["alpha-entry"]
-    monkeypatch.setattr(site_data, "_memo_environment", real_env)
+    monkeypatch.setattr(board_memo, "environment", real_env)
 
     # A memo file whose receipt does not match the current inputs is never served.
     calls.clear()
     for f in cache.glob("*.json"):
         data = json.loads(f.read_text())
-        data["evaluator_sha256"] = {"verify/verify.py": "0" * 64}
+        data["receipt"]["evaluator_sha256"] = {"verify/verify.py": "0" * 64}
         f.write_text(json.dumps(data))
     site_data.load_board(root, cache_dir=cache, jobs=1)
     assert calls == ["alpha-entry"]
@@ -643,7 +644,7 @@ def test_a_memo_write_cut_off_midway_leaves_only_whole_receipts(tmp_path, cut, m
     leaves the previous receipt intact, or no file, and never a truncated one or a temporary file."""
     cache = tmp_path / "memo"
     path = cache / ("0" * 64 + ".json")
-    site_data._write_cached_receipt(path, {"passed": True, "n": 1})
+    board_memo.write(path, {}, {"passed": True, "n": 1})
     before = path.read_bytes()
 
     class Stop:  # serialized after part of the receipt is already written out
@@ -659,19 +660,19 @@ def test_a_memo_write_cut_off_midway_leaves_only_whole_receipts(tmp_path, cut, m
     monkeypatch.setattr(json.JSONEncoder, "default", default)
     receipt = {"passed": True, "notes": "x" * 100_000, "stop": Stop()}
     if cut is OSError:  # an I/O error only leaves the receipt unmemoized
-        site_data._write_cached_receipt(path, receipt)
+        board_memo.write(path, {}, receipt)
     else:
         with pytest.raises(cut):
-            site_data._write_cached_receipt(path, receipt)
+            board_memo.write(path, {}, receipt)
     assert path.read_bytes() == before
     assert sorted(p.name for p in cache.iterdir()) == [path.name]
     # The same with no earlier receipt: nothing at all is left.
     fresh = cache / ("1" * 64 + ".json")
     if cut is OSError:
-        site_data._write_cached_receipt(fresh, receipt)
+        board_memo.write(fresh, {}, receipt)
     else:
         with pytest.raises(cut):
-            site_data._write_cached_receipt(fresh, receipt)
+            board_memo.write(fresh, {}, receipt)
     assert sorted(p.name for p in cache.iterdir()) == [path.name]
 
 

@@ -36,12 +36,12 @@ def write(out: pathlib.Path, rel: str, text: str, pages: list):
         pages.append(rel)
 
 
-def build(out, root=ROOT, *, cache_dir=None, jobs=None, fonts=False):
+def build(out, root=ROOT, *, cache_dir=None, jobs=None, fonts=False, cold=False, prune_memo=False):
     out = pathlib.Path(out)
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    board = load_board(root, cache_dir=cache_dir, jobs=jobs)
+    board = load_board(root, cache_dir=cache_dir, jobs=jobs, cold=cold, prune_memo=prune_memo)
     site_render.BUILD = build_stamp(root, board["suite"]["version"])
     status = board["suite"].get("status")
     pages = []
@@ -87,14 +87,24 @@ def build(out, root=ROOT, *, cache_dir=None, jobs=None, fonts=False):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    ap.add_argument("--cache-dir", help="content-addressed receipt memo directory")
+    ap.add_argument("--cache-dir", help="receipt memo directory (site/board_memo.py)")
+    ap.add_argument("--cold", action="store_true",
+                    help="with --cache-dir: reuse no memoized receipt, verify every entry and memoize it afresh")
+    ap.add_argument("--prune-memo", action="store_true",
+                    help="with --cache-dir: delete the memo files this build did not use, once it has every receipt")
     ap.add_argument("--jobs", type=int, default=0, help="parallel verifier workers (0 = auto CPU count)")
     ap.add_argument("--fonts", action="store_true",
                     help="download the pinned web fonts and serve them with the pages, as the deploy does; without "
                          "it the pages use system fonts and the build needs no network")
     args = ap.parse_args()
-    board = build(args.out, cache_dir=args.cache_dir, jobs=args.jobs, fonts=args.fonts)
+    board = build(args.out, cache_dir=args.cache_dir, jobs=args.jobs, fonts=args.fonts, cold=args.cold,
+                  prune_memo=args.prune_memo)
     print(f"built {len(board['entries'])} entries over {len(board['tasks'])} tasks into {args.out}")
+    stats = board.get("memo")
+    if stats:
+        print(f"receipt memo: {stats['reused']} reused, {stats['adopted']} taken from the format-3 memo, "
+              f"{stats['computed']} verified" + (f": {', '.join(stats['verified'])}" if stats["verified"] else "")
+              + (f"; {stats['pruned']} unused memo files deleted" if "pruned" in stats else ""))
 
 
 if __name__ == "__main__":

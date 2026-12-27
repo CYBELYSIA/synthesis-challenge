@@ -32,6 +32,21 @@ jobs:
         run: |
           uv run --frozen --no-dev python verify/verify_changed.py --root . --all \
             --out-dir "$RUNNER_TEMP/receipts"
+      # The board's receipt memo, read only: every receipt it would serve now must equal the one just
+      # computed, verify_seconds aside (site/board_memo.py). The memo is never saved from here.
+      - name: restore the board receipt memo
+        if: always()
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/board-memo
+          key: board-memo-audit-${{ github.run_id }}
+          restore-keys: |
+            board-memo-
+      - name: compare the memoized receipts with these
+        if: always()
+        run: |
+          uv run --frozen --no-dev python site/board_memo.py --cache-dir build/board-memo \
+            --receipts "$RUNNER_TEMP/receipts"
       # Kept so that two weeks' figures can be compared when something moves.
       - name: keep the receipts
         if: always()
