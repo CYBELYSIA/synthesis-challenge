@@ -959,7 +959,7 @@
    "max_operations": 1000000,
    "description": "H4: 4 hydrogen atoms on a line, 1.0 A apart, STO-3G with Loewdin orbitals, 8 spin-orbitals (Jordan-Wigner, spins interleaved), 4 electrons. Block-encode H, its electronic part, within delta = 0.01 Ha on the full space; alpha x T per use is ranked.",
    "scenario": "A small member of the block-encoding track, where the exact check takes seconds: the place to test a construction before FeMoco.",
-   "caps_status": "draft: set before calibration"
+   "caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1), calibrate-caps run 52039959680, the slowest of its three runs: 46.27 us per operation on the task's baselines and 21.9 us per walked gate at the label-bit cap of 20, so the operation cap of 1,000,000 (the gate-list grammar's own) takes about 46.3 s against a budget of 300 s; the cap that fits with 20% to spare is 5,186,724"
   },
   {
    "id": "block-encoding.h8-chain-sto3g-16q-delta1e-2",
@@ -983,7 +983,7 @@
    "max_operations": 1000000,
    "description": "H8: 8 hydrogen atoms on a line, 1.0 A apart, STO-3G with Loewdin orbitals, 16 spin-orbitals (Jordan-Wigner, spins interleaved), 8 electrons. Block-encode H, its electronic part, within delta = 0.01 Ha on the full space; alpha x T per use is ranked.",
    "scenario": "A small member of the block-encoding track, where the exact check takes seconds: the place to test a construction before FeMoco.",
-   "caps_status": "draft: set before calibration"
+   "caps_status": "measured by calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1), calibrate-caps run 52039959680, the slowest of its three runs: 37.26 us per operation on the task's baselines and 21.9 us per walked gate at the label-bit cap of 20, so the operation cap of 1,000,000 (the gate-list grammar's own) takes about 37.3 s against a budget of 300 s; the cap that fits with 20% to spare is 6,441,162"
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
