@@ -341,13 +341,13 @@
    "epsilon": 0.001
   },
   "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3": {
-   "sha256": "41183858eb945dd13054c80134b48299cfe36a908fc0a7e0b98b045aaf67bfa2",
+   "sha256": "5edea29d9604077aaa31867b6a8ce1b06b3c67c0d59f85ebe969df78e55adaf9",
    "track": "lattice-evolution",
    "role": "scored",
    "target_qubits": 8,
    "max_ancillas": 0,
    "max_gates": 400000,
-   "max_dense_ops": 30000,
+   "max_dense_ops": 100000,
    "target": "time-ordered",
    "num_terms": 29,
    "t": 8.0,

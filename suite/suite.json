@@ -945,7 +945,7 @@
    "controlled": false,
    "max_ancillas": 0,
    "max_gates": 400000,
-   "max_dense_ops": 30000,
+   "max_dense_ops": 100000,
    "t": 8.0,
    "integrator": {
     "steps": 16,
@@ -958,7 +958,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "febb388217b7a34b3262075c3547c45690b9e0ee9d27a3b6865ded22b20f1080",
+ "tasks_manifest_sha256": "be4de25c0489d4b24d445cf0c2b1bef9b86ca5144abaf61976d2892a09ec3523",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",

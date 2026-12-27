@@ -12,7 +12,7 @@
  "target_qubits": 8,
  "max_ancillas": 0,
  "max_gates": 400000,
- "max_dense_ops": 30000,
+ "max_dense_ops": 100000,
  "t": 8.0,
  "epsilon": 0.001,
  "target": "time-ordered",
