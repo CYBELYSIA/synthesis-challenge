@@ -1129,6 +1129,7 @@ def _block_formula(certified, data):
 
 
 def cmd_new(args):
+    import check_added_blobs
     import check_authorship
 
     suite = verify.load_suite()
@@ -1182,6 +1183,24 @@ def cmd_new(args):
         env["provenance"]["agent_model"] = args.agent_model
     if args.agent_harness:
         env["provenance"]["agent_harness"] = args.agent_harness
+    if args.reference:
+        env["provenance"]["references"] = args.reference
+    note = ROOT / "notes" / f"{args.id}.md"
+    note_text = None
+    if args.note_file:
+        if note.exists() or note.is_symlink():
+            sys.exit(f"{note} already exists: drop --note-file, or move that file away first")
+        try:
+            raw = pathlib.Path(args.note_file).read_bytes()
+            note_text = raw.decode("utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            sys.exit(f"--note-file {args.note_file}: cannot read it as UTF-8 text ({exc})")
+        cap = check_added_blobs.MAX_NOTE_BYTES
+        if len(raw) > cap:
+            sys.exit(f"--note-file {args.note_file} is {len(raw)} bytes; a note may have at most {cap}")
+        if not note_text.strip():
+            sys.exit(f"--note-file {args.note_file} is empty")
+    warnings = [] if note_text is not None or note.exists() else [missing_note_warning(args.id)]
     problem = check_authorship.attribution_violation(env)
     if problem:
         if args.json:
@@ -1212,8 +1231,21 @@ def cmd_new(args):
         for name, text in texts.items():
             (d / name).write_text(text, encoding="ascii")
         (d / verify.ENVELOPE_FILE).write_text(env_text, encoding="utf-8")
+        if note_text is not None:
+            note.parent.mkdir(exist_ok=True)
+            note.write_text(note_text, encoding="utf-8")
         written = True
-    return _print_receipt(r, cmp=cmp, as_json=args.json, written=written, dry_run=bool(args.dry_run))
+    if not args.json:
+        for w in warnings:
+            print(f"warning: {w}", file=sys.stderr)
+    return _print_receipt(r, cmp=cmp, as_json=args.json, written=written, dry_run=bool(args.dry_run),
+                          warnings=warnings)
+
+
+def missing_note_warning(sid):
+    """The warning for an entry filed without notes/<id>.md."""
+    return (f"no notes/{sid}.md: the entry will have no write-up on the board. Write one (notes/TEMPLATE.md) and pass "
+            "it with --note-file, or add notes/<id>.md before you commit; the checks accept an entry without it")
 
 
 def _print_receipt(r, *, cmp=None, as_json=False, written=None, dry_run=False, warnings=None):
@@ -1380,7 +1412,32 @@ def cmd_preflight(args):
     with tempfile.TemporaryDirectory(prefix="synth-receipts-") as out:
         code |= subprocess.run([sys.executable, str(ROOT / "verify" / "verify_changed.py"), "--root", str(ROOT),
                                 "--base", base, "--out-dir", out]).returncode
+    for w in missing_notes(ROOT, base):
+        print(f"warning: {w}")
     return code
+
+
+def missing_notes(root, base):
+    """A warning for each non-baseline entry the branch adds against `base` without a committed notes/<id>.md.
+
+    A warning, never a failure: the checks accept an entry without a write-up."""
+    import check_authorship
+    found = check_authorship.added_submissions(base, root=str(root))
+    if found is None:
+        return []
+    out = []
+    for rel in found[0]:
+        sid = rel.split("/", 1)[1]
+        if _git_out(root, "cat-file", "-e", f"HEAD:notes/{sid}.md") is not None:
+            continue
+        try:
+            env = json.loads((pathlib.Path(root) / rel / verify.ENVELOPE_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            env = {}
+        if isinstance(env, dict) and env.get("baseline") is True:
+            continue
+        out.append(missing_note_warning(sid))
+    return out
 
 
 def _git_out(root, *args):
@@ -1641,6 +1698,13 @@ def main(argv=None):
     p.add_argument("--source-revision", default="unpublished")
     p.add_argument("--agent-model", help="the AI model that helped, if any")
     p.add_argument("--agent-harness", help="the AI tool that helped, if any")
+    p.add_argument("--reference", action="append", default=[], metavar="REF",
+                   help="a work the entry builds on, written to provenance.references: an arXiv id "
+                        "(arXiv:2209.03478), a DOI (doi:10.1073/pnas.1801723115) or a key of refs.bib; repeat "
+                        "for each")
+    p.add_argument("--note-file", metavar="PATH",
+                   help="a Markdown write-up to copy into notes/<id>.md (at most 32 KiB); without one, and with no "
+                        "notes/<id>.md, the command warns")
     p.add_argument("--dry-run", action="store_true", help="verify and compare against the frontier without writing")
     p.add_argument("--json", action="store_true", help="output machine-readable JSON")
     p.set_defaults(fn=cmd_new)
