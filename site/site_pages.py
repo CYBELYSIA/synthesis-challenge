@@ -1660,7 +1660,10 @@ def family_page(board, fid):
     # Who leads at each scored size, on the family's first ranked axis; a draft takes no entries.
     open_ = family["status"] != "draft"
     tops = {n: leader(fb, n) for n in sizes if scored[n]} if open_ else {}
-    if open_:
+    if open_ and not any(tops.values()):  # only baselines: the chip once, and no column of them
+        P.append(f"<p>{OPEN_CHIP}</p>")
+        open_ = False
+    elif open_:
         P.append(f"<p>The leader at a scored size is the submitted entry with the lowest {frontier.AXIS_NAME[axes[0]]} there, "
                  "the first merged on a tie; baselines lead nothing.</p>")
 

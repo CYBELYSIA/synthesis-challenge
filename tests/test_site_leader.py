@@ -124,8 +124,8 @@ def test_a_family_names_its_leader_at_each_scored_size(built):  # noqa: F811
     assert f"Leader at {top} qubits: <a href=\"https://github.com/big\">@big</a>" in card
     assert [(x["size"], x["submission_id"]) for x in site_exports.leaders(board)] == [
         (n, site_pages.leader(fb, n)["id"]) for n in scored]
-    # With only its baselines, each scored size shows the chip.
+    # With only its baselines, the chip shows once and there is no leader column.
     empty = {**fb, "submissions": [], "frontier": []}
-    page = site_pages.family_page({**board, "families": {fid: empty}}, fid)
-    assert page.split("<h3>Members</h3>")[1].split("</table>")[0].count(site_pages.OPEN_CHIP) == sum(
-        1 for m in fb["family"]["members"] if m["scored"])
+    members = site_pages.family_page({**board, "families": {fid: empty}}, fid).split("<h3>Members</h3>")[1].split("</table>")[0]
+    assert members.count(site_pages.OPEN_CHIP) == 1 and "Leader" not in members
+    assert site_pages.OPEN_CHIP in _card(site_pages.home_page({**board, "families": {fid: empty}}), fid)
