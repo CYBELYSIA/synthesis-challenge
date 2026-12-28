@@ -19,7 +19,8 @@ jobs:
   reverify:
     if: github.repository == 'unitaryfoundation/synthesis-challenge'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 60 minutes for every entry, and 100 more for the heavy ones (FeMoco: about 20 minutes each), one at a time.
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,13 +28,37 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      # The files kept outside git (verify/blobs.py), cached by the hash of their pins, so a pinned file is
+      # downloaded from the data release once and checked against its SHA-256 every time it is read.
+      # A change of pins restores the last cache (restore-keys) and downloads only the files it lacks.
+      - name: cache the pinned blobs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/synthesis-challenge/blobs
+          key: blobs-${{ hashFiles('suite/blobs.json') }}
+          restore-keys: blobs-
       - run: uv sync --frozen --no-dev
+      # Every file pinned in suite/blobs.json, downloaded afresh from the data release (not from the cache) and
+      # checked against its size and SHA-256, so a deleted or replaced asset fails here loudly.
+      - name: re-fetch every pinned blob
+        run: uv run --frozen --no-dev python verify/blobs.py check
+      # One worker per core of the runner, each with one BLAS thread, as the board builds.
       - name: verify every submission
         run: |
-          uv run --frozen --no-dev python verify/verify_changed.py --root . --all \
+          uv run --frozen --no-dev python verify/verify_changed.py --root . --all --jobs 4 \
+            --out-dir "$RUNNER_TEMP/receipts"
+      # The entries of the tasks suite.json marks heavy_check, which the step above leaves out, one at a time: two at
+      # once would need 13 GB of the runner's 16.
+      - name: verify every heavy submission
+        if: always()
+        timeout-minutes: 100
+        run: |
+          uv run --frozen --no-dev python verify/verify_changed.py --root . --all --heavy only \
             --out-dir "$RUNNER_TEMP/receipts"
       # The board's receipt memo, read only: every receipt it would serve now must equal the one just
-      # computed, verify_seconds aside (site/board_memo.py). The memo is never saved from here.
+      # computed, verify_seconds aside and the float figures of each error block within
+      # board_memo.FLOAT_TOL, since another processor can change their last bits (site/board_memo.py).
+      # The memo is never saved from here.
       - name: restore the board receipt memo
         if: always()
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

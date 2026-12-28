@@ -1921,6 +1921,19 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
         rec = env["recipe"]
         suite = verify.load_suite()
         accepted_versions = verify.accepted_suite_versions(suite)
+        if rec.get("check") == "block-encoding":  # the block-encoding track's own builders
+            import be_baselines
+            task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+            if task["system_qubits"] > be_baselines.HEAVY_QUBITS and not ids:  # minutes to write: rebuild it by id
+                print(f"{d.name}: skipped, {task['system_qubits']} system qubits", flush=True)
+                continue
+            raw = verify.read_entry_circuit(d, (d / verify.ENVELOPE_FILE).read_bytes())  # or the artifact by hash
+            if isinstance(raw, str):
+                raise SystemExit(f"{d.name}: {raw}")
+            got = be_baselines.reproduces(task, rec, raw.decode("ascii"))
+            print(f"{d.name}: {got or 'DIFFERS'}", flush=True)
+            bad += [] if got else [d.name]
+            continue
         if "mixed_from" in rec and skip_mixed:
             continue
         if "mixed_from" in rec:

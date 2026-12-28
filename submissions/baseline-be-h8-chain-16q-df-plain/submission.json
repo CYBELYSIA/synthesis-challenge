@@ -1,0 +1,48 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "block-encoding",
+ "task_ids": [
+  "block-encoding.h8-chain-sto3g-16q-delta1e-2@0.16.0"
+ ],
+ "submission_id": "baseline-be-h8-chain-16q-df-plain",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "double factorization, squares expanded, whole basis rotated by phase-gradient adders, without measurement",
+  "tags": [
+   "double-factorization",
+   "qrom-lookup"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/be_baselines.py",
+  "check": "block-encoding",
+  "kind": "df-plain",
+  "coin_bits": 9,
+  "angle_bits": 16,
+  "pg_delta": 1e-06,
+  "alpha": 27.405706270095926
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "27a3e0001def0ad51688e81ae68599c6e3fee31f633e1ed14b96b499243cdfb6",
+  "size": 2142628,
+  "blob": true
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "70b6293df626152f15a53235b072cf85294969c8",
+  "references": [
+   "vonburg2021quantum",
+   "lee2021even",
+   "babbush2018encoding",
+   "low2019hamiltonian"
+  ]
+ },
+ "training_regime": "general"
+}

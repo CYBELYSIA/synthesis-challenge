@@ -99,9 +99,9 @@ T-count and T-depth (the per-qubit rule of verify.count_resources) stand in the
 layout for a term's word, and a placement shares its ancillas' qubits too.
 
 Stdlib only, but for the patch norm and the blocks, which import numpy (a
-dependency of the verifier already) when an entry needs them, and hold numpy's
-OpenBLAS to one thread while they run. Their eigenvalues come from LAPACK in
-floating point and are turned into proven upper bounds by an a posteriori check
+dependency of the verifier already) when an entry needs them, and hold every
+OpenBLAS to one thread while they run (verify/blas_threads.py). Their
+eigenvalues come from LAPACK in floating point and are turned into proven upper bounds by an a posteriori check
 (_window_norm, local_blocks), so the bound still assumes nothing of LAPACK's
 accuracy, only round-to-nearest arithmetic in the products that check it.
 """
@@ -109,6 +109,7 @@ accuracy, only round-to-nearest arithmetic in the products that check it.
 import math
 import re
 
+import blas_threads
 import mixtures
 
 MAGIC = "synthesis-formula 1"
@@ -655,50 +656,7 @@ def _round_up(v):
     return math.ldexp(math.ceil(m * 2.0 ** PATCH_GRID_BITS), e - PATCH_GRID_BITS)
 
 
-class _OneThread:
-    """numpy's OpenBLAS held to one thread, where it can be found, and restored after.
-
-    The bound does not depend on it, since every window's norm is proven from what was computed, but the last bits
-    of what LAPACK computes depend on the threads; with one thread a run does not depend on the runner's cores.
-    """
-
-    _lib = None
-
-    @classmethod
-    def _find(cls):
-        if cls._lib is None:
-            import ctypes
-            cls._lib = False
-            try:
-                with open("/proc/self/maps") as maps:
-                    paths = sorted({line.split()[-1] for line in maps if "openblas" in line.lower() and "/" in line})
-            except OSError:
-                paths = []
-            for path in paths:
-                try:
-                    lib = ctypes.CDLL(path)
-                except OSError:
-                    continue
-                for prefix, suffix in (("scipy_", "64_"), ("scipy_", ""), ("", "64_"), ("", "")):
-                    get = getattr(lib, f"{prefix}openblas_get_num_threads{suffix}", None)
-                    put = getattr(lib, f"{prefix}openblas_set_num_threads{suffix}", None)
-                    if get is not None and put is not None:
-                        cls._lib = (get, put)
-                        return cls._lib
-        return cls._lib
-
-    def __enter__(self):
-        import numpy  # noqa: F401  (loads OpenBLAS, so that it can be found)
-        found = self._find()
-        self.saved = None
-        if found:
-            self.saved = found[0]()
-            found[1](1)
-        return self
-
-    def __exit__(self, *exc):
-        if self.saved is not None:
-            self._find()[1](self.saved)
+_OneThread = blas_threads.OneThread  # every OpenBLAS held to one thread while it runs (verify/blas_threads.py)
 
 
 def _window_matrix(np, strings, qubits):

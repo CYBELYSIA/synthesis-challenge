@@ -1,0 +1,23 @@
+# uv run --frozen --group dev python spikes/su2_3x3x3.py census
+SU(2) 3x3x3: 28 qubits (formula (14) at n = nx: 28), 15249 terms (81 diagonal), largest imaginary part dropped 0.0e+00, lambda_1 1227.9572, lambda_1 t at t = 0.4: 491.1829, weights {1: 41, 2: 127, 3: 362, 4: 795, 5: 1272, 6: 1861, 7: 2307, 8: 2368, 9: 2264, 10: 1776, 11: 1198, 12: 580, 13: 212, 14: 82, 15: 4}, 0.2 s, peak 77 MB
+Z2 4x4x2 periodic: 96 qubits, 320 terms, weights {1: 192, 4: 96, 6: 32}, lambda_1 t 220.16, groups of [128, 192]
+# uv run --frozen --group dev python spikes/su2_3x3x3.py work
+SU(2) 3x3x3: 28 qubits, 15249 terms, lambda_1 t 491.1829, grouping gauge, cap 60,000,000
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 2 middle 1 perm None expansion 2: over 60,000,000 units after 127 s
+  (127 s)
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 2 middle 1 perm None expansion 4: over 60,000,000 units after 129 s
+  (129 s)
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 4 middle 1 perm None expansion 2: over 60,000,000 units after 119 s
+  (120 s)
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 4 middle 1 perm None expansion 4: over 60,000,000 units after 121 s
+  (122 s)
+# uv run --frozen --group dev python spikes/su2_3x3x3.py work --grouping greedy
+SU(2) 3x3x3: 28 qubits, 15249 terms, lambda_1 t 491.1829, grouping greedy, cap 60,000,000
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 2 middle 1 perm None expansion 2: over 60,000,000 units after 169 s
+  (170 s)
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 2 middle 1 perm None expansion 4: over 60,000,000 units after 194 s
+  (194 s)
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 4 middle 1 perm None expansion 2: over 60,000,000 units after 181 s
+  (181 s)
+lattice-evolution.su2-hyperhoneycomb-3x3x3-28q-t0.4-eps1e-3 4 middle 1 perm None expansion 4: over 60,000,000 units after 174 s
+  (174 s)

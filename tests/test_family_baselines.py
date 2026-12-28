@@ -16,7 +16,10 @@ import verify  # noqa: E402
 from hamiltonian import hamiltonian_matrix  # noqa: E402
 
 SUITE = verify.load_suite()
-COMMITTED = sorted(d for d in (ROOT / "submissions").glob("baseline-*/") if not (d / verify.CIRCUIT_FILE).exists())
+# A family baseline has one circuit file per member and no circuit.txt; an entry that gives its artifact by hash
+# (FeMoco, a heavy task verified by its own CI job) has neither, and is not one.
+COMMITTED = sorted(d for d in (ROOT / "submissions").glob("baseline-*/") if not (d / verify.CIRCUIT_FILE).exists()
+                   and verify.layout.blob_artifact((d / verify.ENVELOPE_FILE).read_bytes()) is None)
 FID = "lattice-evolution.hubbard-chain-t0.97-eps1e-3"
 
 
