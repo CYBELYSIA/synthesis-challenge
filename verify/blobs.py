@@ -43,6 +43,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 
 import envelope_schema
 
@@ -50,8 +51,14 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BLOBS_FILE = ROOT / "suite" / "blobs.json"
 SCHEMA_NAME = "blobs.schema.json"
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
+TAG_RE = re.compile(r"[A-Za-z0-9._-]+")
+# A contributor hosts a large artifact as a GitHub release asset on their own public repository or fork.
+GITHUB_RELEASE_PATH_RE = re.compile(
+    r"/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+"
+)
 # The file extension of each format: an asset is named <sha256><ext>.
 FORMATS = {"npz": ".npz", "json": ".json", "text": ".txt"}
+ENCODINGS = ("identity", "gzip")
 ROLES = ("task-data", "artifact")
 # github.com serves .../releases/download/<tag>/<asset> as a redirect to a signed URL on the release-asset host:
 # release-assets.githubusercontent.com today (checked 2026-12-28), objects.githubusercontent.com before it.
@@ -62,6 +69,7 @@ RELEASE_URL = "https://github.com/{repository}/releases/download/{tag}/{name}"
 # The largest file a pin may declare, and the most an .npz may unpack to.
 MAX_BLOB_BYTES = 512 * 1024 * 1024
 MAX_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024
+DEFAULT_UNCOMPRESSED_CAP = 16 * 1024 * 1024
 # When to start a new release, or think again about the store (issue #484): GitHub refuses the 1,001st asset of a
 # release, and has no cap on the bytes of one; 2 GB is where a second copy and a budget become worth deciding.
 WARN_ASSETS = 500
@@ -169,6 +177,117 @@ def _url_problem(url):
     return None
 
 
+def default_release(path=None):
+    """The top-level `release` dict ({repository, tag}) from suite/blobs.json (or `path`)."""
+    path = pathlib.Path(path or BLOBS_FILE)
+    load_pins(path)
+    return json.loads(path.read_bytes())["release"]
+
+
+def github_release_url_problem(url):
+    """None if `url` is a public GitHub release asset URL, else why not."""
+    if not isinstance(url, str) or not url:
+        return "must be a non-empty HTTPS URL of a GitHub release asset"
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https":
+        return f"must use https, not {parts.scheme!r}"
+    if parts.hostname != "github.com" or parts.username or parts.password:
+        return f"must be on github.com without credentials, not {parts.hostname!r}"
+    if parts.query or parts.fragment:
+        return "must not include a query string or fragment"
+    if not GITHUB_RELEASE_PATH_RE.fullmatch(parts.path):
+        return "must have the form https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>"
+    return None
+
+
+def decompress_gzip(data, expected_size, max_size=DEFAULT_UNCOMPRESSED_CAP):
+    """Decompress gzip `data`, refusing streams over min(expected_size, max_size), truncated, or with trailing bytes."""
+    cap = min(expected_size, max_size)
+    dec = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    out = bytearray()
+    pos = 0
+    while pos < len(data):
+        chunk = data[pos : pos + CHUNK]
+        pos += len(chunk)
+        remaining = cap - len(out) + 1
+        try:
+            piece = dec.decompress(chunk, remaining)
+        except zlib.error as e:
+            raise ValueError(f"artifact gzip stream is invalid ({e})") from None
+        out.extend(piece)
+        if len(out) > cap or dec.unconsumed_tail:
+            raise ValueError(f"decompressed artifact exceeds {cap:,}-byte cap")
+    try:
+        tail = dec.flush(cap - len(out) + 1)
+    except zlib.error as e:
+        raise ValueError(f"artifact gzip stream is invalid ({e})") from None
+    out.extend(tail)
+    if len(out) > cap:
+        raise ValueError(f"decompressed artifact exceeds {cap:,}-byte cap")
+    if not dec.eof:
+        raise ValueError("artifact gzip stream is truncated")
+    if dec.unused_data:
+        raise ValueError("artifact gzip stream has trailing data after the member")
+    if len(out) != expected_size:
+        raise ValueError(f"decompressed artifact is {len(out):,} bytes, not the declared {expected_size:,}")
+    return bytes(out)
+
+
+def artifact_pin(art, release, *, max_uncompressed=DEFAULT_UNCOMPRESSED_CAP):
+    """Validate a contributor's `"blob": true` artifact dict; return `(entry, upstream_url)`.
+
+    Raises ValueError with a clear rejection message if any field is invalid.
+    `entry` carries the download pin (compressed when encoding == "gzip") pointing at this repository's mirror
+    release, alongside `uncompressed_sha256` and `uncompressed_size` for identity and decompression verification.
+    """
+    if not isinstance(art, dict):
+        raise ValueError("artifact must be an object")
+    sha = art.get("sha256")
+    size = art.get("size")
+    if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
+        raise ValueError("artifact.sha256 must be 64 lowercase hexadecimal digits")
+    if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+        raise ValueError("artifact.size must be a positive integer")
+    if size > max_uncompressed:
+        raise ValueError(f"artifact.size {size:,} is over the {max_uncompressed:,}-byte cap of a circuit file")
+    upstream = art.get("url")
+    why = github_release_url_problem(upstream)
+    if why:
+        raise ValueError(f"artifact.url {why}")
+    tag = art.get("tag", release["tag"])
+    if not isinstance(tag, str) or not TAG_RE.fullmatch(tag):
+        raise ValueError("artifact.tag must match ^[A-Za-z0-9._-]+$")
+    encoding = art.get("encoding", "identity")
+    if encoding not in ENCODINGS:
+        raise ValueError(f"artifact.encoding must be one of {list(ENCODINGS)}, not {encoding!r}")
+    if encoding == "gzip":
+        dl_sha = art.get("compressed_sha256")
+        dl_size = art.get("compressed_size")
+        if not isinstance(dl_sha, str) or not SHA256_RE.fullmatch(dl_sha):
+            raise ValueError("artifact.compressed_sha256 is required for gzip encoding and must be 64 lowercase hex digits")
+        if isinstance(dl_size, bool) or not isinstance(dl_size, int) or not 0 < dl_size <= MAX_BLOB_BYTES:
+            raise ValueError(f"artifact.compressed_size must be an integer between 1 and {MAX_BLOB_BYTES:,}")
+        name = f"{dl_sha}.txt.gz"
+    else:
+        if "compressed_sha256" in art or "compressed_size" in art:
+            raise ValueError("artifact.compressed_sha256 and compressed_size are only allowed when encoding is 'gzip'")
+        dl_sha, dl_size = sha, size
+        name = f"{sha}.txt"
+    entry = {
+        "sha256": dl_sha,
+        "size": dl_size,
+        "name": name,
+        "format": "text",
+        "role": "artifact",
+        "tag": tag,
+        "url": RELEASE_URL.format(repository=release["repository"], tag=tag, name=name),
+        "encoding": encoding,
+        "uncompressed_sha256": sha,
+        "uncompressed_size": size,
+    }
+    return entry, upstream
+
+
 def pin(sha256, pins=None, *, role=None):
     """The pin of `sha256`, or BlobError if suite/blobs.json does not list it (with that role, if given)."""
     if not isinstance(sha256, str) or not SHA256_RE.fullmatch(sha256):
@@ -224,47 +343,120 @@ def _how_to_fetch(entry, path):
             f"to {path} (set {CACHE_ENV} to use another cache directory).")
 
 
-def _download(entry, path):
-    """Stream the pinned URL into `path`'s directory and rename it into place once it matches the pin."""
-    why = _url_problem(entry["url"])
-    if why:
-        raise BlobError(f"the blob {entry['sha256']} {why}")
+def _download(entry, path, *, fallback_url=None):
+    """Stream the pinned URL into `path`'s directory and rename it into place once it matches the pin.
+
+    When `fallback_url` is given (e.g. a contributor's GitHub release asset during PR verification before
+    mirror-before-merge), an HTTP 404 on the mirror URL falls back to `fallback_url`.
+    """
+    urls = [entry["url"]]
+    if fallback_url is not None and fallback_url != entry["url"]:
+        urls.append(fallback_url)
+    for url in urls:
+        why = _url_problem(url)
+        if why:
+            raise BlobError(f"the blob {entry['sha256']} {why}")
     if os.environ.get(OFFLINE_ENV):
         raise BlobError(f"the blob {entry['name']} ({entry['size']:,} bytes) is not in the cache at {path}, and "
                         f"{OFFLINE_ENV} is set, so it is not downloaded. " + _how_to_fetch(entry, path))
     path.parent.mkdir(parents=True, exist_ok=True)
     opener = urllib.request.build_opener(_CheckedRedirects)
-    request = urllib.request.Request(entry["url"], headers={"User-Agent": "synthesis-challenge-blobs"})
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{entry['sha256'][:16]}.", suffix=".part")
-    try:
-        h, total = hashlib.sha256(), 0
-        with os.fdopen(fd, "wb") as out, opener.open(request, timeout=TIMEOUT_SECONDS) as resp:
-            length = resp.headers.get("Content-Length")
-            if length is not None and length.isdigit() and int(length) > entry["size"]:
-                raise BlobError(f"{entry['url']} serves {int(length):,} bytes, over the pinned {entry['size']:,}")
-            while chunk := resp.read(CHUNK):
-                total += len(chunk)
-                if total > entry["size"]:
-                    raise BlobError(f"{entry['url']} serves more than the pinned {entry['size']:,} bytes; refused")
-                h.update(chunk)
-                out.write(chunk)
-        if total != entry["size"]:
-            raise BlobError(f"{entry['url']} served {total:,} bytes, not the pinned {entry['size']:,}")
-        if h.hexdigest() != entry["sha256"]:
-            raise BlobError(f"{entry['url']} served a file whose SHA-256 is {h.hexdigest()}, not the pinned "
-                            f"{entry['sha256']}; refused")
-        os.chmod(tmp, 0o444)
-        os.replace(tmp, path)
-    except (urllib.error.URLError, socket.timeout, ConnectionError, OSError) as e:
-        if isinstance(e, urllib.error.HTTPError):
+    last_error = None
+    for idx, url in enumerate(urls):
+        request = urllib.request.Request(url, headers={"User-Agent": "synthesis-challenge-blobs"})
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{entry['sha256'][:16]}.", suffix=".part")
+        try:
+            h, total = hashlib.sha256(), 0
+            with os.fdopen(fd, "wb") as out, opener.open(request, timeout=TIMEOUT_SECONDS) as resp:
+                length = resp.headers.get("Content-Length")
+                if length is not None and length.isdigit() and int(length) > entry["size"]:
+                    raise BlobError(f"{url} serves {int(length):,} bytes, over the pinned {entry['size']:,}")
+                while chunk := resp.read(CHUNK):
+                    total += len(chunk)
+                    if total > entry["size"]:
+                        raise BlobError(f"{url} serves more than the pinned {entry['size']:,} bytes; refused")
+                    h.update(chunk)
+                    out.write(chunk)
+            if total != entry["size"]:
+                raise BlobError(f"{url} served {total:,} bytes, not the pinned {entry['size']:,}")
+            if h.hexdigest() != entry["sha256"]:
+                raise BlobError(f"{url} served a file whose SHA-256 is {h.hexdigest()}, not the pinned "
+                                f"{entry['sha256']}; refused")
+            os.chmod(tmp, 0o444)
+            os.replace(tmp, path)
+            return
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and idx + 1 < len(urls):
+                last_error = e
+                continue
             detail = f"HTTP {e.code} {e.reason}"
-        else:
+            raise BlobError(f"the blob {entry['name']} ({entry['size']:,} bytes) is not in the cache at {path}, and "
+                            f"{url} could not be downloaded ({detail}). " + _how_to_fetch(entry, path)) from None
+        except (urllib.error.URLError, socket.timeout, ConnectionError, OSError) as e:
             detail = getattr(e, "reason", None) or e
-        raise BlobError(f"the blob {entry['name']} ({entry['size']:,} bytes) is not in the cache at {path}, and "
-                        f"{entry['url']} could not be downloaded ({detail}). " + _how_to_fetch(entry, path)) from None
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+            raise BlobError(f"the blob {entry['name']} ({entry['size']:,} bytes) is not in the cache at {path}, and "
+                            f"{url} could not be downloaded ({detail}). " + _how_to_fetch(entry, path)) from None
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
+    raise BlobError(f"the blob {entry['name']} could not be downloaded ({last_error})")
+
+
+def fetch_artifact(entry, *, upstream_url=None, cache=None):
+    """A local path to a validated artifact entry (from cache, mirror URL, or optional upstream_url fallback)."""
+    path = pathlib.Path(cache or cache_dir()) / entry["name"]
+    if not _cached(path, entry):
+        _download(entry, path, fallback_url=upstream_url)
+        if not _cached(path, entry):
+            raise BlobError(f"{path} vanished or changed right after it was fetched")
+    return path
+
+
+def read_artifact_bytes(entry, *, upstream_url=None, cache=None, max_uncompressed=DEFAULT_UNCOMPRESSED_CAP):
+    """The verified uncompressed bytes of a validated contributor artifact entry.
+
+    Storage/network faults raise BlobError; invalid gzip or uncompressed size/SHA-256 mismatch raises ValueError.
+    """
+    data = fetch_artifact(entry, upstream_url=upstream_url, cache=cache).read_bytes()
+    if len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        raise BlobError(f"the cached copy of {entry['sha256']} changed while it was read")
+    if entry.get("encoding") == "gzip":
+        data = decompress_gzip(data, entry["uncompressed_size"], max_uncompressed)
+    if len(data) != entry["uncompressed_size"] or hashlib.sha256(data).hexdigest() != entry["uncompressed_sha256"]:
+        raise ValueError(
+            f"uncompressed artifact does not match declared sha256 {entry['uncompressed_sha256']} "
+            f"and size {entry['uncompressed_size']:,}"
+        )
+    return data
+
+
+def load_submission_pins(submissions_dir, release, *, exclude_shas=()):
+    """({download_sha256: entry}, [(sub_id, error)]) for contributor `"blob": true` entries under `submissions_dir`.
+
+    Entries whose uncompressed `artifact.sha256` is in `exclude_shas` (already pinned in suite/blobs.json) are skipped.
+    """
+    submissions_dir = pathlib.Path(submissions_dir)
+    found, errors = {}, []
+    if not submissions_dir.is_dir():
+        return found, errors
+    for env_path in sorted(submissions_dir.glob("*/submission.json")):
+        sub_id = env_path.parent.name
+        try:
+            env = json.loads(env_path.read_bytes())
+        except (OSError, ValueError):
+            continue
+        art = env.get("artifact") if isinstance(env, dict) else None
+        if not (isinstance(art, dict) and art.get("blob") is True):
+            continue
+        if art.get("sha256") in exclude_shas:
+            continue
+        try:
+            entry, _ = artifact_pin(art, release)
+        except ValueError as e:
+            errors.append((sub_id, str(e)))
+            continue
+        found.setdefault(entry["sha256"], entry)
+    return found, errors
 
 
 def fetch(sha256, pins=None, *, role=None, cache=None):
@@ -329,9 +521,10 @@ def load(sha256, pins=None, *, role=None, cache=None):
     return data
 
 
-def check_all(pins=None):
+def check_all(pins=None, *, extra_entries=None):
     """Download every pinned file afresh, into a throwaway directory, and check it. A list of failures."""
     pins = load_pins() if pins is None else pins
+    extra_entries = extra_entries or {}
     failures = []
     with tempfile.TemporaryDirectory(prefix="blobs-check-") as tmp:
         for sha in sorted(pins):
@@ -339,6 +532,14 @@ def check_all(pins=None):
                 fetch(sha, pins, cache=tmp)
                 print(f"ok    {pins[sha]['name']} ({pins[sha]['size']:,} bytes) from {pins[sha]['url']}", flush=True)
             except BlobError as e:
+                failures.append(f"{sha}: {e}")
+                print(f"FAIL  {sha}: {e}", flush=True)
+        for sha in sorted(extra_entries):
+            entry = extra_entries[sha]
+            try:
+                read_artifact_bytes(entry, upstream_url=None, cache=tmp)
+                print(f"ok    {entry['name']} ({entry['size']:,} bytes) from {entry['url']}", flush=True)
+            except (BlobError, ValueError) as e:
                 failures.append(f"{sha}: {e}")
                 print(f"FAIL  {sha}: {e}", flush=True)
     return failures
@@ -349,6 +550,8 @@ def main(argv=None):
     ap.add_argument("command", choices=("list", "fetch", "check"))
     ap.add_argument("sha256", nargs="*")
     ap.add_argument("--pins", default=None, help="the pin file (default suite/blobs.json)")
+    ap.add_argument("--submissions", default=None,
+                    help="with check: also verify mirrored contributor 'blob': true entries under this directory")
     args = ap.parse_args(argv)
     try:
         pins = load_pins(args.pins)
@@ -363,8 +566,16 @@ def main(argv=None):
             for sha in args.sha256 or sorted(pins):
                 print(fetch(sha, pins))
             return 0
-        failures = check_all(pins)
-        print(f"{len(pins) - len(failures)} of {len(pins)} pinned blob(s) fetched and matched their pins")
+        extra, sub_errors = {}, []
+        if args.submissions:
+            release = default_release(args.pins)
+            extra, sub_errors = load_submission_pins(args.submissions, release, exclude_shas=pins)
+        failures = [f"{sub_id}: {msg}" for sub_id, msg in sub_errors]
+        for sub_id, msg in sub_errors:
+            print(f"FAIL  {sub_id}: {msg}", flush=True)
+        failures += check_all(pins, extra_entries=extra)
+        total = len(pins) + len(extra) + len(sub_errors)
+        print(f"{total - len(failures)} of {total} pinned blob(s) fetched and matched their pins")
         _report_usage(args.pins)
         return 1 if failures else 0
     except BlobError as e:

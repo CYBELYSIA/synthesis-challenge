@@ -21,7 +21,7 @@ a deletion, never do):
   2. No file contains a NUL byte or is not valid UTF-8.
   3. No file is larger than its cap, unless its path matches an ``--allow``
      glob: ``--circuit-max-bytes`` (default MAX_CIRCUIT_BYTES, the in-git cap
-     for a circuit, MAX_GIT_CIRCUIT_BYTES, 4 MB) for a circuit file in ``submissions/<id>/``,
+     for a circuit, MAX_GIT_CIRCUIT_BYTES, 2 MB) for a circuit file in ``submissions/<id>/``,
      ``--envelope-max-bytes``
      (default MAX_ENVELOPE_BYTES, the verifier's cap) for
      ``submissions/<id>/submission.json``, and ``--max-bytes`` (default
@@ -43,17 +43,16 @@ Renames are not detected (``--no-renames``): a renamed file is an added file.
 The default cap is set from the tree: the largest other file (uv.lock) is
 0.38 MB, so 2 MB leaves room for anything else a PR legitimately adds.
 
-A committed circuit takes at most 4 MB (MAX_GIT_CIRCUIT_BYTES, issue #484), until
-contributors can give a large file by hash (step 4 of #484); it then returns to
-the 2 MB of any other file. This is how much one entry may add to git, not what
+A committed circuit takes at most 2 MB (MAX_GIT_CIRCUIT_BYTES, issue #484),
+matching MAX_BLOB_BYTES. This is how much one entry may add to git, not what
 the verifier takes: the verifier keeps its own
 caps per kind, 8 MiB for a gate list or formula (layout.MAX_CIRCUIT_BYTES) and
 16 MiB for a block-encoding recipe (verify/be_recipe.py). A larger circuit is
-given by hash instead: its envelope names the artifact's SHA-256, the file sits
-in the `data` release, and the entry commits submission.json alone
-(verify/blobs.py). The largest circuit on main when the cap came in was a
-formula of 2.17 MB (a baseline of a -mixed task), under 4 MB but over 2 MB; a
-file already on main is never refused, since it adds nothing.
+given by hash instead: its envelope names the artifact's SHA-256 and GitHub
+release asset URL (optionally gzip-compressed), and the entry commits
+submission.json alone (verify/blobs.py). The largest circuit on main when the
+cap came in was a formula of 2.17 MB (a baseline of a -mixed task); a file
+already on main is never refused, since it adds nothing.
 
 The per-PR budget of 5 MB is set from the history of main (issue #484): of the
 268 commits on its first-parent line up to #482, half grew git by under 30 KB,
@@ -83,9 +82,8 @@ MAX_BLOB_BYTES = 2_000_000
 MAX_ADDED_BYTES = 5_000_000
 # The in-git cap of a circuit file, apart from the verifier's caps per kind (8 MiB for a gate list, layout.py; 16 MiB
 # for a block-encoding recipe, be_recipe.py): a larger circuit is given by hash (verify/blobs.py, issue #484).
-# 4 MB until contributors can give a large file by hash (step 4 of #484), then back to the 2 MB of MAX_BLOB_BYTES.
 # Mirrored in verify/check_pre_commit.py.
-MAX_GIT_CIRCUIT_BYTES = 4_000_000
+MAX_GIT_CIRCUIT_BYTES = MAX_BLOB_BYTES
 MAX_CIRCUIT_BYTES = MAX_GIT_CIRCUIT_BYTES
 # Keep in sync with verify/verify.py::MAX_ENVELOPE_BYTES.
 # This script runs before any environment is installed, so it does not import verify.py.
@@ -292,7 +290,7 @@ def audit(
         cap, what = size_cap(rel, max_bytes, circuit_max_bytes, envelope_max_bytes)
         if size > cap and not allowed and size > old_sizes.get(rel, 0):
             hint = ("; a larger circuit is given by hash, its file kept in the data release (SUBMIT.md, "
-                    "\"A circuit over 4 MB is given by hash\")" if layout.is_circuit(what) else "")
+                    "\"A circuit over 2 MB is given by hash\")" if layout.is_circuit(what) else "")
             problems.append((rel, f"{size:,} bytes, over the {cap:,}-byte cap for a {what}{hint}"))
             continue
         why = content_problem(full)

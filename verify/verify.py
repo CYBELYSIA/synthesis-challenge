@@ -1529,15 +1529,19 @@ def _environment():
     }
 
 
-def read_entry_circuit(path, raw_env: bytes):
+def read_entry_circuit(path, raw_env: bytes, *, allow_upstream: bool = False):
     """The circuit bytes of a single-task entry, or a rejection reason (str).
 
     They are its circuit.txt, or, when submission.json gives the artifact by hash ({"kind": ..., "path":
-    "circuit.txt", "sha256": ..., "size": ..., "blob": true}, see layout.blob_artifact), the file suite/blobs.json pins
-    under that hash as an artifact, fetched from the `data` release by verify/blobs.py. Such an entry commits
-    submission.json alone. For now only a maintainer can upload and pin such a file (issue #484, step 1): one
-    suite/blobs.json does not list is refused. A pinned file that cannot be fetched raises blobs.BlobError, a fault of
-    the store rather than of the entry.
+    "circuit.txt", "sha256": ..., "size": ..., "blob": true, ...}, see layout.blob_artifact):
+      1. if `sha256` is pinned in suite/blobs.json as an artifact (task baselines), fetch that pinned file;
+      2. otherwise validate the contributor envelope's artifact fields (`url` on github.com releases, optional
+         `encoding: "gzip"` with `compressed_sha256`/`compressed_size`, optional `tag`) and read mirror-first from this
+         repository's release. Only when `allow_upstream=True` (PR checks before mirror-before-merge) may a 404 on the
+         mirror fall back to the contributor's `artifact.url`.
+
+    Such an entry commits submission.json alone. A missing or failing store asset raises blobs.BlobError, a fault of
+    the store rather than of the entry; malformed envelope fields or bad gzip/hash mismatch return a rejection string.
     """
     path = pathlib.Path(path)
     art = layout.blob_artifact(raw_env)
@@ -1549,17 +1553,33 @@ def read_entry_circuit(path, raw_env: bytes):
     sha, size = art.get("sha256"), art.get("size")
     pins = blob_pins()
     pin = pins.get(sha) if isinstance(sha, str) else None
-    if pin is None or pin["role"] != "artifact":
-        return (f"artifact.sha256 {sha!r} is not listed in suite/blobs.json as an artifact; an artifact given by hash "
-                "must be a file a maintainer has uploaded to the data release and pinned (issue #484)")
-    if pin["format"] != "text":
-        return f"the artifact {sha} is pinned in format {pin['format']!r}; a circuit file is text"
-    if isinstance(size, bool) or size != pin["size"]:
-        return f"artifact.size must be {pin['size']}, the size suite/blobs.json pins for {sha}"
-    # The larger cap, a block-encoding recipe's; parse_circuit_text then holds a gate list to MAX_CIRCUIT_BYTES.
-    if pin["size"] > MAX_RECIPE_BYTES:
-        return f"the artifact {sha} is {pin['size']} bytes, over the {MAX_RECIPE_BYTES}-byte cap of a circuit file"
-    return blobs.read_bytes(sha, pins, role="artifact")
+    if pin is not None:
+        if pin["role"] != "artifact":
+            return f"the blob {sha} is pinned as {pin['role']!r}, not 'artifact'"
+        if pin["format"] != "text":
+            return f"the artifact {sha} is pinned in format {pin['format']!r}; a circuit file is text"
+        if isinstance(size, bool) or size != pin["size"]:
+            return f"artifact.size must be {pin['size']}, the size suite/blobs.json pins for {sha}"
+        # The larger cap, a block-encoding recipe's; parse_circuit_text then holds a gate list to MAX_CIRCUIT_BYTES.
+        if pin["size"] > MAX_RECIPE_BYTES:
+            return f"the artifact {sha} is {pin['size']} bytes, over the {MAX_RECIPE_BYTES}-byte cap of a circuit file"
+        return blobs.read_bytes(sha, pins, role="artifact")
+    if "url" not in art:
+        return (f"artifact.sha256 {sha!r} is not listed in suite/blobs.json as an artifact; a contributor artifact "
+                "given by hash must include artifact.url pointing to a GitHub release asset (issue #484)")
+    release = blobs.default_release(SUITE_DIR / "blobs.json")
+    try:
+        entry, upstream = blobs.artifact_pin(art, release, max_uncompressed=MAX_RECIPE_BYTES)
+    except ValueError as e:
+        return str(e)
+    try:
+        return blobs.read_artifact_bytes(
+            entry,
+            upstream_url=upstream if allow_upstream else None,
+            max_uncompressed=MAX_RECIPE_BYTES,
+        )
+    except ValueError as e:
+        return str(e)
 
 
 @blas_threads.one_thread  # receipts do not depend on the cores (verify/blas_threads.py)
@@ -1585,7 +1605,7 @@ def verify_submission_dir(path, *, new_entry: bool = False):
         return _rejection(raw_env, t0, submission_id=sub_id)
     if is_family_envelope(raw_env):
         return _verify_family_dir(path, sub_id, parse_strict_json(raw_env), t0, new_entry)
-    raw = read_entry_circuit(path, raw_env)
+    raw = read_entry_circuit(path, raw_env, allow_upstream=new_entry)
     if isinstance(raw, str):
         return _rejection(raw, t0, submission_id=sub_id)
     artifact = sha256_bytes(raw)

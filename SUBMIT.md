@@ -175,7 +175,25 @@ uv run --frozen python cli/synth.py check-rz <task id> --gates rotations.json
 - `provenance` decides how the board marks your entry's source, which never affects its rank. A public web address with a full commit hash is marked `declared-source`, as your claim and not as checked. Without both, the entry is marked `unpublished`. If nothing is public, write `"unpublished"` in both fields. A merged [recipe](recipes/README.md) changes the mark to `recipe`, the only one the tests check. `leaderboard.json` exports the mark as `source_status`.
 - `builds_on` is optional: a list of the ids of entries already on the board that yours builds on, such as `"builds_on": ["hubbard-1x4-8q-dst-splitting-mitm"]` for a circuit that starts from that entry's. Your entry page links to each one, and each one's page links back to yours. Name only baselines and entries merged before yours; the board drops any other id. It is a board-only field: the verifier and the pull-request checks do not read it, and the board ignores the whole field, with a warning in its build log, unless it is a non-empty list of entry ids. Nothing checks the claim, and it never affects the ranking. Credit an outside source, such as a paper or another repository, in `method.name` or your write-up instead.
 - The method, any self-reported numbers and the provenance are shown on the board as declared by you. Everything ranked is recomputed by the verifier.
-- **A circuit over 4 MB is given by hash, by maintainers only for now.** A committed circuit file takes at most 4 MB (4,000,000 bytes) in git (`verify/check_added_blobs.py`, `MAX_GIT_CIRCUIT_BYTES`, mirrored by the pre-commit hook); any other file takes 2 MB. The circuit cap returns to 2 MB once contributors can give a large file by hash (step 4 of issue #484). That cap is apart from what the verifier reads, which stays 8 MiB for a gate list or formula and 16 MiB for a block-encoding recipe. A larger artifact is not committed. Its `submission.json` gives `"artifact": {"kind": ..., "path": "circuit.txt", "sha256": ..., "size": ..., "blob": true}`, and the directory holds `submission.json` alone. The verifier fetches the file from the repository's `data` release through `suite/blobs.json` and checks its hash, and the duplicate check compares that SHA-256 with every entry on the board and in the open pull requests. Only a maintainer can upload and pin such a file today, as for the FeMoco baselines; one that `suite/blobs.json` does not list is refused. A path for contributors' large entries is step 4 of issue #484. Until it lands, keep your circuit under 4 MB.
+- **A circuit over 2 MB is given by hash.** A committed circuit file takes at most 2 MB (2,000,000 bytes) in git (`verify/check_added_blobs.py`, `MAX_GIT_CIRCUIT_BYTES`, mirrored by the pre-commit hook), matching any other file. That cap is apart from what the verifier reads, which stays 8 MiB for a gate list or formula and 16 MiB for a block-encoding recipe. A larger artifact is not committed: your directory holds `submission.json` alone, and its `artifact` pins the file outside git (issue #484).
+  1. **Host the file** as a release asset on your own public GitHub repository or fork (for example, `gh release upload <tag> <file>`). Only `https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>` URLs are fetched.
+  2. **Optionally compress with gzip** (`gzip -n -9 circuit.txt`, recommended for large block-encoding recipes). When compressed, set `"encoding": "gzip"` and include `"compressed_sha256"` and `"compressed_size"` for the downloaded `.gz` asset; `"sha256"` and `"size"` always refer to the **uncompressed** canonical circuit file so receipts and duplicate checks are invariant to compression settings. Decompression stops at the format's uncompressed cap (16 MiB for recipes, 8 MiB for gate lists/formulas).
+  3. **Write `submission.json`** with `"blob": true`:
+     ```json
+     "artifact": {
+       "kind": "synthesis-circuit",
+       "path": "circuit.txt",
+       "sha256": "<uncompressed SHA-256>",
+       "size": 14412269,
+       "blob": true,
+       "url": "https://github.com/<owner>/<repo>/releases/download/<tag>/circuit.txt.gz",
+       "encoding": "gzip",
+       "compressed_sha256": "<compressed SHA-256>",
+       "compressed_size": 2150432
+     }
+     ```
+     For an uncompressed upload, omit `"encoding"`, `"compressed_sha256"`, and `"compressed_size"`. An optional `"tag"` names the target release tag on this repository (default: `data`).
+  4. **Mirror before merge.** Pull-request checks verify mirror-first from this repository's release and may fall back to your `artifact.url` on HTTP 404. Before merging, a maintainer runs the `mirror-blob` workflow (`.github/workflows/mirror-blob.yml`, backed by `verify/mirror_blob.py`), which fetches your asset, verifies every hash and size, and uploads `<sha256>.txt` (or `<compressed_sha256>.txt.gz`) to this repository's release without `--clobber`. On `main` and in weekly `reverify.yml`, only this repository's mirrored release is trusted. Existing task baselines pinned in `suite/blobs.json` continue to omit `url`.
 
 ### Family entries
 

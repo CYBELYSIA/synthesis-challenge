@@ -48,8 +48,7 @@ BLOCK_MAGIC, RECIPE_MAGIC = "synthesis-block-encoding 1", "synthesis-block-encod
 MAX_RECIPE_BYTES = 16 * 1024 * 1024
 # The in-git cap of a circuit, verify/check_added_blobs.py::MAX_CIRCUIT_BYTES (issue #484): apart from the two caps
 # above, which say what the verifier reads, it says what a commit may add. A larger circuit is given by hash.
-# 4 MB until step 4 of #484 lets contributors give a large file by hash, then 2 MB.
-MAX_GIT_CIRCUIT_BYTES = 4_000_000
+MAX_GIT_CIRCUIT_BYTES = 2_000_000
 MAX_PARSED_GATES = 1_000_000
 TASK_ID_RE = re.compile(r"[a-z0-9][a-z0-9.-]{0,199}")
 _INDEX = r"(0|[1-9][0-9]{0,2})"
@@ -292,7 +291,7 @@ def main(argv=None):
                 problems.append(f"{rel}: {why}")
             elif len(raw) > MAX_GIT_CIRCUIT_BYTES:
                 problems.append(f"{rel}: {len(raw):,} bytes, over the {MAX_GIT_CIRCUIT_BYTES:,}-byte cap for a "
-                                "committed circuit; a larger circuit is given by hash (SUBMIT.md, \"A circuit over 4 MB is given by hash\")")
+                                "committed circuit; a larger circuit is given by hash (SUBMIT.md, \"A circuit over 2 MB is given by hash\")")
 
     if problems:
         print("pre-commit check failed for staged submission files:")

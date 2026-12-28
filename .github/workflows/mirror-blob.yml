@@ -1,0 +1,51 @@
+name: mirror-blob
+
+# Maintainer-triggered: mirror a contributor's large-entry ("blob": true) artifact
+# from their public GitHub release into this repository's release before merging
+# the pull request (issue #484, step 4). Never overwrites an existing asset.
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Pull request number containing the large-entry submission"
+        required: true
+        type: string
+      tag:
+        description: "Target release tag (blank = artifact.tag or suite/blobs.json default)"
+        required: false
+        default: ""
+        type: string
+      dry_run:
+        description: "Verify without uploading"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  mirror:
+    if: github.repository == 'unitaryfoundation/synthesis-challenge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mirror large-entry artifact before merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          TARGET_TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=(--pr-number "$PR_NUMBER" --repo "$GITHUB_REPOSITORY")
+          if [ -n "$TARGET_TAG" ]; then
+            args+=(--tag "$TARGET_TAG")
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          python3 verify/mirror_blob.py "${args[@]}"
