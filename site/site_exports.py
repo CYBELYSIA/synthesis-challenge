@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 
 from site_data import data_release, declared_source, frontier, source_status
 from site_ledger import LEDGER_FIELDS, comparison_text, figures_text, ledger_records
-from site_pages import family_title, task_title
+from site_pages import family_title, leaders, task_title
 from site_render import REPO_ROOT, SITE_NAME, SITE_URL
 
 AXES = ("t_count", "t_depth", "ancillas", "cnot_count", "clifford_count", "total_gates",
@@ -108,7 +108,10 @@ def leaderboard_json(board):
     return json.dumps({"challenge": SITE_NAME, "suite_version": board["suite"]["version"],
                        "status": board["suite"].get("status"), "draft": board["suite"].get("status") != "frozen",
                        "significance_bar": board["suite"]["significance_bar"], "entries": leaderboard_rows(board),
-                       "contributors": board.get("contributors") or []},
+                       "contributors": board.get("contributors") or [],
+                       # Who leads each scored task, and each scored size of an open family, on its first ranked
+                       # axis, as the pages show it: display only, the levels and the frontier rank.
+                       "leaders": leaders(board)},
                       indent=1, sort_keys=True) + "\n"
 
 
