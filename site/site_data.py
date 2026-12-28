@@ -481,6 +481,11 @@ def is_block_encoding(task):
     return task.get("track") == verify.BLOCK_ENCODING_TRACK
 
 
+def is_arithmetic(task):
+    """Whether a task is of the arithmetic track (issue 462), ranked on frontier.ARITHMETIC_AXES."""
+    return task.get("track") == verify.ARITHMETIC_TRACK
+
+
 def qubit_cells(listed):
     """The budget cells of a block-encoding task: {k: frontier of passed entries with at most k logical qubits}.
 
