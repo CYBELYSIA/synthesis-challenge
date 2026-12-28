@@ -1581,7 +1581,8 @@ def certified_baseline_id(task, order, steps=None):
 # formula's own source for the optimised fourth-order formulas, and the rotation synthesis. Envelopes written before
 # these lists carry none; the rebuild compares only the circuit.
 CERTIFIED_TASK_REFERENCES = {"schwinger_truncated_t14": ["farrell2024quantum"]}
-CERTIFIED_FORMULA_REFERENCES = {O4: ["arXiv:2211.02691"], BM4: ["doi:10.1016/S0377-0427(01)00492-7"]}
+CERTIFIED_FORMULA_REFERENCES = {4: ["suzuki1991general"], O4: ["arXiv:2211.02691"],
+                                BM4: ["doi:10.1016/S0377-0427(01)00492-7"]}
 
 
 def certified_references(task, order):
