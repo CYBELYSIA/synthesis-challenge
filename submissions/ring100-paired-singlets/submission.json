@@ -1,0 +1,36 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3@0.16.0"
+ ],
+ "submission_id": "ring100-paired-singlets",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Balanced phases for pairs of exchange bonds",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product",
+   "phase-gadget-optimization"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "de4a26bbf75f7bc46ae78cd6e267d194795c7b650c8fba0148a8acd1dc9cdd34"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI",
+  "references": [
+   "doi:10.1016/S0377-0427(01)00492-7"
+  ]
+ },
+ "training_regime": "instance_specific"
+}
