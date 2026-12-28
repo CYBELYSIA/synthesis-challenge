@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/check_submission_scope.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: submission surface is submissions/<id>/ (one new directory, two files, never edited or removed); qLDPC paths and research/ size guard dropped
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: submission surface is submissions/<id>/ (one new directory, two files, never edited, renamed or removed); site/ is covered by CRITICAL_PREFIXES; qLDPC paths, rename cross-reference checks and research/ size guard dropped
 """Guard the trust boundary for public submission PRs.
 
 Submissions are untrusted data. The verifier, schemas, site builder,

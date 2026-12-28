@@ -1,9 +1,9 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: site/site_render.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: synthesis site constants and navigation; analytics off until a site id is set; code-specific
-#     helpers (distance badges, construction math, trial counts, model credits) dropped; a draft banner added;
-#     pipe tables added to the Markdown subset
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: synthesis site constants, footer and navigation; analytics off until a site id is set; code-specific
+#     helpers (distance badges, construction math, trial counts, model credits, sprite flag, lazy page_data_script)
+#     dropped; a draft banner added; pipe tables added to the Markdown subset
 """Shared HTML helpers: site URLs, safe URL and JSON embedding, the page head and Markdown.
 
 Also the author formatting, and the hero and footer every page carries.
@@ -121,7 +121,6 @@ def plausible_snippet(custom_properties=None):
         options["customProperties"] = custom_properties
     encoded = json_for_html(options, sort_keys=True, separators=(",", ":"))
     return (
-        "<!-- Privacy-friendly analytics by Plausible -->"
         f'<script async src="{html.escape(PLAUSIBLE_SCRIPT_SRC, quote=True)}">'
         "</script><script>"
         "window.plausible=window.plausible||function(){"
@@ -164,6 +163,12 @@ def discovery_meta(title, path, description):
     )
 
 
+# The skip link is the first link of every page; MAIN_OPEN is what it jumps to.
+# tabindex=-1 lets the jump move the keyboard focus, not only the view.
+SKIP_LINK = '<a class=skip href="#main">Skip to content</a>'
+MAIN_OPEN = "<main class=wrap id=main tabindex=-1>"
+
+
 def head(title, rel="", page_properties=None, path=None, description=None):
     """Return the page head.
 
@@ -180,7 +185,7 @@ def head(title, rel="", page_properties=None, path=None, description=None):
             f'<link rel=stylesheet href="{rel}style.css">',
             f'<link rel=alternate type="application/rss+xml" title="{SITE_NAME}: new entries" href="{rel}feed.xml">',
             plausible_snippet(page_properties),
-            '</head><body><a class=skip href="#main">Skip to content</a>',
+            f"</head><body>{SKIP_LINK}",
         ]
     )
 

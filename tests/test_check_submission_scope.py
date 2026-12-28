@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/test_check_submission_scope.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: synthesis paths; tests for code entries, circuit tiers, repro/, .dem and citations dropped; immutability, one-directory and layout tests added
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: synthesis paths; tests for code entries, circuit tiers, repro/, .dem, citations and rename cross-references dropped; immutability, one-directory and layout tests added
 """The submission scope check: one new submissions/<id>/ per PR, and never trusted code with it."""
 
 import os

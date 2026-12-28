@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/check_authorship.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: binds added submissions/<id>/ directories instead of codes/*.json; code-specific bindings dropped; baseline flag allow-list; fails closed
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: binds added submissions/<id>/ directories instead of codes/*.json; merged submissions are immutable so code-specific non-author edit, rename and circuit-swap bindings dropped; baseline flag allow-list; fails closed
 """Bind a submission to the person opening the PR.
 
 Author handles in submission.json are self-reported, so without a check anyone
