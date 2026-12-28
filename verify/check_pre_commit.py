@@ -11,7 +11,7 @@ For staged files under `submissions/`, checks:
      a pointer to `python cli/synth.py format`.
   3. Each staged circuit satisfies the strict canonical `synthesis-circuit 2`
      grammar, mixtures included (whether its task takes them is the verifier's check),
-     and is at most 4 MB, the in-git cap of verify/check_added_blobs.py: a larger
+     and is at most 2 MB, the in-git cap of verify/check_added_blobs.py: a larger
      circuit is given by hash instead.
 
   4. No staged change deletes or edits a file that already exists on the base

@@ -69,6 +69,7 @@ RELEASE_URL = "https://github.com/{repository}/releases/download/{tag}/{name}"
 # The largest file a pin may declare, and the most an .npz may unpack to.
 MAX_BLOB_BYTES = 512 * 1024 * 1024
 MAX_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024
+MIN_UNCOMPRESSED_BYTES = 2_000_000
 DEFAULT_UNCOMPRESSED_CAP = 16 * 1024 * 1024
 # When to start a new release, or think again about the store (issue #484): GitHub refuses the 1,001st asset of a
 # release, and has no cap on the bytes of one; 2 GB is where a second copy and a budget become worth deciding.
@@ -233,13 +234,15 @@ def decompress_gzip(data, expected_size, max_size=DEFAULT_UNCOMPRESSED_CAP):
     return bytes(out)
 
 
-def artifact_pin(art, release, *, max_uncompressed=DEFAULT_UNCOMPRESSED_CAP):
+def artifact_pin(art, release, *, max_uncompressed=DEFAULT_UNCOMPRESSED_CAP, min_uncompressed=None):
     """Validate a contributor's `"blob": true` artifact dict; return `(entry, upstream_url)`.
 
     Raises ValueError with a clear rejection message if any field is invalid.
     `entry` carries the download pin (compressed when encoding == "gzip") pointing at this repository's mirror
     release, alongside `uncompressed_sha256` and `uncompressed_size` for identity and decompression verification.
     """
+    if min_uncompressed is None:
+        min_uncompressed = MIN_UNCOMPRESSED_BYTES
     if not isinstance(art, dict):
         raise ValueError("artifact must be an object")
     sha = art.get("sha256")
@@ -248,6 +251,11 @@ def artifact_pin(art, release, *, max_uncompressed=DEFAULT_UNCOMPRESSED_CAP):
         raise ValueError("artifact.sha256 must be 64 lowercase hexadecimal digits")
     if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
         raise ValueError("artifact.size must be a positive integer")
+    if size <= min_uncompressed:
+        raise ValueError(
+            f"artifact.size {size:,} is at or under the {min_uncompressed:,}-byte in-git cap; "
+            "commit it as circuit.txt instead of giving it by hash"
+        )
     if size > max_uncompressed:
         raise ValueError(f"artifact.size {size:,} is over the {max_uncompressed:,}-byte cap of a circuit file")
     upstream = art.get("url")
@@ -410,6 +418,29 @@ def fetch_artifact(entry, *, upstream_url=None, cache=None):
         if not _cached(path, entry):
             raise BlobError(f"{path} vanished or changed right after it was fetched")
     return path
+
+
+def check_mirror_exists(entry):
+    """True if this repository's release already serves `entry['url']`, False on HTTP 404; BlobError otherwise."""
+    why = _url_problem(entry["url"])
+    if why:
+        raise BlobError(f"the blob {entry['sha256']} {why}")
+    opener = urllib.request.build_opener(_CheckedRedirects)
+    request = urllib.request.Request(
+        entry["url"],
+        method="HEAD",
+        headers={"User-Agent": "synthesis-challenge-blobs"},
+    )
+    try:
+        with opener.open(request, timeout=TIMEOUT_SECONDS) as resp:
+            return 200 <= resp.status < 300
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False
+        raise BlobError(f"could not check mirror {entry['url']} (HTTP {e.code} {e.reason})") from None
+    except (urllib.error.URLError, socket.timeout, ConnectionError, OSError) as e:
+        detail = getattr(e, "reason", None) or e
+        raise BlobError(f"could not check mirror {entry['url']} ({detail})") from None
 
 
 def read_artifact_bytes(entry, *, upstream_url=None, cache=None, max_uncompressed=DEFAULT_UNCOMPRESSED_CAP):

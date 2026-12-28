@@ -1583,7 +1583,7 @@ def read_entry_circuit(path, raw_env: bytes, *, allow_upstream: bool = False):
 
 
 @blas_threads.one_thread  # receipts do not depend on the cores (verify/blas_threads.py)
-def verify_submission_dir(path, *, new_entry: bool = False):
+def verify_submission_dir(path, *, new_entry: bool = False, allow_upstream: bool | None = None):
     """Verify submissions/<id>/: the envelope, the circuit or circuits, and that they agree."""
     t0 = time.perf_counter()
     path = pathlib.Path(path)
@@ -1605,7 +1605,7 @@ def verify_submission_dir(path, *, new_entry: bool = False):
         return _rejection(raw_env, t0, submission_id=sub_id)
     if is_family_envelope(raw_env):
         return _verify_family_dir(path, sub_id, parse_strict_json(raw_env), t0, new_entry)
-    raw = read_entry_circuit(path, raw_env, allow_upstream=new_entry)
+    raw = read_entry_circuit(path, raw_env, allow_upstream=new_entry if allow_upstream is None else allow_upstream)
     if isinstance(raw, str):
         return _rejection(raw, t0, submission_id=sub_id)
     artifact = sha256_bytes(raw)

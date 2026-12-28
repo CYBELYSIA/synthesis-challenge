@@ -8,7 +8,7 @@ If an asset with the same name already exists on the release, it is verified aga
 
 Stdlib only (plus `gh` for reading PR envelopes and uploading release assets).
 
-    python3 verify/mirror_blob.py --pr-number N [--repo OWNER/NAME] [--tag TAG] [--dry-run]
+    python3 verify/mirror_blob.py --pr-number N [--repo OWNER/NAME] [--dry-run]
 """
 
 import argparse
@@ -107,7 +107,6 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pr-number", type=int, required=True)
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"))
-    ap.add_argument("--tag", default=None, help="override target release tag (default: artifact.tag or release.tag)")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
     if not args.repo:
@@ -129,8 +128,6 @@ def main(argv=None):
         if art.get("sha256") in pinned:
             print(f"skip  {path}: already pinned in suite/blobs.json")
             continue
-        if args.tag:
-            art = dict(art, tag=args.tag)
         try:
             entry, upstream = blobs.artifact_pin(art, release)
             if mirror_entry(entry, upstream, args.repo, dry_run=args.dry_run):
