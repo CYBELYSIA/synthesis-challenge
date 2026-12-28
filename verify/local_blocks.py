@@ -316,7 +316,7 @@ def block_error(np, blk):
 
 
 def block_errors(blocks):
-    """Each block's proven error, with numpy's OpenBLAS held to one thread (verify/certified.py, _OneThread)."""
+    """Each block's proven error, with every OpenBLAS held to one thread (verify/blas_threads.py)."""
     import numpy as np
     import certified
     with certified._OneThread():

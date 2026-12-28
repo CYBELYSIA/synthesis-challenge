@@ -48,11 +48,13 @@ jobs:
             board-memo-
       # Below the job's limit, so a slow build fails this step rather than timing out the job:
       # the save below then still runs, and the upload and the deploy are skipped.
+      # One worker per core of the runner: every verification runs with one BLAS thread
+      # (verify/blas_threads.py), so a receipt is the same whatever the number of workers.
       - name: build the board
         timeout-minutes: 28
         run: >-
           uv run --frozen --no-dev python site/build.py --out build/site --fonts --cache-dir build/board-memo
-          --prune-memo --jobs 1
+          --prune-memo --jobs 4
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: build/site

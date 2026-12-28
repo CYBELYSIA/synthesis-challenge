@@ -49,7 +49,9 @@ import envelope_schema  # noqa: E402
 import layout  # noqa: E402
 import verify  # noqa: E402
 
-MEMO_FORMAT = 4
+# 5: every receipt computed with one BLAS thread (verify/blas_threads.py, issue #429). A format-4 file was computed
+# with a thread per core in the main process and is never served again, so the first build after the change is cold.
+MEMO_FORMAT = 5
 SUITE_FILE = "suite/suite.json"
 MANIFEST_FILE = "suite/tasks/MANIFEST.json"
 PINS_FILE = "schemas/PINS.json"
@@ -467,9 +469,27 @@ class Memo:
         return removed
 
 
-def _same(a, b, path=""):
-    """Where two receipts differ, verify_seconds aside, with floats equal to 1e-9 relative (another CPU)."""
+# Two receipts' float figures of one error block (achieved_error, its bounds and margin, the drift, the leakage, the
+# phase) are the same when they differ by at most FLOAT_TOL times the larger of the two and the block's epsilon_target:
+# 1e-9 at epsilon 1e-3. They are computed in floating point, and their last bits change with the processor, whose
+# kernels OpenBLAS and numpy pick (issue #429). Across the board's builds of 27 December 2026 on GitHub's runners, with
+# the same verifier code, they moved by up to 2.0e-8 times epsilon: the unitarity drift of a 10-qubit entry went from
+# 2.41e-11 to 2.62e-11, and the margin, ten times the drift, with it. A passing entry's drift is at most
+# numerical_unitarity_tol (1e-10), so its margin cannot move by more than 1e-9 = FLOAT_TOL * epsilon; and the smallest
+# gap between a merged entry's numerical_upper_bound and its epsilon, 2.2e-6, is some 2000 times the tolerance. Every
+# other field is compared exactly, the verdict (`passed`) and every integer figure among them, so a change that moves
+# an entry across epsilon or changes its counts is always found.
+FLOAT_TOL = 1e-6
+EXACT_ERROR_KEYS = frozenset({"epsilon_target"})
+
+
+def _same(a, b, path="", scale=None):
+    """Where two receipts differ, verify_seconds aside. Floats of an error block are compared within FLOAT_TOL of
+    the larger of their size and its epsilon (`scale`, set on entering a block with an epsilon_target); every other
+    value exactly, type included."""
     if isinstance(a, dict) and isinstance(b, dict):
+        eps = a.get("epsilon_target")
+        inner = eps if isinstance(eps, float) and eps == b.get("epsilon_target") else None
         out = []
         for k in sorted(set(a) | set(b)):
             if k == "verify_seconds":
@@ -477,14 +497,15 @@ def _same(a, b, path=""):
             if k not in a or k not in b:
                 out.append(f"{path}/{k}: only in one")
             else:
-                out += _same(a[k], b[k], f"{path}/{k}")
+                out += _same(a[k], b[k], f"{path}/{k}", None if k in EXACT_ERROR_KEYS else inner)
         return out
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             return [f"{path}: lengths {len(a)} and {len(b)}"]
         return [d for i, (x, y) in enumerate(zip(a, b)) for d in _same(x, y, f"{path}/{i}")]
-    if isinstance(a, float) and isinstance(b, float):
-        return [] if math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-300) else [f"{path}: {a!r} and {b!r}"]
+    if scale is not None and type(a) is float and type(b) is float and math.isfinite(a) and math.isfinite(b):
+        ok = abs(a - b) <= FLOAT_TOL * max(abs(a), abs(b), scale)
+        return [] if ok else [f"{path}: {a!r} and {b!r}"]
     return [] if a == b and type(a) is type(b) else [f"{path}: {a!r} and {b!r}"]
 
 
