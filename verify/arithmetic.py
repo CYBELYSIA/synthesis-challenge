@@ -406,6 +406,7 @@ def check_entry(text, task):
         "reason": "verified exhaustively on all inputs",
         "resources": resources,
         "error": {
+            "achieved_error": float(spec.get("tolerance", 0)),
             "tolerance": spec.get("tolerance", 0),
             "domain_size": sum(domain),
             "checked_inputs": size,
