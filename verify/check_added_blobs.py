@@ -25,7 +25,12 @@ file that grew past the cap counts; a deletion never does):
      ``submissions/<id>/submission.json``, and ``--max-bytes`` (default
      MAX_BLOB_BYTES) for every other file. An ``--allow`` glob never exempts
      checks 1 and 2.
-  4. No added or modified entry is a symlink (mode 120000) or a gitlink
+  4. The PR adds at most ``--max-added-bytes`` (default MAX_ADDED_BYTES) to
+     git: the sum, over the files it adds or modifies, of each file's size
+     at HEAD less its size at the merge base (zero for an added file),
+     counting only growth. A deletion never offsets it: the deleted bytes
+     stay in the history.
+  5. No added or modified entry is a symlink (mode 120000) or a gitlink
      (mode 160000, a submodule): the repository takes regular files only.
      A symlink is a tiny blob whose target the checks would otherwise follow
      into a file the PR never added.
@@ -35,6 +40,15 @@ Renames are not detected (``--no-renames``): a renamed file is an added file.
 The default cap is set from the tree: the largest circuit is 0.59 MB and the
 largest other file (uv.lock) 0.38 MB, so 2 MB leaves room for anything else a
 PR legitimately adds.
+
+The per-PR budget of 5 MB is set from the history of main (issue #484): of the
+268 commits on its first-parent line up to #482, half grew git by under 30 KB,
+nine in ten by under 0.36 MB, and the largest by 10.5 MB (#376, which added the
+mixed-unitary tasks and their baselines), then 3.0 MB (#377) and 2.8 MB (#353).
+5 MB passes every one but #376 and stops a PR from adding more than about 1.7 times the
+largest ordinary one. A file too large for that, such as a molecule's
+integrals or a large entry, goes to the `data` release by its SHA-256
+(verify/blobs.py, suite/blobs.json) and is never committed.
 Exit status is 0 when nothing is refused, 1 otherwise, and 2 when the diff
 could not be computed (fail closed). The diff is three-dot, so it needs the
 merge base of ``--base`` and HEAD: a shallow clone must be fetched in full
@@ -52,6 +66,7 @@ import layout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BLOB_BYTES = 2_000_000
+MAX_ADDED_BYTES = 5_000_000
 # Keep in sync with verify/verify.py::MAX_CIRCUIT_BYTES and MAX_ENVELOPE_BYTES.
 # This script runs before any environment is installed, so it does not import verify.py.
 MAX_CIRCUIT_BYTES = 8 * 1024 * 1024
@@ -160,6 +175,41 @@ def non_regular_problems(paths, root):
     return problems
 
 
+def added_bytes(base, root):
+    """The bytes the change adds to git, ``base...HEAD``: each added or modified file's growth, summed.
+
+    Sizes are those of the blobs at the merge base and at HEAD (``git diff --raw``, ``git cat-file``), so the work
+    tree does not count. None when git cannot tell, so the caller fails closed.
+    """
+    try:
+        raw = subprocess.check_output(
+            ["git", "diff", "-z", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=AMT", f"{base}...HEAD"],
+            cwd=root, stderr=subprocess.PIPE,
+        ).decode("utf-8", "surrogateescape")
+        fields = raw.split("\0")
+        pairs = []
+        for meta in fields[0:-1:2]:
+            parts = meta.split()
+            if len(parts) >= 5:
+                # A gitlink (mode 160000) names a commit, not a blob, and adds nothing here; check 5 refuses it.
+                old, new = (oid if mode.lstrip(":") != "160000" else "" for mode, oid in ((parts[0], parts[2]),
+                                                                                         (parts[1], parts[3])))
+                pairs.append((old, new))
+        null = "0" * 40
+        oids = sorted({o for pair in pairs for o in pair if o and o != null})
+        sizes = {}
+        if oids:
+            out = subprocess.check_output(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
+                                          cwd=root, input="\n".join(oids).encode() + b"\n", stderr=subprocess.PIPE)
+            for line in out.decode().splitlines():
+                oid, kind, size = line.split()
+                sizes[oid] = int(size) if kind == "blob" else 0
+    except Exception as e:  # noqa: BLE001 - an uncomputable size is a refusal, not a pass
+        print(f"could not size the change against {base}: {e}")
+        return None
+    return sum(max(0, sizes.get(new, 0) - sizes.get(old, 0)) for old, new in pairs)
+
+
 def size_cap(rel, max_bytes, circuit_max_bytes, envelope_max_bytes):
     """Return the size cap for ``rel`` and a short name for it."""
     parts = rel.split("/")
@@ -222,10 +272,15 @@ def main(argv=None):
     ap.add_argument("--max-bytes", type=int, default=MAX_BLOB_BYTES)
     ap.add_argument("--circuit-max-bytes", type=int, default=MAX_CIRCUIT_BYTES)
     ap.add_argument("--envelope-max-bytes", type=int, default=MAX_ENVELOPE_BYTES)
+    ap.add_argument("--max-added-bytes", type=int, default=MAX_ADDED_BYTES,
+                    help="the most bytes the PR may add to git, over all its files")
     ap.add_argument("--allow", action="append", default=[], help="a path glob exempt from the size caps (repeatable)")
     a = ap.parse_args(argv)
     paths = changed_paths(a.base, a.root)
     if paths is None:
+        return 2
+    grown = added_bytes(a.base, a.root)
+    if grown is None:
         return 2
     mode_problems = non_regular_problems(paths, a.root)
     if mode_problems is None:
@@ -243,9 +298,18 @@ def main(argv=None):
         print(f"could not read an added file: {e}")
         return 2
     problems = sorted(mode_problems + problems)
-    if not problems:
-        print(f"added blobs ok ({len(paths)} added or modified file(s) checked against {a.base})")
+    over = grown > a.max_added_bytes
+    if not problems and not over:
+        print(f"added blobs ok ({len(paths)} added or modified file(s) checked against {a.base}, "
+              f"{grown:,} bytes added to git)")
         return 0
+    if over:
+        print(f"This PR adds {grown:,} bytes to git, over the budget of {a.max_added_bytes:,} bytes per PR.\n"
+              "Every byte committed stays in every clone, even once deleted. Split the PR, or keep a large file "
+              "outside git: a maintainer uploads it to the data release by its SHA-256 and pins it in "
+              "suite/blobs.json (CONTRIBUTING.md, \"Adding a large dataset\"; issue #484).")
+        if not problems:
+            return 1
     print("This PR adds files the repository does not take:")
     for rel, why in problems:
         print(f"  {rel}: {why}")

@@ -504,10 +504,13 @@ def test_the_names_verify_py_reads_from_a_path_module_are_known():
 
 
 def test_the_schema_pin_is_the_only_one_the_verifier_reads():
+    # blobs.py also checks the pin of the schema of suite/blobs.json. That pin, and that schema, can only make the pin
+    # file load or raise, never change a verdict, so the key holds the envelope schema's pin alone.
     for rel in VERIFIER_MODULES:
         text = (ROOT / rel).read_text()
-        assert re.findall(r"envelope_schema\.load\(([^)]*)\)", text) in ([], [""]), rel
-        assert "PINS.json" not in text or rel in ("verify/envelope_schema.py", "verify/verify.py"), rel
+        assert re.findall(r"envelope_schema\.load\(([^)]*)\)", text) in (
+            [], [""], *([["SCHEMA_NAME"]] if rel == "verify/blobs.py" else [])), rel
+        assert "PINS.json" not in text or rel in ("verify/envelope_schema.py", "verify/verify.py", "verify/blobs.py"), rel
 
 
 def test_the_keys_the_memo_narrows_are_read_where_it_says():

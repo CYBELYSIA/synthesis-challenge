@@ -9,7 +9,10 @@ one gate per line). The verifier:
      submission.json is standard JSON only (no duplicate keys, NaN or Infinity,
      bounded nesting) and must name this directory, this task and this
      circuit's hash. Only regular files under the size caps are read. Every
-     rejection, including an unknown task id, yields a receipt.
+     rejection, including an unknown task id, yields a receipt. An entry
+     whose submission.json gives the circuit by hash ("blob": true) commits
+     no circuit.txt: its bytes are the file suite/blobs.json pins under that
+     hash, fetched and checked by verify/blobs.py (read_entry_circuit).
   1. Checks task manifest integrity (SHA-256). A manifest mismatch is a fault in
      trusted files, not in the submission, and raises.
   2. Parses and validates the submitted circuit strictly against the pinned
@@ -89,6 +92,7 @@ import numpy as np
 # CLI's subcommands that never simulate a circuit should not wait for it.
 
 import blas_threads
+import blobs
 import certified
 import envelope_schema
 import frontier
@@ -220,10 +224,12 @@ VERIFIER_FILES = (
     "verify/mixtures.py",
     "verify/time_ordered.py",
     "verify/envelope_schema.py",
+    "verify/blobs.py",
     "schemas/submission.schema.json",
     "schemas/PINS.json",
     "suite/suite.json",
     "suite/tasks/MANIFEST.json",
+    "suite/blobs.json",
 )
 
 
@@ -243,6 +249,10 @@ def load_task(tid: str):
     task file's, so a task file cannot change, even together with its
     MANIFEST entry, without also changing suite.json, which every receipt
     hashes. A broken link is a fault in trusted files and raises.
+
+    A task may name a data file by its SHA-256, "data_sha256", which must be pinned in suite/blobs.json; the
+    task file pins the hash, so the chain reaches the data too (`task_data`). A task without "terms" takes them
+    from that file.
     """
     manifest_path = TASKS_DIR / "MANIFEST.json"
     manifest_digest = sha256_file(manifest_path)
@@ -254,7 +264,41 @@ def load_task(tid: str):
     tpath = TASKS_DIR / f"{tid}.json"
     if sha256_file(tpath) != manifest["tasks"][tid]["sha256"]:
         raise RuntimeError(f"{tid}.json: digest does not match MANIFEST.json")
-    return json.loads(tpath.read_text()), manifest_digest
+    task = json.loads(tpath.read_text())
+    if "data_sha256" in task:
+        blobs.pin(task["data_sha256"], blob_pins(), role="task-data")  # a hash suite/blobs.json lacks is a fault
+        if "terms" not in task:
+            task["terms"] = _terms_from_data(task)
+    return task, manifest_digest
+
+
+def blob_pins():
+    """{SHA-256: pin} of the files kept outside git, from suite/blobs.json (verify/blobs.py)."""
+    return blobs.load_pins(SUITE_DIR / "blobs.json")
+
+
+def task_data(task: dict):
+    """The content of the file a task names by its SHA-256 in "data_sha256", in place of a path in the repository.
+
+    The file is pinned in suite/blobs.json and fetched by verify/blobs.py, which checks its size and SHA-256 before
+    it is read: {name: read-only array} for an .npz, the parsed object for JSON. None for a task that names none.
+    A file that cannot be had raises blobs.BlobError, a RuntimeError: a fault of the store, never a verdict.
+    """
+    sha = task.get("data_sha256")
+    return None if sha is None else blobs.load(sha, blob_pins(), role="task-data")
+
+
+def _terms_from_data(task: dict):
+    """The Pauli terms of a task that gives them in its data file, a JSON object {"terms": [[pauli, coeff], ...]}."""
+    data = task_data(task)
+    terms = data.get("terms") if isinstance(data, dict) else None
+    if (not isinstance(terms, list) or not terms
+            or not all(isinstance(t, list) and len(t) == 2 and isinstance(t[0], str)
+                       and len(t[0]) == task["system_qubits"] and set(t[0]) <= set("IXYZ")
+                       and isinstance(t[1], (int, float)) and not isinstance(t[1], bool) for t in terms)):
+        raise RuntimeError(f"{task['id']}: its data file {task['data_sha256']} gives no terms: a task without "
+                           "\"terms\" gives them as {\"terms\": [[Pauli string, coefficient], ...]} in its data file")
+    return terms
 
 
 def load_family(suite: dict, family_id):
@@ -1432,6 +1476,38 @@ def _environment():
     }
 
 
+def read_entry_circuit(path, raw_env: bytes):
+    """The circuit bytes of a single-task entry, or a rejection reason (str).
+
+    They are its circuit.txt, or, when submission.json gives the artifact by hash ({"kind": ..., "path":
+    "circuit.txt", "sha256": ..., "size": ..., "blob": true}, see layout.blob_artifact), the file suite/blobs.json pins
+    under that hash as an artifact, fetched from the `data` release by verify/blobs.py. Such an entry commits
+    submission.json alone. For now only a maintainer can upload and pin such a file (issue #484, step 1): one
+    suite/blobs.json does not list is refused. A pinned file that cannot be fetched raises blobs.BlobError, a fault of
+    the store rather than of the entry.
+    """
+    path = pathlib.Path(path)
+    art = layout.blob_artifact(raw_env)
+    if art is None:
+        return _read_regular(path / CIRCUIT_FILE, MAX_CIRCUIT_BYTES, CIRCUIT_FILE)
+    why = layout.problem((p.name for p in path.iterdir()), blob=True)
+    if why:
+        return f"the submission directory {why}"
+    sha, size = art.get("sha256"), art.get("size")
+    pins = blob_pins()
+    pin = pins.get(sha) if isinstance(sha, str) else None
+    if pin is None or pin["role"] != "artifact":
+        return (f"artifact.sha256 {sha!r} is not listed in suite/blobs.json as an artifact; an artifact given by hash "
+                "must be a file a maintainer has uploaded to the data release and pinned (issue #484)")
+    if pin["format"] != "text":
+        return f"the artifact {sha} is pinned in format {pin['format']!r}; a circuit file is text"
+    if isinstance(size, bool) or size != pin["size"]:
+        return f"artifact.size must be {pin['size']}, the size suite/blobs.json pins for {sha}"
+    if pin["size"] > MAX_CIRCUIT_BYTES:
+        return f"the artifact {sha} is {pin['size']} bytes, over the {MAX_CIRCUIT_BYTES}-byte cap of a circuit file"
+    return blobs.read_bytes(sha, pins, role="artifact")
+
+
 @blas_threads.one_thread  # receipts do not depend on the cores (verify/blas_threads.py)
 def verify_submission_dir(path, *, new_entry: bool = False):
     """Verify submissions/<id>/: the envelope, the circuit or circuits, and that they agree."""
@@ -1455,7 +1531,7 @@ def verify_submission_dir(path, *, new_entry: bool = False):
         return _rejection(raw_env, t0, submission_id=sub_id)
     if is_family_envelope(raw_env):
         return _verify_family_dir(path, sub_id, parse_strict_json(raw_env), t0, new_entry)
-    raw = _read_regular(path / CIRCUIT_FILE, MAX_CIRCUIT_BYTES, CIRCUIT_FILE)
+    raw = read_entry_circuit(path, raw_env)
     if isinstance(raw, str):
         return _rejection(raw, t0, submission_id=sub_id)
     artifact = sha256_bytes(raw)

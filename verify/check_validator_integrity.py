@@ -46,9 +46,11 @@ TRUSTED = (
     ".python-version",
     "conftest.py",
     # Suite data. suite.json pins MANIFEST.json, which pins each task file,
-    # and each task file pins its committed Hamiltonian.
+    # and each task file pins its committed Hamiltonian. blobs.json pins the
+    # files kept outside git, in the data release (verify/blobs.py).
     "suite/suite.json",
     "suite/tasks/MANIFEST.json",
+    "suite/blobs.json",
 )
 
 # Everything under .github/ (workflows in either extension, local actions,

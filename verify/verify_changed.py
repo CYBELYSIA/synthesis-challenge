@@ -81,6 +81,12 @@ def sweep_cost(directory):
     It only balances the shards of --shard, so an unreadable file counts for its size, or nothing.
     """
     cost = 0
+    try:  # an artifact given by hash counts for its declared size
+        art = verify.layout.blob_artifact((pathlib.Path(directory) / verify.ENVELOPE_FILE).read_bytes())
+        if art is not None and isinstance(art.get("size"), int):
+            cost += art["size"]
+    except OSError:
+        pass
     for path in pathlib.Path(directory).glob("circuit*.txt"):
         try:
             with path.open("rb") as f:
@@ -103,8 +109,14 @@ def deferred_baselines(root, ids):
 
 def known_task_circuit(directory):
     """(circuit, sha256) of a submission whose task this checkout knows, or None if it cannot tell."""
-    raw = verify._read_regular(pathlib.Path(directory) / verify.CIRCUIT_FILE, verify.MAX_CIRCUIT_BYTES,
-                               verify.CIRCUIT_FILE)
+    directory = pathlib.Path(directory)
+    raw_env = verify._read_regular(directory / verify.ENVELOPE_FILE, verify.MAX_ENVELOPE_BYTES, verify.ENVELOPE_FILE)
+    try:
+        # circuit.txt, or the artifact the envelope gives by hash if this checkout's suite/blobs.json pins it
+        raw = (verify._read_regular(directory / verify.CIRCUIT_FILE, verify.MAX_CIRCUIT_BYTES, verify.CIRCUIT_FILE)
+               if isinstance(raw_env, str) else verify.read_entry_circuit(directory, raw_env))
+    except verify.blobs.BlobError:
+        return None
     if isinstance(raw, str):
         return None
     try:

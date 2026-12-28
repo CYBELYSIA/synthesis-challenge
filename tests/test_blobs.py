@@ -1,0 +1,437 @@
+"""Files kept outside git, pinned by SHA-256 in suite/blobs.json (verify/blobs.py, issue #484).
+
+Every test serves its files from a local HTTP server on 127.0.0.1 and keeps its cache in a temporary directory, so
+none touches the network, except `test_the_real_femoco_asset_is_served_and_matches_its_pin`, which is skipped offline.
+"""
+
+import ast
+import hashlib
+import http.server
+import io
+import json
+import pathlib
+import shutil
+import socket
+import threading
+
+import numpy as np
+import pytest
+
+import blobs
+import board_memo
+import check_submission_tree
+import envelope_schema
+import layout
+import site_data
+import verify
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+REPOSITORY, TAG = "owner/repo", "data"
+H2_TASK = "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3"
+H2_ENTRY = "baseline-h2-4q-parity-ancillas"
+FEMOCO = "6f86e9065822e9199d7b0ee6e15853db3458c11a3f7e23d87dd36c937ced0107"
+
+
+class Server:
+    """A local release: {asset name: bytes}, served at /owner/repo/data/<name>, with switches for faults."""
+
+    def __init__(self):
+        self.files, self.redirect_to, self.no_length, self.hits = {}, None, False, []
+        server = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                server.hits.append(self.path)
+                if server.redirect_to:
+                    self.send_response(302)
+                    self.send_header("Location", server.redirect_to)
+                    self.end_headers()
+                    return
+                data = server.files.get(self.path.rsplit("/", 1)[-1])
+                if data is None:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                if not server.no_length:
+                    self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    """The local release, with blobs.py allowed to fetch from it and caching into tmp_path/cache."""
+    srv = Server()
+    monkeypatch.setattr(blobs, "ALLOWED_HOSTS", frozenset({"127.0.0.1"}))
+    monkeypatch.setattr(blobs, "ALLOWED_SCHEMES", frozenset({"http"}))
+    monkeypatch.setattr(blobs, "RELEASE_URL", f"http://127.0.0.1:{srv.port}/{{repository}}/{{tag}}/{{name}}")
+    monkeypatch.setenv(blobs.CACHE_ENV, str(tmp_path / "cache"))
+    monkeypatch.delenv(blobs.OFFLINE_ENV, raising=False)
+    monkeypatch.setattr(blobs, "_HASHED", {})
+    yield srv
+    srv.close()
+
+
+def entry(data, fmt="text", role="artifact", *, port, size=None):
+    sha = hashlib.sha256(data).hexdigest()
+    name = sha + blobs.FORMATS[fmt]
+    return {"sha256": sha, "name": name, "size": len(data) if size is None else size, "format": fmt, "role": role,
+            "url": f"http://127.0.0.1:{port}/{REPOSITORY}/{TAG}/{name}", "description": "a test file",
+            "license": "CC0-1.0", "citation": "none", "provenance": "made by the test"}
+
+
+def write_pins(path, entries):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "release": {"repository": REPOSITORY, "tag": TAG},
+                                "blobs": entries}, indent=1) + "\n")
+    return path
+
+
+def publish(server, tmp_path, data, **kw):
+    """Serve `data`, pin it, and return (sha256, pins)."""
+    e = entry(data, port=server.port, **kw)
+    server.files[e["name"]] = data
+    return e["sha256"], blobs.load_pins(write_pins(tmp_path / "blobs.json", [e]))
+
+
+def npz_bytes(**arrays):
+    buf = io.BytesIO()
+    np.savez(buf, **arrays)
+    return buf.getvalue()
+
+
+# The store.
+
+def test_the_committed_pins_are_valid_and_hold_the_femoco_integrals():
+    pins = blobs.load_pins()
+    assert pins[FEMOCO]["size"] == 8_548_509 and pins[FEMOCO]["format"] == "npz"
+    assert pins[FEMOCO]["url"].startswith("https://github.com/unitaryfoundation/synthesis-challenge/releases/download/data/")
+    assert verify.blob_pins() == pins
+
+
+def test_a_good_blob_is_fetched_once_and_then_served_from_the_cache(server, tmp_path):
+    data = b"synthesis-circuit 2\nnot really a circuit\n"
+    sha, pins = publish(server, tmp_path, data)
+    path = blobs.fetch(sha, pins)
+    assert path == tmp_path / "cache" / f"{sha}.txt" and path.read_bytes() == data
+    assert len(server.hits) == 1 and not list(path.parent.glob("*.part"))
+    server.close()  # no network from here on
+    blobs._HASHED.clear()
+    assert blobs.read_bytes(sha, pins) == data
+    assert blobs.load(sha, pins) == data and len(blobs._HASHED) == 1
+
+
+def test_a_cached_file_is_hashed_once_per_process_until_it_changes(server, tmp_path, monkeypatch):
+    sha, pins = publish(server, tmp_path, b"x" * 1000)
+    path = blobs.fetch(sha, pins)
+    calls = []
+    real = hashlib.sha256
+    monkeypatch.setattr(blobs.hashlib, "sha256", lambda *a: calls.append(1) or real(*a))
+    blobs.fetch(sha, pins)
+    blobs.fetch(sha, pins)
+    assert calls == []
+    path.chmod(0o644)
+    path.write_bytes(b"y" * 1000)  # same size, other bytes: hashed again, and refused
+    with pytest.raises(blobs.BlobError, match="does not match its pin"):
+        blobs.fetch(sha, pins)
+
+
+def test_a_file_whose_hash_is_wrong_is_refused_and_never_cached(server, tmp_path):
+    sha, pins = publish(server, tmp_path, b"the pinned bytes")
+    server.files[pins[sha]["name"]] = b"the served bytes"  # same length, other content
+    with pytest.raises(blobs.BlobError, match="SHA-256 is .* not the pinned"):
+        blobs.fetch(sha, pins)
+    assert not any((tmp_path / "cache").iterdir())
+
+
+@pytest.mark.parametrize("no_length", [False, True])
+def test_a_file_over_its_pinned_size_is_refused(server, tmp_path, no_length):
+    """Refused from Content-Length when the server sends one, else as soon as the stream passes the size."""
+    sha, pins = publish(server, tmp_path, b"small")
+    server.files[pins[sha]["name"]] = b"small" + b"!" * (3 * blobs.CHUNK)
+    server.no_length = no_length
+    with pytest.raises(blobs.BlobError, match="over the pinned|more than the pinned"):
+        blobs.fetch(sha, pins)
+    assert not any((tmp_path / "cache").iterdir())
+
+
+def test_a_redirect_to_a_host_not_allowed_is_refused(server, tmp_path):
+    sha, pins = publish(server, tmp_path, b"data")
+    server.redirect_to = f"http://localhost:{server.port}/elsewhere"
+    with pytest.raises(blobs.BlobError, match="redirects to a URL that has a URL on host 'localhost'"):
+        blobs.fetch(sha, pins)
+
+
+def test_a_pin_off_the_release_or_off_the_allowed_hosts_is_refused(tmp_path):
+    good = {"sha256": "a" * 64, "name": "a" * 64 + ".npz", "size": 10, "format": "npz", "role": "task-data",
+            "url": f"https://github.com/{REPOSITORY}/releases/download/{TAG}/{'a' * 64}.npz", "description": "d",
+            "license": "l", "citation": "c", "provenance": "p"}
+    assert set(blobs.load_pins(write_pins(tmp_path / "ok.json", [good]))) == {"a" * 64}
+    for change, why in [({"url": "https://example.com/" + "a" * 64 + ".npz"}, "must have the URL of its asset"),
+                        ({"name": "b" * 64 + ".npz"}, "must be named"),
+                        ({"format": "json"}, "must be named"),
+                        ({"size": blobs.MAX_BLOB_BYTES + 1}, "outside 1 to"),
+                        ({"license": ""}, "does not match schemas/blobs.schema.json")]:
+        with pytest.raises(blobs.BlobError, match=why):
+            blobs.load_pins(write_pins(tmp_path / "bad.json", [{**good, **change}]))
+    with pytest.raises(blobs.BlobError, match="pinned twice"):
+        blobs.load_pins(write_pins(tmp_path / "bad.json", [good, good]))
+    assert blobs._url_problem("https://evil.example/x") and blobs._url_problem("http://github.com/x")
+    assert blobs._url_problem("https://user@github.com/x")
+    assert blobs._url_problem("https://release-assets.githubusercontent.com/x") is None
+
+
+def test_no_network_and_no_cache_say_what_is_missing_and_how_to_fetch_it(server, tmp_path, monkeypatch):
+    sha, pins = publish(server, tmp_path, b"wanted")
+    server.close()
+    with pytest.raises(blobs.BlobError) as e:
+        blobs.fetch(sha, pins)
+    msg = str(e.value)
+    assert f"{sha}.txt" in msg and "is not in the cache" in msg and "could not be downloaded" in msg
+    assert f"python verify/blobs.py fetch {sha}" in msg and blobs.CACHE_ENV in msg
+    monkeypatch.setenv(blobs.OFFLINE_ENV, "1")
+    with pytest.raises(blobs.BlobError, match=f"{blobs.OFFLINE_ENV} is set"):
+        blobs.fetch(sha, pins)
+
+
+def test_a_hash_not_pinned_or_pinned_in_another_role_is_refused(server, tmp_path):
+    sha, pins = publish(server, tmp_path, b"data", role="task-data")
+    with pytest.raises(blobs.BlobError, match="is not pinned"):
+        blobs.fetch("0" * 64, pins)
+    with pytest.raises(blobs.BlobError, match="not a SHA-256"):
+        blobs.fetch("../../etc/passwd", pins)
+    with pytest.raises(blobs.BlobError, match="pinned as 'task-data', not 'artifact'"):
+        blobs.fetch(sha, pins, role="artifact")
+
+
+def test_an_npz_is_read_without_pickle_and_read_only(server, tmp_path):
+    data = npz_bytes(one_body=np.eye(3), two_body_unique=np.arange(21.0), name=np.array("abc"))
+    sha, pins = publish(server, tmp_path, data, fmt="npz", role="task-data")
+    arrays = blobs.load(sha, pins)
+    assert sorted(arrays) == ["name", "one_body", "two_body_unique"]
+    assert np.array_equal(arrays["one_body"], np.eye(3)) and not arrays["one_body"].flags.writeable
+
+
+def test_an_npz_that_needs_pickle_is_refused(server, tmp_path):
+    data = npz_bytes(objects=np.array([{"a": 1}, None], dtype=object))
+    sha, pins = publish(server, tmp_path, data, fmt="npz", role="task-data")
+    with pytest.raises(blobs.BlobError, match="without pickle"):
+        blobs.load(sha, pins)
+
+
+def test_an_npz_that_unpacks_past_the_cap_is_refused(server, tmp_path, monkeypatch):
+    data = npz_bytes(big=np.zeros(10_000))
+    sha, pins = publish(server, tmp_path, data, fmt="npz", role="task-data")
+    monkeypatch.setattr(blobs, "MAX_UNPACKED_BYTES", 1000)
+    with pytest.raises(blobs.BlobError, match="unpacks to"):
+        blobs.load(sha, pins)
+
+
+def test_nothing_in_the_verifier_unpickles():
+    """No module of verify/ imports pickle, and every numpy.load there passes allow_pickle=False."""
+    for path in sorted((ROOT / "verify").glob("*.py")):
+        tree = ast.parse(path.read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+                assert not any(n.split(".")[0] in ("pickle", "cPickle", "dill", "joblib") for n in names), path
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "load" \
+                    and isinstance(node.func.value, ast.Name) and node.func.value.id in ("np", "numpy"):
+                kw = {k.arg: k.value for k in node.keywords}
+                assert isinstance(kw.get("allow_pickle"), ast.Constant) and kw["allow_pickle"].value is False, path
+
+
+def test_the_cli_checks_every_pin_afresh(server, tmp_path, capsys):
+    sha, _ = publish(server, tmp_path, b"checked")
+    assert blobs.main(["check", "--pins", str(tmp_path / "blobs.json")]) == 0
+    assert not (tmp_path / "cache").exists()  # check never fills the cache
+    server.files.clear()
+    assert blobs.main(["check", "--pins", str(tmp_path / "blobs.json")]) == 1
+    assert "HTTP 404" in capsys.readouterr().out
+
+
+def _online():
+    try:
+        socket.create_connection(("github.com", 443), timeout=5).close()
+        return True
+    except OSError:
+        return False
+
+
+@pytest.mark.skipif(not _online(), reason="offline: github.com cannot be reached")
+def test_the_real_femoco_asset_is_served_and_matches_its_pin(tmp_path, monkeypatch):
+    monkeypatch.delenv(blobs.OFFLINE_ENV, raising=False)
+    arrays = blobs.load(FEMOCO, cache=tmp_path)
+    assert arrays["one_body"].shape == (54, 54) and arrays["two_body_unique"].shape == (1_103_355,)
+    assert str(arrays["fcidump_sha256"]) == "8890968d443c714e7b8949caa3ea41560e72df0527cc798f7a1ff542e0707474"
+
+
+# The verifier: a task's data and an entry's artifact by hash.
+
+@pytest.fixture
+def tree(tmp_path, monkeypatch, server):
+    """A copy of the verifier's inputs and of the H2 baseline, with the verifier reading it."""
+    root = tmp_path / "repo"
+    for rel in (*verify.VERIFIER_FILES, "uv.lock", "pyproject.toml", ".python-version"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, root / rel)
+    shutil.copytree(ROOT / "schemas", root / "schemas", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "suite" / "tasks", root / "suite" / "tasks", dirs_exist_ok=True)
+    shutil.copytree(ROOT / "submissions" / H2_ENTRY, root / "submissions" / H2_ENTRY)
+    monkeypatch.setattr(verify, "ROOT", root)
+    monkeypatch.setattr(verify, "SUITE_DIR", root / "suite")
+    monkeypatch.setattr(verify, "TASKS_DIR", root / "suite" / "tasks")
+    monkeypatch.setattr(envelope_schema, "SCHEMAS", root / "schemas")
+    return root
+
+
+def pin_in_tree(tree, server, *pairs):
+    """Serve each (bytes, format, role) and pin them all in the tree's suite/blobs.json. Their SHA-256s, in order."""
+    entries = [entry(data, fmt, role, port=server.port) for data, fmt, role in pairs]
+    for e, (data, _, _) in zip(entries, pairs):
+        server.files[e["name"]] = data
+    write_pins(tree / "suite" / "blobs.json", entries)
+    return [e["sha256"] for e in entries]
+
+
+def rewrite_task(tree, tid, change):
+    """Change a task file, and re-pin it in MANIFEST.json and suite.json."""
+    path = tree / "suite" / "tasks" / f"{tid}.json"
+    task = json.loads(path.read_text())
+    change(task)
+    path.write_text(json.dumps(task, indent=1) + "\n")
+    manifest_path = tree / "suite" / "tasks" / "MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["tasks"][tid]["sha256"] = verify.sha256_file(path)
+    manifest_path.write_text(json.dumps(manifest, indent=1) + "\n")
+    suite_path = tree / "suite" / "suite.json"
+    suite = json.loads(suite_path.read_text())
+    suite["tasks_manifest_sha256"] = verify.sha256_file(manifest_path)
+    suite_path.write_text(json.dumps(suite, indent=1) + "\n")
+
+
+def test_a_task_takes_its_terms_from_a_data_file_named_by_hash(tree, server):
+    task, _ = verify.load_task(H2_TASK)
+    terms = task["terms"]
+    (sha,) = pin_in_tree(tree, server, (json.dumps({"terms": terms}).encode(), "json", "task-data"))
+
+    def by_hash(t):
+        del t["terms"]
+        t["data_sha256"] = sha
+    rewrite_task(tree, H2_TASK, by_hash)
+    loaded, _ = verify.load_task(H2_TASK)
+    assert loaded["terms"] == terms and verify.task_data(loaded) == {"terms": terms}
+    assert len(server.hits) == 1
+    verify._TARGET_UNITARY_CACHE.clear()
+    receipt = verify.verify_submission_dir(tree / "submissions" / H2_ENTRY)
+    assert receipt["passed"], receipt["reason"]
+
+
+def test_a_task_naming_a_hash_not_pinned_is_a_fault(tree, server):
+    pin_in_tree(tree, server)
+    rewrite_task(tree, H2_TASK, lambda t: t.update({"data_sha256": "0" * 64}))
+    with pytest.raises(blobs.BlobError, match="is not pinned"):
+        verify.load_task(H2_TASK)
+
+
+def blob_entry(tree, sha, size, *, keep_circuit=False):
+    """Turn the H2 baseline into an entry whose artifact is given by hash."""
+    d = tree / "submissions" / H2_ENTRY
+    env = json.loads((d / "submission.json").read_text())
+    env["artifact"] = {"kind": "synthesis-circuit", "path": "circuit.txt", "sha256": sha, "size": size, "blob": True}
+    (d / "submission.json").write_text(json.dumps(env, indent=1) + "\n")
+    if not keep_circuit:
+        (d / "circuit.txt").unlink()
+    return d
+
+
+def test_an_artifact_given_by_hash_verifies_like_its_circuit_file(tree, server):
+    d = tree / "submissions" / H2_ENTRY
+    data = (d / "circuit.txt").read_bytes()
+    before = verify.verify_submission_dir(d)
+    (sha,) = pin_in_tree(tree, server, (data, "text", "artifact"))
+    blob_entry(tree, sha, len(data))
+    receipt = verify.verify_submission_dir(d)
+    assert receipt["passed"], receipt["reason"]
+    assert receipt["artifact_sha256"] == sha == before["artifact_sha256"]
+    assert receipt["resources"] == before["resources"] and receipt["error"] == before["error"]
+    assert check_submission_tree.problems(tree) == []
+
+
+@pytest.mark.parametrize("case, reason", [
+    ("unlisted", "is not listed in suite/blobs.json as an artifact"),
+    ("task-data", "is not listed in suite/blobs.json as an artifact"),
+    ("size", "artifact.size must be"),
+    ("with circuit.txt", "must hold submission.json alone"),
+])
+def test_an_artifact_by_hash_that_is_not_a_pinned_artifact_is_refused(tree, server, case, reason):
+    d = tree / "submissions" / H2_ENTRY
+    data = (d / "circuit.txt").read_bytes()
+    sha = hashlib.sha256(data).hexdigest()
+    if case == "unlisted":
+        pin_in_tree(tree, server, (b"another file", "text", "artifact"))
+    else:
+        pin_in_tree(tree, server, (data, "text", "task-data" if case == "task-data" else "artifact"))
+    blob_entry(tree, sha, len(data) + (case == "size"), keep_circuit=case == "with circuit.txt")
+    receipt = verify.verify_submission_dir(d)
+    assert not receipt["passed"] and reason in receipt["reason"]
+    assert server.hits == []  # refused before anything is fetched
+
+
+def test_the_layout_and_the_tree_sweep_take_an_entry_by_hash(tree, server):
+    raw = json.dumps({"artifact": {"kind": "k", "path": "circuit.txt", "sha256": "a" * 64, "blob": True}})
+    assert layout.blob_artifact(raw.encode())["sha256"] == "a" * 64
+    assert layout.blob_artifact(b"not json") is None and layout.blob_artifact(b'{"artifact": {"blob": 1}}') is None
+    assert layout.problem(["submission.json"], blob=True) is None
+    assert layout.problem(["submission.json", "circuit.txt"], blob=True)
+    assert layout.problem(["submission.json"])  # without the flag, a circuit file is needed
+    d = tree / "submissions" / H2_ENTRY
+    data = (d / "circuit.txt").read_bytes()
+    (sha,) = pin_in_tree(tree, server, (data, "text", "artifact"))
+    blob_entry(tree, sha, len(data))
+    shutil.copytree(d, tree / "submissions" / "another-copy")
+    assert check_submission_tree.problems(tree) == [
+        f"submissions/{H2_ENTRY}: duplicate of submissions/another-copy: the same artifact {sha}"]
+
+
+def test_the_memo_key_of_an_entry_by_hash_is_its_hash_and_the_pins_it_reads(tree, server):
+    d = tree / "submissions" / H2_ENTRY
+    data = (d / "circuit.txt").read_bytes()
+    (sha,) = pin_in_tree(tree, server, (data, "text", "artifact"))
+    blob_entry(tree, sha, len(data))
+
+    def key():
+        ctx = board_memo.Context(tree, verify.load_suite(), site_data.memo_key_paths())
+        return board_memo.dependencies(d, H2_ENTRY, ctx)
+
+    k, circuit_sha, deps = key()
+    assert circuit_sha == sha
+    assert deps["verifier"]["suite/blobs.json"] == ["pins", {sha: blobs.load_pins(tree / "suite" / "blobs.json")[sha]}]
+    assert deps["verifier"]["suite/tasks/MANIFEST.json"].keys() == {H2_TASK}
+    # Pinning another file leaves the key as it is; changing this entry's pin changes it.
+    pins = json.loads((tree / "suite" / "blobs.json").read_text())
+    other = entry(b"another", "text", "artifact", port=server.port)
+    write_pins(tree / "suite" / "blobs.json", [*pins["blobs"], other])
+    assert key()[0] == k
+    write_pins(tree / "suite" / "blobs.json", [{**pins["blobs"][0], "description": "changed"}])
+    assert key()[0] != k
+    # A memoized receipt is served for it, and equals a fresh one.
+    receipt = verify.verify_submission_dir(d)
+    memo = board_memo.Memo(tree / "memo", tree, verify.load_suite(), site_data.memo_key_paths())
+    assert memo.lookup(H2_ENTRY, d) is None
+    memo.store(H2_ENTRY, receipt)
+    memo = board_memo.Memo(tree / "memo", tree, verify.load_suite(), site_data.memo_key_paths())
+    hit = memo.lookup(H2_ENTRY, d)
+    assert hit is not None and {k: v for k, v in hit.items() if k != "verify_seconds"} == {
+        k: v for k, v in receipt.items() if k != "verify_seconds"}
