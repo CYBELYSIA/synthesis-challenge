@@ -1437,24 +1437,33 @@ def certified_patched_rows(rows, patch, steps, order, work):
 
     Row m of the one-step expansion is scaled by `steps^-(m+1)`, the remainder by `steps^-(order+1)`, and a row
     whose share of that sum reaches `certified.PATCH_SHARE` takes the lesser of its Pauli norm and its patch norm,
-    as `_patch_rows` takes it. `patch` caches each row's patch norm by index, computed on first use and charged to
-    the same `work` as the expansion, so that a scan of step counts pays for a row only once and only when the
-    verifier's rule would have it. A patch norm over the work cap keeps the row's Pauli norm, which is never
-    tighter than the verifier's. The result is the rows `formula_bound` sums, each still divided by m + 1 by the
-    caller.
+    as `_patch_rows` takes it. `patch` caches each row's (patch norm, units of work) by index, computed on first use,
+    so that a scan of step counts computes a row only once and only when the verifier's rule would have it.
+
+    `work` holds the expansion's work and the task's cap, and is not charged here. At `steps` steps the verifier
+    takes the expansion's work plus that of the rows it patches at that step count, and raises WorkCap when the sum
+    is over the cap, rejecting the formula: it never falls back to the Pauli norm. So this returns None, and the
+    step count is infeasible, exactly when that sum is over the cap. A row whose patch norm alone takes more than
+    the cap leaves is not computed, and makes every step count that patches it infeasible. Otherwise the result is
+    the rows `formula_bound` sums, each still divided by m + 1 by the caller.
     """
     X, pauli, rest, windows = rows
     scaled = [pauli[m] / steps ** (m + 1) for m in range(order)]
     total = math.fsum(c / (m + 1) for m, c in enumerate(scaled)) + rest / steps ** (order + 1)
-    out = []
+    out, spent = [], work.done
     for m, c in enumerate(scaled):
         if c and c / (m + 1) >= certified.PATCH_SHARE * total:
             if patch[m] is None:
+                own = certified._Work(work.cap - work.done)
                 try:
-                    patch[m] = certified.patch_norm(X[m], windows, work)
+                    patch[m] = (certified.patch_norm(X[m], windows, own), own.done)
                 except certified.WorkCap:
-                    patch[m] = math.inf
-            out.append(min(c, patch[m] / steps ** (m + 1)))
+                    patch[m] = (math.inf, math.inf)
+            norm, cost = patch[m]
+            spent += cost
+            if spent > work.cap:  # the verifier raises WorkCap here
+                return None
+            out.append(min(c, norm / steps ** (m + 1)))
         else:
             out.append(c)
     return out + [rest / steps ** (order + 1)]
@@ -1482,14 +1491,16 @@ def tune_certified(task, order, grouping, log=print):
         except certified.WorkCap:  # this order of the groups takes more work than the task allows: no entry could use it
             log(f"    middle={middle}: over the work cap of {task['max_work']}")
             continue
-        patch = [None] * unit.order  # each row's patch norm, taken once, the first time a judged step count needs it
+        patch = [None] * unit.order  # each row's patch norm and work, taken once, when a judged step count needs it
         first = None
         for steps in range(1, 100000):
             if windowed is None:
                 bound = math.fsum(c / (m + 1) / steps ** (m + 1) for m, c in enumerate(rows))
             else:
-                bound = math.fsum(c / (m + 1) for m, c in
-                                  enumerate(certified_patched_rows(windowed, patch, steps, unit.order, work)))
+                patched = certified_patched_rows(windowed, patch, steps, unit.order, work)
+                if patched is None:  # the verifier's patch norms at this step count are over the work cap
+                    continue
+                bound = math.fsum(c / (m + 1) for m, c in enumerate(patched))
             bound *= 1.0 + certified.ROUNDING
             room = limit / steps - bound
             if room <= 0.05 * limit / steps:
