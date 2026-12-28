@@ -1397,8 +1397,10 @@ def _envelope_problem(env, sub_id, suite, task_ids, task_ids_are, meta, artifact
         return "artifact.sha256 does not match " + ("the circuit files" if "files" in artifact else CIRCUIT_FILE)
     # A rule for new entries only, like the version floor: committed entries are immutable.
     if new_entry and env.get("baseline") is not True and "training_regime" not in env:
-        return ("training_regime is required: \"instance_specific\" when anything beyond the number of steps and one "
-                "shared rotation precision was chosen using this task's own unitary or error, \"general\" otherwise")
+        return ("training_regime is required: \"general\" when what was chosen using this task's own unitary or error "
+                "sets only the circuit's accuracy (steps, precisions, bit widths, truncation) or picks a method from a "
+                "list named in advance, \"instance_specific\" when its structure was searched or fitted to this "
+                "instance (see SUBMIT.md, section 3)")
     return None
 
 

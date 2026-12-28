@@ -1748,8 +1748,10 @@ def main(argv=None):
     p.add_argument("--method", required=True, help="what you did, in a few words")
     p.add_argument("--tag", action="append", default=[], help="a tag from method_tags in suite/suite.json")
     p.add_argument("--training-regime", choices=("general", "instance_specific"), required=True,
-                   help="self-reported: instance_specific if anything beyond the number of steps and one shared "
-                        "rotation precision was chosen using this task's own unitary or error, else general")
+                   help="self-reported: general if what was chosen using this task's own unitary or error sets only "
+                        "the circuit's accuracy (steps, precisions, bit widths, truncation) or picks a method from a "
+                        "list named in advance; instance_specific if its structure was searched or fitted to this "
+                        "instance")
     p.add_argument("--source-repository", default="unpublished")
     p.add_argument("--source-revision", default="unpublished")
     p.add_argument("--agent-model", help="the AI model that helped, if any")

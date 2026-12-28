@@ -467,10 +467,10 @@ TAG_FILTER_SCRIPT = (
 )
 
 REGIMES = {
-    "general": "declared by the submitter: at most the number of steps and one shared rotation precision were "
-               "tuned on this task",
-    "instance_specific": "declared by the submitter: more than the number of steps and one shared rotation precision "
-                         "was chosen using this task's own unitary or error",
+    "general": "declared by the submitter: what was tuned on this task sets only the circuit's accuracy, or picks a "
+               "method from a list named in advance",
+    "instance_specific": "declared by the submitter: the circuit's structure was searched or fitted to this task's own "
+                         "unitary or error",
     "baseline": "a pinned baseline, which declares no regime",
 }
 
@@ -938,7 +938,7 @@ def chart_box(svg):
     return f"<div class=chartbox tabindex=0 role=region aria-label='Chart, scrolls sideways on a narrow screen'>{svg}</div>"
 
 
-KIND_NAMES = {"instance_specific": "tuned on this task", "general": "general method", "baseline": "baseline",
+KIND_NAMES = {"instance_specific": "fitted to this task", "general": "general method", "baseline": "baseline",
               "": "no regime declared"}
 
 
@@ -953,7 +953,7 @@ def cost_scatter(ents, on_frontier, axes, rel=""):
     present = [k for k in KIND_NAMES if any(p["kind"] == k for p in points)]
     key = "".join(f"<li><svg viewBox='-8 -8 16 16' aria-hidden=true><path d='{KINDS[k][1]}' fill='{KINDS[k][0]}' /></svg>"
                   f"{KIND_NAMES[k]}</li>" for k in present)
-    declared = " Whether a method is general or tuned is self-reported." if {"general", "instance_specific"} & set(present) else ""
+    declared = " Whether a method is general or fitted to the task is self-reported." if {"general", "instance_specific"} & set(present) else ""
     x, y = _axis_label(axes[0]), _axis_label(axes[1])
     return (f"<h2>{y} against {x}</h2><p>Cheaper is down and to the left. The outlined, named entries are on the Pareto "
             f"frontier, which also counts {budget}.{declared} Each point links to its entry. Points can "
