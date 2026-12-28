@@ -1211,7 +1211,7 @@
    "description": "FeMoco, the iron-molybdenum cofactor of nitrogenase, in the active space of Reiher et al. (arXiv:1605.03590): 54 spatial orbitals and 54 electrons, 108 spin-orbitals (Jordan-Wigner, spins interleaved), from the FCIDUMP of Zenodo record 17066718 (CC BY 4.0). Block-encode H, its electronic part, within delta = 0.01 Ha on the full space; alpha x T per use is ranked.",
    "scenario": "The headline instance of fault-tolerant chemistry estimates (Reiher et al.; von Burg et al.; Lee et al.), with delta the operator-error budget of the pilots of issue 381.",
    "heavy_check": true,
-   "caps_status": "draft: set before calibration",
+   "caps_status": "measured by calibrate_caps.py --heavy only on the pinned ubuntu-24.04 runner (image 20261129.29.1), calibrate-caps run 52308733948, the slowest of its six heavy runs: 1.76 us per operation on the task's baseline (which checked in 324 s) and 94.7 us per walked gate at the label-bit cap of 21, so the operation cap of 400,000,000 takes about 703.5 s against the heavy budget of 2400 s; the cap that fits with 20% to spare is 1,091,607,754. The cap is kept at 400,000,000 for memory: a check takes 6.7 GB at 273 million operations, and a heavy entry is checked alone on a 16 GB runner",
    "suite_version": "0.16.0"
   },
   {
@@ -1236,7 +1236,7 @@
    "description": "FeMoco, the iron-molybdenum cofactor of nitrogenase, in the active space of Reiher et al. (arXiv:1605.03590): 54 spatial orbitals and 54 electrons, 108 spin-orbitals (Jordan-Wigner, spins interleaved), from the FCIDUMP of Zenodo record 17066718 (CC BY 4.0). Block-encode H, its electronic part, within delta = 0.0008 Ha on the full space; alpha x T per use is ranked.",
    "scenario": "FeMoco at a tighter encoding error: delta = 0.8 mHa is half the QPE target accuracy of 1.6 mHa, so the encoding error alone cannot use up the accuracy QPE is run for. The same instance and caps as the task at delta = 0.01 Ha.",
    "heavy_check": true,
-   "caps_status": "draft: set before calibration",
+   "caps_status": "measured by calibrate_caps.py --heavy only on the pinned ubuntu-24.04 runner (image 20261129.29.1), calibrate-caps run 52308733948, the slowest of its six heavy runs: 1.45 us per operation on the task's baseline (which checked in 396 s) and 93.2 us per walked gate at the label-bit cap of 21, so the operation cap of 400,000,000 takes about 580.6 s against the heavy budget of 2400 s; the cap that fits with 20% to spare is 1,322,655,826. The cap is kept at 400,000,000 for memory: a check takes 6.7 GB at 273 million operations, and a heavy entry is checked alone on a 16 GB runner",
    "suite_version": "0.16.0"
   }
  ],
