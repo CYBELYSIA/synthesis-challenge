@@ -6,7 +6,7 @@
     "uv.lock": "20ea2004c201fe06083d14e4bf03844eee404610de31f54926f9b13bbdc7b889",
     ".python-version": "7b55f8e67b5623c4bef3fa691288da9437d79d3aba156de48d481db32ac7d16d",
     "conftest.py": "5dba07d57ab0705cb04944fa5ab8b967d1c86bdf71fd57525f038dd37d79dbbe",
-    "suite/suite.json": "f0e3ce188eb9ffb68b3f16342d70700c679128ee0886d122cf1b74380561f0ba",
+    "suite/suite.json": "3ac8d8980e5c1645c10679886a96e3dbbccc89328da5cf4d1f6df7a54e942976",
     "suite/tasks/MANIFEST.json": "1a543d673b5f57dbb73012ec9f7ba6d29bba1f8c1f6a0e402b94d5af3eb66e4f",
     "suite/blobs.json": "dfcfcc2d7376a3215f5215c49b9739d96dbd55ab7ec25a39e0097b107e958b46",
     ".github/ISSUE_TEMPLATE/bug.yml": "d1c9a28bac5a7eade1ae04d606a00e2965c2eb450ca2126eb3841a3642fa731b",
