@@ -10,6 +10,7 @@ import http.server
 import io
 import json
 import pathlib
+import re
 import shutil
 import socket
 import threading
@@ -60,7 +61,11 @@ class Server:
             def log_message(self, *args):
                 pass
 
-        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        class Quiet(http.server.ThreadingHTTPServer):
+            def handle_error(self, request, client_address):
+                pass  # a client that hangs up on a refused download is expected here
+
+        self.httpd = Quiet(("127.0.0.1", 0), Handler)
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
@@ -435,3 +440,28 @@ def test_the_memo_key_of_an_entry_by_hash_is_its_hash_and_the_pins_it_reads(tree
     hit = memo.lookup(H2_ENTRY, d)
     assert hit is not None and {k: v for k, v in hit.items() if k != "verify_seconds"} == {
         k: v for k, v in receipt.items() if k != "verify_seconds"}
+
+
+# CI.
+
+@pytest.mark.parametrize("workflow, jobs", [
+    ("pr-checks.yml", ("unit", "sweep", "checks")),
+    ("site.yml", ("build",)),
+    ("reverify.yml", ("reverify",)),
+    ("calibrate-caps.yml", ("calibrate",)),
+    ("first-commands.yml", ("first-commands",)),
+])
+def test_every_job_that_verifies_caches_the_pinned_blobs_on_their_pins(workflow, jobs):
+    text = (ROOT / ".github" / "workflows" / workflow).read_text()
+    for job in jobs:
+        body = re.split(r"\n  [a-z-]+:\n", text.split(f"\n  {job}:\n", 1)[1], maxsplit=1)[0]
+        step = body.split("~/.cache/synthesis-challenge/blobs", 1)
+        assert len(step) == 2, (workflow, job)
+        pins = "trusted/suite/blobs.json" if job == "checks" else "suite/blobs.json"
+        assert f"key: blobs-${{{{ hashFiles('{pins}') }}}}" in step[1].split("\n      - ", 1)[0], (workflow, job)
+        assert re.search(r"uses: actions/cache(/restore)?@[0-9a-f]{40} # v", step[0].rsplit("\n      - ", 1)[-1])
+
+
+def test_reverify_downloads_every_pin_afresh():
+    text = (ROOT / ".github" / "workflows" / "reverify.yml").read_text()
+    assert "run: uv run --frozen --no-dev python verify/blobs.py check" in text

@@ -420,3 +420,15 @@ def test_trusted_changed_prints_the_tier(tmp_path, capsys):
     root, base = _repo(tmp_path / "again", BASE, {"README.md": "# s\n"})
     assert S.main(["--root", root, "--base", base, "--trusted-changed"]) == 0
     assert capsys.readouterr().out == "false\n"
+
+
+def test_an_entry_whose_artifact_is_given_by_hash_holds_its_envelope_alone(tmp_path):
+    """"blob": true (layout.blob_artifact): submission.json alone; the verifier checks suite/blobs.json pins it."""
+    blob_env = '{"artifact": {"kind": "synthesis-circuit", "path": "circuit.txt", "sha256": "%s", "blob": true}}\n' % (
+        "a" * 64)
+    for n in "123":
+        (tmp_path / n).mkdir()
+    assert _check(tmp_path / "1", {"submissions/new/submission.json": blob_env}) == 0
+    assert _check(tmp_path / "2", {"submissions/new/submission.json": blob_env,
+                                   "submissions/new/circuit.txt": CIRCUIT}) == 1
+    assert _check(tmp_path / "3", {"submissions/new/submission.json": ENV}) == 1

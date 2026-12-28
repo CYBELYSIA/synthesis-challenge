@@ -690,9 +690,13 @@ def test_the_board_job_saves_its_memo_even_when_the_build_fails_or_times_out():
     then leave every later build cold, and timing out the same way."""
     timeout, steps = _site_build_steps()
     assert not any(re.search(r"uses: actions/cache@", s) for s in steps)
-    [restore] = [i for i, s in enumerate(steps) if "uses: actions/cache/restore@" in s]
+    [restore] = [i for i, s in enumerate(steps) if "uses: actions/cache/restore@" in s and "board-memo" in s]
     [build_step] = [i for i, s in enumerate(steps) if "--cache-dir build/board-memo" in s]
-    [save] = [i for i, s in enumerate(steps) if "uses: actions/cache/save@" in s]
+    [save] = [i for i, s in enumerate(steps) if "uses: actions/cache/save@" in s and "board-memo" in s]
+    # The pinned blobs (verify/blobs.py) are restored before the build and saved after it, failed or not.
+    [blobs_restore] = [i for i, s in enumerate(steps) if "uses: actions/cache/restore@" in s and "blobs" in s]
+    [blobs_save] = [i for i, s in enumerate(steps) if "uses: actions/cache/save@" in s and "blobs" in s]
+    assert blobs_restore < build_step < blobs_save and "if: always()" in steps[blobs_save]
     assert restore < build_step < save
     assert "if: always() && github.ref == 'refs/heads/main'" in steps[save]
     assert "if: github.ref == 'refs/heads/main'" in steps[restore]
