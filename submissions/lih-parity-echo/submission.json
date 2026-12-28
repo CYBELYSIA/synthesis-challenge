@@ -1,0 +1,33 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.lih-8q-controlled-t0.63-eps1e-3@0.16.0"
+ ],
+ "submission_id": "lih-parity-echo",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Control echoes and parity-conditioned excitation rotations",
+  "tags": [
+   "commuting-groups",
+   "phase-gadget-optimization",
+   "term-ordering"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "b75c339fc9b461b259d97355c2cb1ef315c255a2cc09a2d349b0c2fe991baa37"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific"
+}
