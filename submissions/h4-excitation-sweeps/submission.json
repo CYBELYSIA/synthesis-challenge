@@ -1,0 +1,32 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3@0.16.0"
+ ],
+ "submission_id": "h4-excitation-sweeps",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Excitation sweeps with parity controls",
+  "tags": [
+   "commuting-groups",
+   "phase-gadget-optimization"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "ee11e45da872cd3b59b9e484a23a13b5f9008b6627c8969f09e59c3a008f6169"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific"
+}

@@ -122,6 +122,12 @@ BACKGROUND = {
         "Its real-time dynamics were first simulated digitally on a few trapped-ion qubits [[martinez2016real]], and "
         "[[farrell2024quantum|Farrell et al.]] ran this truncated form on 112 qubits out to t = 14.",
         time="t = {t} is the longest evolution time of [[farrell2024quantum|Farrell et al.]] (their Sec. V)."),
+    "phi4": Background(
+        "Scalar &phi;<sup>4</sup> theory on a lattice is the standard bosonic quantum field theory benchmark "
+        "[[klco2019digitization]] [[hariprakash2024strategies]]. Digitising each site's field on four qubits gives a "
+        "Hamiltonian whose potential is diagonal in the field basis and whose kinetic term is diagonal after a per-site "
+        "quantum Fourier transform.",
+        time="t = {t} is nine times the spectral rule's time (0.009), so second-order formulas take 12 steps rather than one."),
 }
 
 # The block-encoding track (issue 381): what a block encoding is and why alpha x T per use is what is ranked, then the
@@ -156,6 +162,7 @@ KINDS = (
     ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard", "hubbard"),
     ("driven_heisenberg", "driven-heisenberg"), ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
     ("tfim", "tfim"), ("ising_mixed", "ising-mixed"), ("schwinger_truncated_t14", "schwinger-t14"), ("schwinger", "schwinger"),
+    ("phi4", "phi4"),
 )
 
 CHEMICAL_ACCURACY = 1.6  # mHa, about 1 kcal/mol

@@ -69,6 +69,7 @@ MODEL_NAME = {
     "hubbard_honeycomb": "Hubbard honeycomb",
     "schwinger_truncated": "Schwinger model",
     "schwinger_truncated_t14": "Schwinger model (t = 14)",
+    "phi4_2x4": "Lattice \u03c6\u2074 (2 sites)",
 }
 
 
