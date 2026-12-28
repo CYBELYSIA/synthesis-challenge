@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/test_check_prose.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: pytest functions, synthesis paths and ignored directories; code-revision tests dropped
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: pytest functions (no main() harness or fullboard marker), synthesis paths and ignored directories; code-revision tests dropped
 """Tests for verify/check_prose.py.
 
 Fixtures are synthetic (written to a temp tree) so the suite does not depend on

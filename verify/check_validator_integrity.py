@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/check_validator_integrity.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: this repository's trusted closure, found by glob; no validation gate before re-pinning
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: this repository's trusted closure, found by glob (TRUSTED_GLOBS pins workflows, site/ and verify/ automatically); no validation gate before re-pinning
 """Integrity check for the repo-local production verdict/policy closure (CI).
 
 Validation is only as trustworthy as the entrypoints, local dependencies, schema,

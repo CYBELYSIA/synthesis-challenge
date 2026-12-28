@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/test_check_authorship.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: fixtures are submissions/<id>/ directories; code-specific binding cases dropped; pytest cases instead of a main() harness
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: fixtures are submissions/<id>/ directories; merged submissions are immutable so code-specific non-author edit, rename and circuit-swap binding cases dropped; pytest cases instead of a main() harness
 """Tests for check_authorship.py.
 
 Builds a throwaway git repo whose base commit holds one existing entry by
