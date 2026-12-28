@@ -397,8 +397,61 @@ def test_the_audit_finds_a_receipt_that_differs_from_a_fresh_one(tree, tmp_path)
     (fresh / f"{EXACT}.receipt.json").write_text(json.dumps({**first[EXACT], "passed": False}))
     compared, bad = board_memo.audit(cache, fresh, tree, suite, site_data.memo_key_paths())
     assert compared == len(ENTRIES) and [sid for sid, _ in bad] == [EXACT]
-    assert board_memo._same({"x": 1.0, "verify_seconds": 1}, {"x": 1.0 + 1e-12, "verify_seconds": 2}) == []
+    assert board_memo._same({"x": 1.0, "verify_seconds": 1}, {"x": 1.0, "verify_seconds": 2}) == []
     assert board_memo._same({"x": 1}, {"x": True}) != []
+
+
+# Two receipts of h4-chain-8q-fitted-angles-pauli-merging from one machine, one computed with a BLAS thread per core
+# and one with a single thread (issue #429): the last bits of every float figure differ.
+NOISY = ({"epsilon_target": 0.001, "achieved_error": 0.0009978475106147968,
+          "numerical_lower_bound": 0.0009978473863660445, "numerical_margin": 8.401210998765734e-10,
+          "numerical_upper_bound": 0.0009978483507358967, "optimal_global_phase": -2.62162319730195,
+          "unitarity_drift": 6.31242060382581e-13, "phase_search": "fast"},
+         {"epsilon_target": 0.001, "achieved_error": 0.0009978475105628943,
+          "numerical_lower_bound": 0.0009978473863656823, "numerical_margin": 8.401209652778637e-10,
+          "numerical_upper_bound": 0.0009978483506838595, "optimal_global_phase": -2.6216231973020783,
+          "unitarity_drift": 6.312420622795058e-13, "phase_search": "fast"})
+
+
+def test_the_audit_takes_last_bit_noise_in_an_error_block_and_nothing_else():
+    a, b = NOISY
+    receipt = {"passed": True, "resources": {"t_count": 10, "toffoli_equivalents": 2.5}, "verify_seconds": 1.0}
+    assert board_memo._same({**receipt, "error": a}, {**receipt, "error": b}) == []
+    family = {"members": {"6q": {"error": a, "verify_seconds": 1.0}}}
+    assert board_memo._same(family, {"members": {"6q": {"error": b, "verify_seconds": 2.0}}}) == []
+    # A real change to a figure, a verdict or anything outside an error block is found.
+    eps = a["epsilon_target"]
+    for k in ("achieved_error", "numerical_upper_bound", "numerical_margin", "unitarity_drift"):
+        moved = {**a, k: a[k] + 2 * board_memo.FLOAT_TOL * eps}
+        assert board_memo._same({"error": a}, {"error": moved}) == [f"/error/{k}: {a[k]!r} and {moved[k]!r}"]
+    assert board_memo._same({**receipt, "error": a}, {**receipt, "passed": False, "error": a}) != []
+    assert board_memo._same({"error": a}, {"error": {**a, "epsilon_target": eps * (1 + 1e-12)}}) != []
+    assert board_memo._same({"error": a}, {"error": {**a, "phase_search": "exhaustive"}}) != []
+    noise = {**receipt, "resources": {"t_count": 10, "toffoli_equivalents": 2.5 + 1e-15}}
+    assert board_memo._same(receipt, noise) != []
+    assert board_memo._same({"error": a}, {"error": {**a, "achieved_error": float("nan")}}) != []
+    # The tolerance covers what the margin can move by on a passing entry, ten times a drift of at most the unitarity
+    # tolerance, on every task, and stays a millionth of epsilon.
+    suite = verify.load_suite()
+    tasks = [json.loads(p.read_text()) for p in (ROOT / "suite" / "tasks").glob("*.json") if p.name != "MANIFEST.json"]
+    reach = suite["numerical_margin"]["drift_factor"] * suite["numerical_unitarity_tol"]
+    # (A block-encoding task has a delta and no dense simulation, so no drift.)
+    assert all(reach <= board_memo.FLOAT_TOL * t["epsilon"] * (1 + 1e-9) for t in tasks if "epsilon" in t)
+    assert board_memo.FLOAT_TOL <= 1e-6
+
+
+# Two receipts of one member of heisenberg-chain-pyzx-default, with the same verifier code, from two of the board's
+# builds on GitHub's runners (27 December 2026): the drift moved by 8%, and the margin and the bound with it.
+CROSS_RUNNER = ({"epsilon_target": 0.001, "numerical_upper_bound": 0.000977806349999772,
+                 "numerical_margin": 3.5399301857468197e-09, "unitarity_drift": 2.413501857468197e-11},
+                {"epsilon_target": 0.001, "numerical_upper_bound": 0.000977806370275695,
+                 "numerical_margin": 3.560187757550392e-09, "unitarity_drift": 2.6160775755039217e-11})
+
+
+def test_the_audit_takes_the_noise_between_two_runners():
+    a, b = CROSS_RUNNER
+    assert board_memo._same({"error": a}, {"error": b}) == []
+    assert board_memo._same({"error": a}, {"error": {**b, "numerical_upper_bound": 0.000977808}}) != []
 
 
 # --- the lists in board_memo.py stay true to what the verifier reads ---
@@ -452,10 +505,15 @@ def test_the_names_verify_py_reads_from_a_path_module_are_known():
 
 
 def test_the_schema_pin_is_the_only_one_the_verifier_reads():
+    # blobs.py also checks the pin of the schema of suite/blobs.json. That pin, and that schema, can only make the pin
+    # file load or raise, never change a verdict, so the key holds the envelope schema's pin alone.
     for rel in VERIFIER_MODULES:
         text = (ROOT / rel).read_text()
-        assert re.findall(r"envelope_schema\.load\(([^)]*)\)", text) in ([], [""]), rel
-        assert "PINS.json" not in text or rel in ("verify/envelope_schema.py", "verify/verify.py"), rel
+        # block_encoding.py reads its declaration schema, a verifier file whole, whose pin the memo checks when it starts.
+        assert re.findall(r"envelope_schema\.load\(([^)]*)\)", text) in (
+            [], [""], *([["SCHEMA_NAME"]] if rel == "verify/blobs.py" else []),
+            *([['"block_encoding_declaration.schema.json"']] if rel == "verify/block_encoding.py" else [])), rel
+        assert "PINS.json" not in text or rel in ("verify/envelope_schema.py", "verify/verify.py", "verify/blobs.py"), rel
 
 
 def test_the_keys_the_memo_narrows_are_read_where_it_says():
@@ -480,5 +538,7 @@ def test_the_keys_the_memo_narrows_are_read_where_it_says():
         "verify_submission_dir": {"baselines"},          # the same
         "_rejection": {"version"},                       # the suite version a receipt records, restamped
         "_certified_receipt": {"version"},
+        "_block_encoding_receipt": {"version"},
+        "heavy_task_ids": {"tasks"},                     # which CI step verifies an entry, never its receipt
         "verify_circuit": {"version"},
     }

@@ -11,6 +11,7 @@ import re
 import pytest
 
 import baselines
+import blobs
 import board_memo
 import build
 import site_data
@@ -107,6 +108,13 @@ def test_exports_are_consistent_with_the_board(built):
     assert {r["submission_id"] for r in data["entries"]} == {"alpha-entry", "evil-entry", "broken-entry"}
     stats = json.loads((out / "stats.json").read_text())
     assert stats["submissions"] == 3 and stats["valid_submissions"] == 1  # the malformed author is refused
+    # The data release, counted from the pins at build time (issue #484), once in stats.json and once on the Rules page.
+    pins = blobs.load_pins()
+    assert stats["data_release"] == {"assets": len(pins), "bytes": sum(p["size"] for p in pins.values())}
+    assert stats["data_release"]["assets"] >= 1
+    rules = (out / "rules.html").read_text()
+    assert (f"They come to {stats['data_release']['assets']:,} files and "
+            f"{stats['data_release']['bytes'] / 1e6:,.1f} MB") in rules
     sitemap = (out / "sitemap.xml").read_text()
     assert "index.html" in sitemap and "fieldnotes.html" in sitemap and "404.html" not in sitemap
 
@@ -690,9 +698,13 @@ def test_the_board_job_saves_its_memo_even_when_the_build_fails_or_times_out():
     then leave every later build cold, and timing out the same way."""
     timeout, steps = _site_build_steps()
     assert not any(re.search(r"uses: actions/cache@", s) for s in steps)
-    [restore] = [i for i, s in enumerate(steps) if "uses: actions/cache/restore@" in s]
+    [restore] = [i for i, s in enumerate(steps) if "uses: actions/cache/restore@" in s and "board-memo" in s]
     [build_step] = [i for i, s in enumerate(steps) if "--cache-dir build/board-memo" in s]
-    [save] = [i for i, s in enumerate(steps) if "uses: actions/cache/save@" in s]
+    [save] = [i for i, s in enumerate(steps) if "uses: actions/cache/save@" in s and "board-memo" in s]
+    # The pinned blobs (verify/blobs.py) are restored before the build and saved after it, failed or not.
+    [blobs_restore] = [i for i, s in enumerate(steps) if "uses: actions/cache/restore@" in s and "blobs" in s]
+    [blobs_save] = [i for i, s in enumerate(steps) if "uses: actions/cache/save@" in s and "blobs" in s]
+    assert blobs_restore < build_step < blobs_save and "if: always()" in steps[blobs_save]
     assert restore < build_step < save
     assert "if: always() && github.ref == 'refs/heads/main'" in steps[save]
     assert "if: github.ref == 'refs/heads/main'" in steps[restore]
@@ -1104,7 +1116,10 @@ def test_every_task_and_family_has_a_readable_name_and_no_raw_formula(built):
     assert site_pages.track_name("block-encoding") == "Block encoding"
     assert " 1 baselines" not in home
     for page in [*(out / "tasks").glob("*.html"), *(out / "families").glob("*.html")]:
-        assert "e<sup>&minus;iHt</sup>" in page.read_text(), page
+        # A block-encoding task asks for no evolution: its page states the block it asks for instead.
+        block = page.name.startswith("block-encoding.")
+        assert ("e<sup>&minus;iHt</sup>" in page.read_text()) != block, page
+        assert ("&#8214;&alpha; B &minus; A&#8214;" in page.read_text()) == block, page
     for path in out.rglob("*.html"):
         assert "e^{" not in path.read_text(), path
 
@@ -1178,7 +1193,7 @@ def test_the_scatter_plots_every_valid_entry_and_names_the_frontier(built):
     assert set(re.findall(r'<a href="\.\./entries/([^"]+)\.html" aria-label', chart)) == {"baseline-x", "compiler", "tuned"}
     assert re.findall(r"<text class=name [^>]*>([^<]*)<", chart) == ["tuned"] and chart.count('class="mark front"') == 1
     assert "tuned: T-count 200, T-depth 100, 0 ancillas, on the Pareto frontier" in chart
-    assert "tuned on this task" in chart and "no regime declared" not in chart
+    assert "fitted to this task" in chart and "no regime declared" not in chart
     assert "T-depth against T-count" not in _task_page(built, [base], [], ["baseline-x"])[0]  # nothing to compare
     undeclared = _task_page(built, [base], [_board_entry("old", 5, 0)], ["old"])[0]  # and a zero, which has no logarithm
     assert "no regime declared" in undeclared and "T-depth</text>" in undeclared and "T-count (log scale)</text>" in undeclared

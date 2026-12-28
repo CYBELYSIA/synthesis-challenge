@@ -1,0 +1,42 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "block-encoding",
+ "task_ids": [
+  "block-encoding.h4-chain-sto3g-8q-delta1e-2@0.16.0"
+ ],
+ "submission_id": "baseline-be-h4-chain-8q-pauli-lcu",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Pauli-string LCU: alias-sampled PREPARE and a unary-iteration SELECT, without measurement",
+  "tags": [
+   "pauli-lcu",
+   "qrom-lookup"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/be_baselines.py",
+  "check": "block-encoding",
+  "kind": "pauli-lcu",
+  "coin_bits": 6,
+  "alpha": 5.63943739032443
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "374aa38c6fdf30eee6dbbde786656b27d7fda44af556b21e87dc192f0dc30e1e"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "70b6293df626152f15a53235b072cf85294969c8",
+  "references": [
+   "babbush2018encoding",
+   "low2019hamiltonian"
+  ]
+ },
+ "training_regime": "general"
+}

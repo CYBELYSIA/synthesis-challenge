@@ -4,6 +4,7 @@
 #   adapted: .dem refusal replaced by a binary/archive refusal; per-name caps for circuit.txt and submission.json; executable submission files, --allow and deletion cases added
 """Tests for verify/check_added_blobs.py, ported from qldpc-challenge verify/test_check_added_blobs.py."""
 
+import pathlib
 import subprocess
 
 import pytest
@@ -109,15 +110,51 @@ def test_circuit_and_envelope_have_their_own_caps(tmp_path, capsys):
     assert "notes/circuit.txt: 3,000 bytes, over the 2,000-byte cap for a file a PR adds" in out
 
 
-def test_the_default_caps_match_the_verifier():
-    assert C.MAX_CIRCUIT_BYTES == verify.MAX_CIRCUIT_BYTES == 8 * 1024 * 1024
+def test_the_in_git_cap_of_a_circuit_is_apart_from_the_verifiers_caps():
+    """A committed circuit takes 4 MB until step 4 of #484, other files 2 MB; the verifier keeps its caps per kind."""
+    assert C.MAX_CIRCUIT_BYTES == C.MAX_GIT_CIRCUIT_BYTES == 4_000_000 and C.MAX_BLOB_BYTES == 2_000_000
+    assert verify.MAX_CIRCUIT_BYTES == 8 * 1024 * 1024 and verify.MAX_RECIPE_BYTES == 16 * 1024 * 1024
     assert C.MAX_ENVELOPE_BYTES == verify.MAX_ENVELOPE_BYTES == 256 * 1024
+    import check_pre_commit
+    assert check_pre_commit.MAX_GIT_CIRCUIT_BYTES == C.MAX_CIRCUIT_BYTES
+    assert check_pre_commit.MAX_CIRCUIT_BYTES == verify.MAX_CIRCUIT_BYTES
+    assert check_pre_commit.MAX_RECIPE_BYTES == verify.MAX_RECIPE_BYTES
 
 
 def test_the_cap_clears_every_file_a_pr_legitimately_adds():
-    """The largest baseline circuit (0.59 MB) and uv.lock (0.38 MB) sit well under the caps."""
+    """uv.lock (0.38 MB) sits well under the cap; a circuit at the 400k gate cap (about 4.5 MB) goes by hash."""
     assert C.MAX_BLOB_BYTES >= 1_500_000
-    assert C.MAX_CIRCUIT_BYTES >= 4_500_000  # a circuit at the 400k gate cap
+
+
+def test_every_committed_circuit_on_main_is_under_the_in_git_cap():
+    """The largest, a 2.17 MB formula of a -mixed task, is under 4 MB; when the cap returns to 2 MB it stays, since a
+    file already committed is never refused."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    sizes = {p.relative_to(root).as_posix(): p.stat().st_size for p in (root / "submissions").glob("*/circuit*.txt")}
+    assert max(sizes.values()) <= C.MAX_CIRCUIT_BYTES
+    assert [p for p, n in sizes.items() if n > C.MAX_BLOB_BYTES] == [
+        "submissions/baseline-hubbard-10x5-100q-suzuki4-certified-mixed/circuit.txt"]
+
+
+def test_a_new_circuit_over_4_mb_is_refused_with_the_way_by_hash(tmp_path, capsys):
+    repo = _repo(tmp_path)
+    _commit(repo, {"submissions/a/circuit.txt": C.MAX_CIRCUIT_BYTES + 1, "submissions/b/circuit.txt": 1000})
+    assert _main(repo, "--max-added-bytes", str(10 ** 8)) == 1
+    out = capsys.readouterr().out
+    assert (f"submissions/a/circuit.txt: {C.MAX_CIRCUIT_BYTES + 1:,} bytes, over the 4,000,000-byte cap for a "
+            "circuit.txt; a larger circuit is given by hash") in out, out
+    assert "submissions/b/" not in out
+
+
+@pytest.mark.parametrize("grow, refused", [(-10, False), (0, False), (1, True)])
+def test_a_file_over_its_cap_is_refused_only_when_it_grew(tmp_path, capsys, grow, refused):
+    repo = _repo(tmp_path)
+    _commit(repo, {"submissions/a/circuit.txt": 3000, "suite/a.json": 3000})
+    _git(repo, "branch", "-f", "base")
+    _commit(repo, {"submissions/a/circuit.txt": b"y" * (3000 + grow), "suite/a.json": b"y" * (3000 + grow)})
+    assert _main(repo, "--max-bytes", "2000", "--circuit-max-bytes", "2000") == int(refused)
+    out = capsys.readouterr().out
+    assert ("submissions/a/circuit.txt" in out) == refused and ("suite/a.json" in out) == refused, out
 
 
 def test_an_allow_glob_exempts_the_size_cap_but_never_a_binary(tmp_path, capsys):
@@ -301,3 +338,44 @@ def test_an_unknown_base_ref_is_not_blamed_on_missing_history(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "could not diff against no-such-ref" in out
     assert "base history is missing" not in out
+
+
+def test_a_pr_over_the_budget_of_bytes_added_to_git_is_refused(tmp_path, capsys):
+    """Each file under the per-file cap, but together over the per-PR budget."""
+    repo = _repo(tmp_path)
+    _commit(repo, {f"data/part{i}.txt": 1_500_000 for i in range(4)})
+    assert _main(repo) == 1
+    out = capsys.readouterr().out
+    assert "adds 6,000,000 bytes to git, over the budget of 5,000,000" in out and "data release" in out
+    assert _main(repo, "--max-added-bytes", "6000000") == 0
+
+
+def test_the_budget_counts_growth_and_never_credits_a_deletion(tmp_path, capsys):
+    repo = _repo(tmp_path)
+    _commit(repo, {"a.txt": 1_000_000, "b.txt": 1_000_000})
+    _git(repo, "branch", "-f", "base")
+    (repo / "b.txt").unlink()
+    _commit(repo, {"a.txt": 1_200_000, "c.txt": 300_000})
+    assert _main(repo, "--max-added-bytes", "500000") == 0
+    assert "500,000 bytes added to git" in capsys.readouterr().out
+    assert _main(repo, "--max-added-bytes", "499999") == 1
+    assert C.MAX_ADDED_BYTES == 5_000_000
+
+
+def test_the_pre_commit_hook_refuses_a_circuit_over_the_in_git_cap(tmp_path, monkeypatch, capsys):
+    import json
+
+    import check_pre_commit
+
+    _git(tmp_path, "init", "-q", "-b", "main")
+    sub = tmp_path / "submissions" / "entry-big"
+    sub.mkdir(parents=True)
+    circuit = verify.dumps_circuit("synthetic.smoke-2q", 2, [["H", 0], ["CNOT", 0, 1], ["T", 1]])
+    (sub / "circuit.txt").write_text(circuit)
+    (sub / "submission.json").write_text(json.dumps({"submission_id": "entry-big"}, indent=1) + "\n")
+    _git(tmp_path, "add", "-A")
+    assert check_pre_commit.main(["--root", str(tmp_path)]) == 0
+    monkeypatch.setattr(check_pre_commit, "MAX_GIT_CIRCUIT_BYTES", len(circuit) - 1)
+    assert check_pre_commit.main(["--root", str(tmp_path)]) == 1
+    out = capsys.readouterr().out
+    assert "cap for a committed circuit; a larger circuit is given by hash" in out, out

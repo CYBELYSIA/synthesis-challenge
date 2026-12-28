@@ -52,6 +52,13 @@ gate cap and every mixture sits in a dense op, so the worst case adds the gate c
 the dense-op cap times the cost of a mixture. On a task checked by a bound the letters are limited only by the size
 cap of the file, one byte a letter at most, and the worst case adds that many letters.
 
+A block-encoding task (verify/block_encoding.py, issue 381) has caps on its built operations, its label bits and
+its qubits. Its check costs about the same per operation for entries of one kind, so the script times every
+committed baseline of the task, through the verifier, and takes the slowest seconds per operation. A gate list
+can also hold up to the grammar's 1,000,000 operations on labels of up to the label-bit cap, so it times the walk
+of classical gates on labels of that width too. The cap on operations is the one that fits --block-budget with
+20% to spare at the slower of the two.
+
     python calibration/calibrate_caps.py [--budget 60] [--family-budget 480] [--only TEXT] [--out caps.json]
 """
 
@@ -316,6 +323,69 @@ def mixture_costs(n_mixtures=200, elements=4, length=250):
     return per_letter, max(whole - 2 * letters, 0.0) / n_mixtures
 
 
+def be_baselines(tid):
+    """The committed baselines of a block-encoding task: (id, circuit text), from circuit.txt or, for an entry that
+    gives its artifact by hash (FeMoco), from the data release through verify.read_entry_circuit."""
+    out = []
+    for d in sorted((verify.ROOT / "submissions").glob("baseline-*")):
+        raw_env = (d / verify.ENVELOPE_FILE).read_bytes()
+        env = json.loads(raw_env)
+        if env["task_ids"][0].partition("@")[0] == tid:
+            raw = verify.read_entry_circuit(d, raw_env)
+            if isinstance(raw, str):
+                raise RuntimeError(f"{d.name}: {raw}")
+            out.append((d.name, raw.decode("ascii")))
+    return out
+
+
+def walk_seconds_per_op(label_bits, n_ops=2000):
+    """Seconds per classical gate of the gate-list walk on labels of `label_bits` bits, each a 2^bits-bit value."""
+    import block_encoding as be
+    m = label_bits
+    block, work = list(range(m)), list(range(m, m + 8))
+    ops = [("H", q) for q in block] + [("SCOPE", tuple(block[:1]))]
+    body = [("CNOT", block[i % m], work[i % 8]) for i in range(n_ops)]
+    walk_ops = [(i, op) for i, op in enumerate(ops[:-1] + body + body[::-1] + [("H", q) for q in block])]
+    circuit = {"n": m + 10, "block": block, "system": [m + 8], "pg": [], "ops": []}
+    w = be.Walk(circuit, [], "auto", {})
+    w.K = w.V = m
+    w.var = {q: i for i, q in enumerate(block)}
+    w.state = {q: "closed" for q in block}
+    t0 = time.perf_counter()
+    for i, op in walk_ops:
+        if op[0] == "H":
+            w.hadamard(op[1], f"op {i}")
+        else:
+            w.classical(op, f"op {i}")
+    return (time.perf_counter() - t0) / (2 * n_ops)
+
+
+def be_row(task, budget):
+    import block_encoding as be
+    target = verify.block_encoding_target(task)
+    timed, per_op = [], 0.0
+    for sid, text in be_baselines(task["id"]):
+        t0 = time.perf_counter()
+        r = be.check_entry(text, task, target)
+        seconds = time.perf_counter() - t0
+        ops = r["resources"]["operations"]
+        timed.append({"baseline": sid, "passed": r["passed"], "seconds": round(seconds, 2), "operations": ops,
+                      "form": r["entry_form"]})
+        per_op = max(per_op, seconds / ops)
+    walk = walk_seconds_per_op(task["max_label_bits"])
+    # A gate list holds at most the grammar's MAX_LINES operations, whatever the task's cap; past that, an entry is a
+    # recipe, checked at the baselines' rate. (On the chains the cap is MAX_LINES, so this is the slower rate there.)
+    lines = min(task["max_operations"], be.MAX_LINES)
+    worst_list = walk * lines
+    seconds = max(per_op * task["max_operations"], worst_list)
+    within = int(0.8 * budget / max(per_op, walk)) if walk * lines > 0.8 * budget else int(0.8 * budget / per_op)
+    return {"task": task["id"], "baselines": timed, "seconds_per_operation": per_op,
+            "walk_seconds_per_operation_at_label_cap": walk, "label_bit_cap": task["max_label_bits"],
+            "gate_list_seconds_at_caps": round(worst_list, 1), "draft_operation_cap": task["max_operations"],
+            "seconds_at_draft_cap": round(seconds, 1), "operation_cap_within_budget": within,
+            "draft_caps_fit": seconds <= budget and all(b["passed"] for b in timed)}
+
+
 def runner_details(environ=None):
     """Where this run happened, read from the environment GitHub Actions sets."""
     env = os.environ if environ is None else environ
@@ -344,19 +414,41 @@ def main(argv=None):
                     help="seconds for all members of a family together; the pull-request check stops at 600")
     ap.add_argument("--bound-budget", type=float, default=300.0,
                     help="seconds for the bound of a task that is checked by one; the pull-request check stops at 600")
+    ap.add_argument("--block-budget", type=float, default=300.0,
+                    help="seconds for a block-encoding entry at its task's caps; the pull-request check stops at 600")
+    ap.add_argument("--heavy-budget", type=float, default=2400.0,
+                    help="seconds for an entry of a task suite.json marks heavy_check (FeMoco), at its caps; CI checks "
+                         "such an entry alone, in a step with a limit of 60 minutes (CONTRIBUTING.md, 'Time budget')")
+    ap.add_argument("--heavy", choices=("skip", "only", "include"), default="skip",
+                    help="the tasks suite.json marks heavy_check: left out (default), alone, or with the rest; "
+                         "calibrate-caps.yml measures them in runs of their own")
     ap.add_argument("--only", default="", help="measure only the tasks and members whose id contains this text")
     ap.add_argument("--out", help="write the measurements as JSON")
     args = ap.parse_args(argv)
 
     suite = verify.load_suite()
-    rows, totals, bound_rows = [], {}, []
-    per_letter, per_mixture = mixture_costs() if any(t.get("mixtures") for t in suite["tasks"]) else (0.0, 0.0)
-    blocks = block_rate() if any(t.get("check") == "bound" for t in suite["tasks"]) else None
+    heavy = verify.heavy_task_ids(suite)
+    rows, totals, bound_rows, be_rows = [], {}, [], []
+    light = args.heavy != "only"
+    per_letter, per_mixture = (mixture_costs() if light and any(t.get("mixtures") for t in suite["tasks"])
+                               else (0.0, 0.0))
+    blocks = block_rate() if light and any(t.get("check") == "bound" for t in suite["tasks"]) else None
     families = {m["task_id"]: f["id"] for f in suite.get("families", []) for m in f["members"]}
     for tid in [*(t["id"] for t in suite["tasks"]), *families]:
-        if args.only not in tid:
+        if args.only not in tid or (args.heavy == "skip" and tid in heavy) or (args.heavy == "only" and tid not in heavy):
             continue
         task, _ = verify.load_task(tid)
+        if task.get("track") == verify.BLOCK_ENCODING_TRACK:
+            budget = args.heavy_budget if tid in heavy else args.block_budget
+            row = {**be_row(task, budget), "budget_seconds": budget}
+            be_rows.append(row)
+            print(f"{tid}: {row['seconds_per_operation'] * 1e6:.2f} us per operation on its baselines, "
+                  f"{row['walk_seconds_per_operation_at_label_cap'] * 1e6:.1f} us per walked gate at "
+                  f"{row['label_bit_cap']} label bits | {row['seconds_at_draft_cap']} s at the operation cap "
+                  f"{row['draft_operation_cap']} | cap within {budget:g} s with 20% to spare: "
+                  f"{row['operation_cap_within_budget']} ({'fits' if row['draft_caps_fit'] else 'DOES NOT FIT'})",
+                  flush=True)
+            continue
         if task.get("check") == "bound":
             seconds, units = bound_seconds(task)
             # The mixtures' letters, at most one a byte of the largest file, each read twice (matrix, then delta).
@@ -450,6 +542,7 @@ def main(argv=None):
             "python": platform.python_version(), "cpu_model": cpu_model(), "pinned_runner": is_pinned_runner(runner),
             "runner": runner, "family_budget_seconds": args.family_budget, "family_worst_case_s": totals,
             "bound_budget_seconds": args.bound_budget, "bound_rows": bound_rows,
+            "block_budget_seconds": args.block_budget, "heavy_budget_seconds": args.heavy_budget, "heavy": args.heavy, "block_rows": be_rows,
             "rows": rows}, indent=1) + "\n")
     for r in rows:
         if r["draft_dense_op_cap_held"]:
@@ -470,7 +563,12 @@ def main(argv=None):
         print(f"::error::{r['task']}: the bound takes {r['seconds_at_draft_cap']} s at the draft work cap "
               f"{r['draft_work_cap']}, over the {args.bound_budget:g} s budget (at most {r['work_cap_within_budget']})",
               flush=True)
-    return 1 if misfits or over or slow else 0
+    unfit = [r for r in be_rows if not r["draft_caps_fit"]]
+    for r in unfit:
+        print(f"::error::{r['task']}: {r['seconds_at_draft_cap']} s at the draft operation cap "
+              f"{r['draft_operation_cap']}, over the {r['budget_seconds']:g} s budget, or a baseline fails "
+              f"(at most {r['operation_cap_within_budget']})", flush=True)
+    return 1 if misfits or over or slow or unfit else 0
 
 
 if __name__ == "__main__":

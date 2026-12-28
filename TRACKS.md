@@ -4,6 +4,7 @@ Two tracks group the tasks and families of `suite/suite.json`. Each records unde
 
 - **`molecular-evolution`:** Molecular Hamiltonians: many non-local terms with a wide spread of coefficients. These reward term ordering, grouping and the handling of many small terms.
 - **`lattice-evolution`:** Lattice Hamiltonians: few, geometrically local terms. These reward commuting-layer parallelism and the structure of the lattice.
+- **`block-encoding`:** block encodings of molecular Hamiltonians, added in 0.16.0, [below](#the-block-encoding-track-v016).
 
 Every task and family member asks for e^{−iHt}, or its controlled version with qubit 0 as the control, to ε = 10⁻³.
 
@@ -32,6 +33,7 @@ The time of each task up to 10 qubits follows the spectral rule, t = π / (λ_ma
 | `lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3` | scored, by a bound | 100 | 0 | 0.38 | Staggered Schwinger model on 50 spatial sites (100 qubits, open ends, m = 0.5, g = 0.3, no background field), Jordan-Wigner, with the CP-symmetric electric interaction of the zero-charge sector truncated beyond one spatial site (Farrell et al., arXiv:2401.08044, Eq. 6), identity dropped. The 540 terms are the 198 hops (1/4)(XX + YY), those from an even qubit then those from an odd one, then the 100 Z terms, then the 242 ZZ terms, of range at most 3, in colours of disjoint pairs. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation. |
 | `lattice-evolution.hubbard-honeycomb-100q-t0.97-eps1e-3` | scored, by a bound | 100 | 0 | 0.97 | Fermi-Hubbard model on an open honeycomb lattice of 50 sites (t_hop = 1, U = 4), on-site term U n_up n_down, drawn as a brick wall: the sites of a 10 x 5 grid, with every bond between columns, and a bond between (r, c) and (r + 1, c) only where r + c is even, 63 bonds in all. Jordan-Wigner in row-major site order with the two spins of a site next to each other: site (r, c) = 5r + c is on qubits 2(5r + c), spin up, and 2(5r + c) + 1, spin down. The 252 hopping terms are listed in three colours of disjoint bonds (between columns with r + c even, with r + c odd, then between rows), each colour in layers of disjoint strings, then the identity and the 150 on-site terms. A hop between rows carries a Jordan-Wigner string of 9 Z. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation. |
 | `lattice-evolution.heisenberg-6x6-36q-t0.4-eps1e-3` | scored, by a bound | 36 | 0 | 0.4 | Heisenberg model on an open 6 x 6 lattice with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1], committed as data, site (r, c) on qubit 6r + c. The 180 couplings are listed in four colours of disjoint bonds (between columns from an even column, from an odd column, then between rows from an even row, from an odd row), each bond as XX, YY and ZZ, then the 36 Z fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation. |
+| `lattice-evolution.heisenberg-10x10-100q-t0.4-eps1e-3` | scored, by a bound | 100 | 50 | 0.4 | Heisenberg model on an open 10 x 10 lattice with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1] (the committed 100-qubit field of the Heisenberg chain), site (r, c) on qubit 10r + c. The 540 couplings are listed in four colours of disjoint bonds, each bond as XX, YY and ZZ, then the 100 Z fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation. |
 
 The `suite_version` of each task in `suite/suite.json` gives the suite version in force when it was added. The descriptions are those of `suite/suite.json`.
 
@@ -99,3 +101,14 @@ The baselines of the v0.1 tasks are second-order Trotter circuits with gridsynth
 Each entry's note under [`notes/`](notes/) gives the details, and [`fieldnotes/`](fieldnotes/) records what did not work.
 
 The task files under [`suite/tasks/`](suite/tasks/) are binding, and `suite/tasks/MANIFEST.json` pins them by SHA-256. [`CONTRIBUTING.md`](CONTRIBUTING.md#adding-a-task) says how a task is added.
+
+## The block-encoding track
+
+A third track, `block-encoding`, ranks block encodings rather than evolutions: α × T per use, T-depth and logical qubits, with a pinned encoding error δ in Hartree and the electron-number shift of [the README](README.md#the-block-encoding-track). [`SUBMIT.md`](SUBMIT.md#entries-for-a-block-encoding-task) has the formats of an entry.
+
+| Task | Role | System qubits | Electrons | δ (Ha) | Description |
+| --- | --- | ---: | ---: | ---: | --- |
+| `block-encoding.h4-chain-sto3g-8q-delta1e-2` | scored | 8 | 4 | 0.01 | H₄: four hydrogens on a line, 1.0 A apart, STO-3G with Löwdin orbitals, spins interleaved under Jordan-Wigner. Block-encode its electronic Hamiltonian on the full space. |
+| `block-encoding.h8-chain-sto3g-16q-delta1e-2` | scored | 16 | 8 | 0.01 | H₈: eight hydrogens on a line, as H₄. |
+| `block-encoding.femoco-reiher-108q-delta1e-2` | scored | 108 | 54 | 0.01 | FeMoco, the iron-molybdenum cofactor of nitrogenase, in the active space of Reiher et al. (arXiv:1605.03590): 54 orbitals and 54 electrons, from the FCIDUMP of Zenodo record 17066718 (CC BY 4.0), kept outside git as an asset of the `data` release, pinned by its SHA-256 in `suite/blobs.json` (issue 484). Entries are recipes: a gate list of this size would not fit the file cap. A check takes about 20 minutes and 6.3 GB, so CI verifies these entries one at a time in steps of their own (CONTRIBUTING.md, "Time budget"). |
+| `block-encoding.femoco-reiher-108q-delta8e-4` | scored | 108 | 54 | 0.0008 | FeMoco as above, within δ = 0.8 mHa, half the QPE target accuracy of 1.6 mHa. |

@@ -101,8 +101,11 @@ def test_the_file_round_trip_and_the_bound_match_the_spike(one_orbital):
     shift = {"f": (f0, 0.0, 0.0), "electrons": 2, "value": f0}
     for spike_target, ours in ((sr.Integrals(h, g, traceless=True), target(h, g)), (strings(h, g),) * 2):
         want = sr.certify(c, spike_target, alpha, 0.01, measured=False, shift=shift)
-        got = be.check_entry(text, TASK, ours)
+        # The spike's own form: the fermion form for integrals, the Majorana form for Pauli strings.
+        got = be.check_entry(text, TASK, ours, forms=("fermion",) if isinstance(ours, be.Integrals) else ("majorana",))
         assert got["passed"] == want["passed"]
+        both = be.check_entry(text, TASK, ours)  # by default, the smaller of the forms' proven bounds
+        assert both["error"]["bound"] <= got["error"]["bound"] and (both["passed"] or not got["passed"])
         # The same operator and bound, up to the proven rounding allowance (the spike's was an estimate).
         assert math.isclose(got["error"]["bound"], want["bound"], rel_tol=1e-6, abs_tol=1e-9)
         # The leakage pays sqrt(2 e) for the rounding e of the gradient words: about 1e-6 here.
@@ -329,3 +332,36 @@ def test_a_pass_is_rechecked_in_mpmath():
     assert r["error"]["rounding"] > 0
     fail = be.check_entry(entry(c, declaration(alpha * 1.01, f0)), TASK, strings(h, g))
     assert fail["error"]["mpmath_recheck"] is None  # only a pass is rechecked
+
+
+def test_identity_basis_rounding_stays_small_on_high_degree_spin_models():
+    """Issue 428: Pauli-LCU with single-qubit X terms has O == I and Majorana degree up to 2n - 1."""
+    import lattice_be_pilot as lp
+    r = lp.run("kitaev", 4, 4, 0.05, 8)
+    assert r["passed"]
+    assert 0 < r["rounding"] < 1e-10
+    assert r["bound"] < 0.05 * r["alpha"]
+
+
+def test_identity_basis_nonzero_err_bounds_perturbed_rotation():
+    """When O == I with residual basis.err > 0, the linear telescoping bound stays sound and finite."""
+    n = 4
+    size = 2 * n
+    # Single-qubit X on the last qubit has Jordan-Wigner Majorana degree 2n - 1 = 7.
+    item = {(1 << (n - 1), 0, 0): 1.0}
+    theta = 1e-4
+    # Exact Givens rotation in plane (1, 7): g_1 appears in X_3, g_7 does not, so g_1 g_7 anticommutes with X_3.
+    O_exact = np.eye(size)
+    c, s = math.cos(theta), math.sin(theta)
+    O_exact[1, 1] = O_exact[7, 7] = c
+    O_exact[1, 7], O_exact[7, 1] = s, -s
+    fro_err = float(np.linalg.norm(O_exact - np.eye(size), "fro"))
+    poly = be.MajoranaForm(n).rotated(item, be.Basis(np.eye(size), fro_err))
+    # Exact operator error ||F^dag X_3 F - X_3||_2 = 2 |sin(theta / 2)|.
+    exact_op_err = 2.0 * abs(math.sin(theta / 2.0))
+    assert exact_op_err <= poly.err < 1e-2
+
+    # At 100 qubits (degree 199), the bound stays linear in degree instead of exploding as sqrt(2n)^d.
+    big_n = 100
+    big_poly = be.MajoranaForm(big_n).rotated({(1 << (big_n - 1), 0, 0): 1.0}, be.Basis(np.eye(2 * big_n), 1e-12))
+    assert math.isfinite(big_poly.err) and big_poly.err < 1e-8

@@ -252,6 +252,19 @@
    "t": 0.4,
    "epsilon": 0.001
   },
+  "lattice-evolution.heisenberg-10x10-100q-t0.4-eps1e-3": {
+   "sha256": "6186bc289034fa727823c1e1cc33850755ccaed3bc64c7a30ad09160203feaa3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "target_qubits": 100,
+   "max_ancillas": 50,
+   "check": "bound",
+   "max_terms": 20000,
+   "max_work": 180000000,
+   "num_terms": 640,
+   "t": 0.4,
+   "epsilon": 0.001
+  },
   "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3-mixed": {
    "sha256": "05347a69c2187b26f8fe34bbb7db6fe4b01ba0ebe0855060d77430005afde17c",
    "track": "molecular-evolution",
@@ -380,8 +393,80 @@
    "identity_circuit_error": 1.9192245616,
    "target_error_bound": 3.9e-12
   },
+  "block-encoding.h4-chain-sto3g-8q-delta1e-2": {
+   "sha256": "2e8f48c43e077fbe4ac45e5567d5bcd1b7c15635592bbaf1a4a0f56f66373e5e",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 8,
+   "electrons": 4,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "max_label_bits": 20
+  },
+  "block-encoding.h8-chain-sto3g-16q-delta1e-2": {
+   "sha256": "7ef7b4bcf45559f3dbe0bcfa38a2a7f952708ec69b4385bacc1c3cb9e40de5ce",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 16,
+   "electrons": 8,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "max_label_bits": 20
+  },
+  "block-encoding.femoco-reiher-108q-delta1e-2": {
+   "sha256": "ffb7cb40d51b40143931ab3a2a65c2a810338d19d25adb81ed52b502c22616b8",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 108,
+   "electrons": 54,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 20000,
+   "max_operations": 400000000,
+   "max_label_bits": 21
+  },
+  "block-encoding.femoco-reiher-108q-delta8e-4": {
+   "sha256": "3453e7317edb53d556434330a38586a396a838bbf67fa952ff32202b4aaa839f",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 108,
+   "electrons": 54,
+   "delta": 0.0008,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 20000,
+   "max_operations": 400000000,
+   "max_label_bits": 21
+  },
   "lattice-evolution.phi4-2x4-8q-uncontrolled-t0.081-eps1e-3": {
-   "sha256": "e508138a6de8ddb94160d419c4dc2773a29fe4c9984a3d6955d2401a93cff33b",
+   "sha256": "d211cb354126fcb81a65aaee57d2b14b12b4132d8c8a471ddb4785a54394470e",
    "track": "lattice-evolution",
    "role": "scored",
    "target_qubits": 8,

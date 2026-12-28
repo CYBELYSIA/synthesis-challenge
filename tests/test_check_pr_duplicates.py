@@ -611,7 +611,7 @@ def test_main_refuses_an_oversized_circuit_without_reading_it(repo, monkeypatch,
     started = time.monotonic()
     rc = D.main(["--root", repo, *_ARGS])
     out = capsys.readouterr().out
-    assert rc == 1 and f"over the verifier's {layout.MAX_CIRCUIT_BYTES}-byte cap" in out, out
+    assert rc == 1 and f"over the verifier's {layout.MAX_READ_BYTES}-byte cap" in out, out
     assert time.monotonic() - started < 5
 
 
@@ -756,3 +756,98 @@ def test_authors_are_read_leniently_and_compared_as_logins():
     assert D.same_authors(frozenset({"alice"}), frozenset({"alice", "bob"}))
     assert not D.same_authors(frozenset({"alice", "carol"}), frozenset({"alice", "bob"}))
     assert not D.same_authors(frozenset(), frozenset())
+
+
+# Entries given by hash (issue #484): their identity is the artifact's SHA-256 their submission.json records.
+
+def _by_hash(sha, size=100):
+    return (json.dumps({"authors": ["@alice"], "artifact": {"kind": "synthesis-circuit", "path": "circuit.txt",
+                                                            "sha256": sha, "size": size, "blob": True}}) + "\n").encode()
+
+
+@pytest.fixture
+def blob_repo(repo):
+    """The pr branch's entry gives its artifact by hash: submission.json alone, naming the SHA-256 of A."""
+    _git(repo, "rm", "-q", "submissions/alice-1/circuit.txt")
+    _write(repo, "submissions/alice-1/submission.json", _by_hash(hashlib.sha256(A).hexdigest()))
+    _git(repo, "commit", "-q", "-am", "by hash")
+    return repo
+
+
+def _land_on_main(root, files):
+    _git(root, "checkout", "-q", "main")
+    for rel, data in files.items():
+        _write(root, rel, data)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "lands first")
+    _git(root, "checkout", "-q", "pr")
+
+
+def test_an_entry_by_hash_naming_an_artifact_on_the_board_is_refused(blob_repo, monkeypatch, capsys):
+    _fake_github(monkeypatch, {}, {})
+    assert D.main(["--root", blob_repo, *_ARGS]) == 0  # A is nowhere on main yet
+    assert "no circuit of this PR matches" in capsys.readouterr().out
+    sha = hashlib.sha256(A).hexdigest()
+    _land_on_main(blob_repo, {"submissions/bob-1/submission.json": _by_hash(sha)})
+    assert D.main(["--root", blob_repo, *_ARGS]) == 1
+    out = capsys.readouterr().out
+    assert (f"::error::submissions/alice-1 has the same artifact as submissions/bob-1 (SHA-256 {sha}), already on "
+            "the board") in out, out
+
+
+def test_an_entry_by_hash_with_the_bytes_of_a_committed_circuit_is_refused_and_the_other_way(blob_repo, monkeypatch,
+                                                                                             capsys):
+    _fake_github(monkeypatch, {}, {})
+    _land_on_main(blob_repo, {"submissions/bob-1/circuit.txt": A, "submissions/bob-1/submission.json": b"{}\n"})
+    assert D.main(["--root", blob_repo, *_ARGS]) == 1
+    assert "submissions/alice-1 has the same artifact as submissions/bob-1" in capsys.readouterr().out
+    # A committed circuit whose bytes an entry on main gives by hash.
+    sha_b = hashlib.sha256(B).hexdigest()
+    _write(blob_repo, "submissions/alice-1/circuit.txt", B)
+    _write(blob_repo, "submissions/alice-1/submission.json", b"{}\n")
+    _git(blob_repo, "add", "-A")
+    _git(blob_repo, "commit", "-q", "-m", "committed again")
+    _git(blob_repo, "checkout", "-q", "main")
+    _git(blob_repo, "rm", "-q", "-r", "submissions/baseline-b", "submissions/bob-1")
+    _write(blob_repo, "submissions/carol-1/submission.json", _by_hash(sha_b))
+    _git(blob_repo, "add", "-A")
+    _git(blob_repo, "commit", "-q", "-m", "carol by hash")
+    _git(blob_repo, "checkout", "-q", "pr")
+    assert D.main(["--root", blob_repo, *_ARGS]) == 1
+    assert f"submissions/alice-1 has the same artifact as submissions/carol-1 (SHA-256 {sha_b})" in \
+        capsys.readouterr().out
+
+
+def test_an_entry_by_hash_in_an_open_pr_holds_the_later_filing(blob_repo, monkeypatch, capsys):
+    sha = hashlib.sha256(A).hexdigest()
+    prs = {n: {"author": "bob", "title": "t"} for n in (10, 30)}
+    for number, code, level in ((10, 1, "error"), (30, 0, "warning")):
+        _fake_github(monkeypatch, prs, {number: {"submissions/bob-1/submission.json": _by_hash(sha)}})
+        rc = D.main(["--root", blob_repo, *_ARGS])
+        out = capsys.readouterr().out
+        assert rc == code and (f"::{level}::submissions/alice-1 has the same artifact as submissions/bob-1 "
+                               f"(SHA-256 {sha}) in open PR #{number} by bob") in out, out
+    # The same artifact as a committed circuit in an open PR is the same circuit.
+    _fake_github(monkeypatch, prs, {10: {"submissions/bob-1/circuit.txt": A}})
+    assert D.main(["--root", blob_repo, *_ARGS]) == 1
+    assert "in open PR #10" in capsys.readouterr().out
+    # Another artifact, or an envelope that gives none by hash, is no duplicate.
+    _fake_github(monkeypatch, prs, {10: {"submissions/bob-1/submission.json": _by_hash("0" * 64)},
+                                    30: {"submissions/carol-1/submission.json": b"{}\n"}})
+    assert D.main(["--root", blob_repo, *_ARGS]) == 0
+    capsys.readouterr()
+
+
+def test_artifact_hashes_take_a_blob_envelope_or_a_single_circuit_and_nothing_else():
+    sha = hashlib.sha256(A).hexdigest()
+    found = D.artifact_hashes(
+        {"submissions/x/submission.json": _by_hash("f" * 64), "submissions/y/submission.json": b"{}\n",
+         "submissions/z/submission.json": _by_hash("../not-a-hash")},
+        {"submissions/w/circuit.txt": A, "submissions/f/circuit.4q.txt": A})
+    assert found == {"submissions/x": ("f" * 64, True), "submissions/w": (sha, False)}
+    # Two committed circuits are the fingerprint's to compare; an entry's own path on the base branch is no copy.
+    assert D.hash_collisions({"submissions/w": (sha, False)}, {"submissions/v": (sha, False)}) == []
+    assert D.hash_collisions({"submissions/x": ("f" * 64, True)}, {"submissions/x": ("f" * 64, True)}) == []
+    assert D.hash_collisions({"submissions/x": ("f" * 64, True)}, {"submissions/x": ("f" * 64, True)}, 7) == [
+        ("submissions/x", "submissions/x", "f" * 64, 7)]
+    assert D.is_envelope("submissions/x/submission.json") and not D.is_envelope("submissions/x/circuit.txt")
