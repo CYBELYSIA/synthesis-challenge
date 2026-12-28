@@ -615,6 +615,9 @@ def _walsh_z_terms(values, n, drop=1e-12):
             for s, c in enumerate(f) if abs(c) > drop}
 
 
+PHI4_DECIMALS = 11  # decimals of the lattice phi^4 coefficients (bosonic_phi4)
+
+
 def bosonic_phi4(sites=2, nq=4, m=1.0, lam=1.0, drop=1e-12):
     """Open chain of lattice scalar phi^4 sites digitized as in Hariprakash et al. (arXiv:2312.11637, Eqs. 121-128).
 
@@ -655,7 +658,12 @@ def bosonic_phi4(sites=2, nq=4, m=1.0, lam=1.0, drop=1e-12):
             terms[key] = terms.get(key, 0.0) + coef
     ident = "I" * n
     order = sorted(terms, key=lambda s: (s != ident, any(ch in "XY" for ch in s), s))
-    return [(s, round(terms[s], 15)) for s in order if abs(terms[s]) > drop]
+    # The coefficients come out of matrix products and a Walsh transform with an error of up to about 1e-14, which
+    # depends on the processor's kernels, so 15 decimals differed between machines and between the two sites.
+    # Rounded to 11 decimals they equal the exact values rounded (checked against 40-digit arithmetic), and no exact
+    # value lies within 1.5e-13 of a rounding boundary.
+    rounded = [(s, round(terms[s], PHI4_DECIMALS)) for s in order if abs(terms[s]) > drop]
+    return [(s, c) for s, c in rounded if c != 0.0]
 
 
 BUILDERS = {

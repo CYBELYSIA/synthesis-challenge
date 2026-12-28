@@ -1248,8 +1248,8 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 4610,
-   "caps_status": "uses the calibrated 8-target-qubit, 4-ancilla dense-op cap of hubbard-2x2-8q (4,610 dense ops with 400,000 gates, slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner, image 20261129.29.1; 4,614 fit within 60 s)",
+   "max_dense_ops": 3990,
+   "caps_status": "dense-op cap measured on this task by the rule of CONTRIBUTING.md: calibrate-caps run 52369602219 on the pinned ubuntu-24.04 runner (image 20261129.29.1), six runs, with the 400000-gate cap; in the slowest run 3,999 dense ops fit 60 s with 4 ancillas, rounded down to 3,990. The largest committed entry, baseline-phi4-2x4-8q-commuting-groups, uses 2,142. The draft cap of 4,610, taken from hubbard-2x2-8q, took 68.4 s in that run",
    "t": 0.081,
    "time_rule": "fixed",
    "time_reason": "nine times the spectral rule's time (0.009), so second-order formulas take 12 steps rather than one",
@@ -1259,7 +1259,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "875831bdfe8275cdd0069cdf4bbde953ef04b8f771760911e0c7b20a0fdf087d",
+ "tasks_manifest_sha256": "77edbae7870a390b491c89d8cb49341d137f8659370bea0770c21720b28553c4",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",

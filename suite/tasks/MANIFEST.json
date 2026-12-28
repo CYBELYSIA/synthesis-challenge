@@ -466,13 +466,13 @@
    "max_label_bits": 21
   },
   "lattice-evolution.phi4-2x4-8q-uncontrolled-t0.081-eps1e-3": {
-   "sha256": "d211cb354126fcb81a65aaee57d2b14b12b4132d8c8a471ddb4785a54394470e",
+   "sha256": "5e022ebcdc5fa4f3e81fa8c89fb87c176a6a006f81415a4955e009dcbef9ddc8",
    "track": "lattice-evolution",
    "role": "scored",
    "target_qubits": 8,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 4610,
+   "max_dense_ops": 3990,
    "num_terms": 83,
    "t": 0.081,
    "epsilon": 0.001,
