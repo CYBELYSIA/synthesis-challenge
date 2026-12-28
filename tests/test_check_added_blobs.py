@@ -111,8 +111,8 @@ def test_circuit_and_envelope_have_their_own_caps(tmp_path, capsys):
 
 
 def test_the_in_git_cap_of_a_circuit_is_apart_from_the_verifiers_caps():
-    """A committed circuit takes 2 MB, like any other file (issue #484); the verifier keeps its caps per kind."""
-    assert C.MAX_CIRCUIT_BYTES == C.MAX_BLOB_BYTES == 2_000_000
+    """A committed circuit takes 4 MB until step 4 of #484, other files 2 MB; the verifier keeps its caps per kind."""
+    assert C.MAX_CIRCUIT_BYTES == C.MAX_GIT_CIRCUIT_BYTES == 4_000_000 and C.MAX_BLOB_BYTES == 2_000_000
     assert verify.MAX_CIRCUIT_BYTES == 8 * 1024 * 1024 and verify.MAX_RECIPE_BYTES == 16 * 1024 * 1024
     assert C.MAX_ENVELOPE_BYTES == verify.MAX_ENVELOPE_BYTES == 256 * 1024
     import check_pre_commit
@@ -126,20 +126,22 @@ def test_the_cap_clears_every_file_a_pr_legitimately_adds():
     assert C.MAX_BLOB_BYTES >= 1_500_000
 
 
-def test_only_one_committed_circuit_on_main_is_over_the_in_git_cap():
-    """The cap came in with one formula over it; a file already committed is never refused, and no new one joins it."""
+def test_every_committed_circuit_on_main_is_under_the_in_git_cap():
+    """The largest, a 2.17 MB formula of a -mixed task, is under 4 MB; when the cap returns to 2 MB it stays, since a
+    file already committed is never refused."""
     root = pathlib.Path(__file__).resolve().parent.parent
-    over = sorted(p.relative_to(root).as_posix() for p in (root / "submissions").glob("*/circuit*.txt")
-                  if p.stat().st_size > C.MAX_CIRCUIT_BYTES)
-    assert over == ["submissions/baseline-hubbard-10x5-100q-suzuki4-certified-mixed/circuit.txt"]
+    sizes = {p.relative_to(root).as_posix(): p.stat().st_size for p in (root / "submissions").glob("*/circuit*.txt")}
+    assert max(sizes.values()) <= C.MAX_CIRCUIT_BYTES
+    assert [p for p, n in sizes.items() if n > C.MAX_BLOB_BYTES] == [
+        "submissions/baseline-hubbard-10x5-100q-suzuki4-certified-mixed/circuit.txt"]
 
 
-def test_a_new_circuit_over_2_mb_is_refused_with_the_way_by_hash(tmp_path, capsys):
+def test_a_new_circuit_over_4_mb_is_refused_with_the_way_by_hash(tmp_path, capsys):
     repo = _repo(tmp_path)
     _commit(repo, {"submissions/a/circuit.txt": C.MAX_CIRCUIT_BYTES + 1, "submissions/b/circuit.txt": 1000})
     assert _main(repo, "--max-added-bytes", str(10 ** 8)) == 1
     out = capsys.readouterr().out
-    assert (f"submissions/a/circuit.txt: {C.MAX_CIRCUIT_BYTES + 1:,} bytes, over the 2,000,000-byte cap for a "
+    assert (f"submissions/a/circuit.txt: {C.MAX_CIRCUIT_BYTES + 1:,} bytes, over the 4,000,000-byte cap for a "
             "circuit.txt; a larger circuit is given by hash") in out, out
     assert "submissions/b/" not in out
 
