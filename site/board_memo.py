@@ -14,7 +14,9 @@ path (`dependencies`):
     id is a baseline, whether its declared version and tags are accepted (or the whole lists when they are not),
     and every other key, except the ones no verifier module reads (UNREAD_SUITE_KEYS);
   - suite/tasks/MANIFEST.json: the entries of the entry's tasks, with the SHA-256 of each task file;
-  - schemas/PINS.json: the one pin the verifier checks, that of the envelope schema;
+  - schemas/PINS.json: the one pin the verifier checks, that of the envelope schema (the schema of a block-encoding
+    declaration is a verifier file whole; its pin, like that of suite/blobs.json's schema, is checked when the memo
+    starts);
   - suite/blobs.json: the pins of the files kept outside git that the entry reads, its artifact if it gives it by
     hash and the data file of each of its tasks (verify/blobs.py);
   - verify/certified.py and verify/mixtures.py (PATH_MODULES), on a path that never runs them: only the names the
@@ -450,8 +452,10 @@ class Memo:
         self.pending = {}
         self.stats = {"reused": 0, "adopted": 0, "computed": 0}
         # The pins the key does not hold are checked here, since a reused receipt skips the verifier's own check:
-        # the envelope schema's, and the pin file of the files kept outside git with its schema's.
+        # the envelope schema's, the block-encoding declaration schema's, and the pin file of the files kept outside
+        # git with its schema's.
         envelope_schema.load()
+        envelope_schema.load("block_encoding_declaration.schema.json")
         verify.blob_pins()
 
     def lookup(self, sid, d):
@@ -513,7 +517,8 @@ class Memo:
 # other field is compared exactly, the verdict (`passed`) and every integer figure among them, so a change that moves
 # an entry across epsilon or changes its counts is always found.
 FLOAT_TOL = 1e-6
-EXACT_ERROR_KEYS = frozenset({"epsilon_target"})
+# A block-encoding receipt's error block has its delta_target in place of an epsilon_target, and the same rule.
+EXACT_ERROR_KEYS = frozenset({"epsilon_target", "delta_target"})
 
 
 def _same(a, b, path="", scale=None):
@@ -521,8 +526,9 @@ def _same(a, b, path="", scale=None):
     the larger of their size and its epsilon (`scale`, set on entering a block with an epsilon_target); every other
     value exactly, type included."""
     if isinstance(a, dict) and isinstance(b, dict):
-        eps = a.get("epsilon_target")
-        inner = eps if isinstance(eps, float) and eps == b.get("epsilon_target") else None
+        key = "epsilon_target" if "epsilon_target" in a else "delta_target"
+        eps = a.get(key)
+        inner = eps if isinstance(eps, float) and eps == b.get(key) else None
         out = []
         for k in sorted(set(a) | set(b)):
             if k == "verify_seconds":
