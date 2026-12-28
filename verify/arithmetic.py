@@ -32,8 +32,8 @@ ARITY = {"X": 1, "CNOT": 2, "AND": 3, "AND_UNC": 3}
 
 _TASK_RE = re.compile(r"^task ([a-z0-9][a-z0-9._-]*)$")
 _QUBITS_RE = re.compile(r"^qubits ([1-9][0-9]*)$")
-_RANGE_RE = re.compile(r"^([0-9]+)\.\.([0-9]+)$")
-_OP_RE = re.compile(r"^(X|CNOT|AND|AND_UNC)(?: ([0-9]+)){1,3}$")
+_INDEX_RE = re.compile(r"^(?:0|[1-9][0-9]*)$")
+_RANGE_RE = re.compile(r"^(0|[1-9][0-9]*)\.\.(0|[1-9][0-9]*)$")
 
 
 class Refused(ValueError):
@@ -51,7 +51,7 @@ def _parse_qubits_spec(label, line):
             raise Refused(f"{label}: empty range {lo}..{hi}")
         return list(range(lo, hi + 1))
     parts = rest.split()
-    if not parts or not all(p.isdigit() for p in parts):
+    if not parts or not all(_INDEX_RE.fullmatch(p) for p in parts):
         raise Refused(f"{label}: invalid qubit list {rest!r}")
     qs = [int(p) for p in parts]
     if len(set(qs)) != len(qs):
@@ -110,10 +110,9 @@ def parse(text):
         arity = ARITY.get(gate)
         if arity is None or len(parts) != arity + 1:
             raise Refused(f"line {lineno}: malformed op {line!r}")
-        try:
-            qs = tuple(int(p) for p in parts[1:])
-        except ValueError:
-            raise Refused(f"line {lineno}: non-integer qubit in {line!r}") from None
+        if not all(_INDEX_RE.fullmatch(p) for p in parts[1:]):
+            raise Refused(f"line {lineno}: qubit index must be a canonical non-negative integer in {line!r}")
+        qs = tuple(int(p) for p in parts[1:])
         if any(q < 0 or q >= n_qubits for q in qs):
             raise Refused(f"line {lineno}: qubit out of range [0, {n_qubits})")
         if len(set(qs)) != len(qs):

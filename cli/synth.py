@@ -319,8 +319,12 @@ def _member_paths(family, given):
 
 
 def _axes(task):
-    """The ranked axes of a task: T gates, or rotations over Clifford+Rz."""
-    return frontier.AXES["block-encoding" if task.get("track") == verify.BLOCK_ENCODING_TRACK else verify.task_gate_set(task)]
+    """The ranked axes of a task: T gates, rotations over Clifford+Rz, block-encoding, or arithmetic."""
+    if task.get("track") == verify.BLOCK_ENCODING_TRACK:
+        return frontier.AXES["block-encoding"]
+    if task.get("track") == verify.ARITHMETIC_TRACK:
+        return frontier.AXES["arithmetic"]
+    return frontier.AXES[verify.task_gate_set(task)]
 
 
 def _figures(e):
@@ -330,10 +334,12 @@ def _figures(e):
 
 def _columns(e):
     """The ranked figures of an entry as printed: T or R for the count, D for the depth; on the block-encoding track
-    alpha x T per use, the depth and the logical qubits."""
+    alpha x T per use, the depth and the logical qubits; on the arithmetic track AND-count, AND-depth and ancillas."""
     count, depth, anc = frontier.vector(e)
     if "alpha_x_t" in e["resources"]:
         return f"aT={count:>12,.2f}  D={depth:>7,}  qubits={anc}"
+    if "and_count" in e["resources"]:
+        return f"AND={count:>8,}  D={depth:>7,}  anc={anc}"
     return f"{'T' if 't_count' in e['resources'] else 'R'}={count:>8,}  D={depth:>7,}  anc={anc}"
 
 
@@ -341,10 +347,14 @@ def _is_block(task):
     return task.get("track") == verify.BLOCK_ENCODING_TRACK
 
 
+def _is_arith(task):
+    return task.get("track") == verify.ARITHMETIC_TRACK
+
+
 def _cells(task, ents):
     """The nested budget cells of a task: ancillas <= k up to its cap, or, on the block-encoding track, logical
     qubits <= k at each count an entry uses, as the board groups them (site/site_data.py, qubit_cells)."""
-    if _is_block(task):
+    if _is_block(task) or _is_arith(task):
         return _site_data().qubit_cells(ents)
     return frontier.cell_frontiers(ents, task["max_ancillas"])
 
@@ -384,14 +394,16 @@ def cmd_tasks(args):
     print("-" * 108)
     for r in rows:
         # Rotations for a Clifford+Rz task, marked R.
-        rz, be = "best_rotation_count" in r, "best_alpha_x_t" in r
+        rz, be, ar = "best_rotation_count" in r, "best_alpha_x_t" in r, "best_and_count" in r
         bt, bd = ((r["best_rotation_count"], r["best_rotation_depth"]) if rz else
-                  (r["best_alpha_x_t"], r["best_t_depth"]) if be else (r["best_t_count"], r["best_t_depth"]))
-        # alpha x T per use, marked aT, on the block-encoding track; delta in place of t, and no ancilla cap.
-        bt = "-" if bt is None else f"aT {bt:,.0f}" if be else f"{'R ' if rz else ''}{bt:,}"
+                  (r["best_alpha_x_t"], r["best_t_depth"]) if be else
+                  (r["best_and_count"], r["best_and_depth"]) if ar else
+                  (r["best_t_count"], r["best_t_depth"]))
+        # alpha x T per use, marked aT, on the block-encoding track; ANDs marked A on arithmetic.
+        bt = "-" if bt is None else f"aT {bt:,.0f}" if be else f"A {bt:,}" if ar else f"{'R ' if rz else ''}{bt:,}"
         bd = "-" if bd is None else f"{bd:,}"
         anc = "-" if r["max_ancillas"] is None else r["max_ancillas"]
-        t = f"d={r['delta']}" if be else r["t"]
+        t = f"d={r['delta']}" if be else "-" if r["t"] is None else r["t"]
         print(f"{r['task_id']:<56} {r['role']:<10} {r['target_qubits']:>3} {anc:>3} "
               f"{t:>5} {bt:>9} {bd:>8} {r['entries']:>7}")
     for f in families:
@@ -549,7 +561,7 @@ def cmd_targets(args):
     for tid in wanted:
         task, _ = verify.load_task(tid)
         points = significance_points(tid, by_task[tid]) if task["role"] == "scored" else []
-        cells = _cells(task, by_task[tid]) if _is_block(task) else None
+        cells = _cells(task, by_task[tid]) if (_is_block(task) or _is_arith(task)) else None
         result.append({"task_id": tid, "role": task["role"],
                        "cells": targets(by_task[tid], points, task.get("max_ancillas"), suite["significance_bar"],
                                         cells=cells)})
@@ -560,14 +572,14 @@ def cmd_targets(args):
     for r in result:
         print(f"\n{r['task_id']} ({r['role']})")
         count, depth, _ = _axes(verify.load_task(r["task_id"])[0])
-        letter = {"t_count": "T", "alpha_x_t": "aT"}.get(count, "R")
+        letter = {"t_count": "T", "alpha_x_t": "aT", "and_count": "AND"}.get(count, "R")
         name = f"{frontier.AXIS_NAME[count]} or {frontier.AXIS_NAME[depth]}"
         unit = "logical qubits" if count == "alpha_x_t" else "ancillas"
         budgets = list(r["cells"])
         for i, (k, cell) in enumerate(r["cells"].items()):
             if i and cell == r["cells"][budgets[i - 1]]:
                 continue
-            if count == "alpha_x_t":  # one cell per count an entry uses: every count up to the next is the same
+            if count in ("alpha_x_t", "and_count"):  # one cell per count an entry uses
                 print(f"  at most {k} {unit}")
             else:
                 same = next((j for j in budgets[k + 1:] if r["cells"][j] != cell), budgets[-1] + 1) - 1

@@ -78,10 +78,10 @@ def task_title(task):
         return site_block.title(task)
     if is_arithmetic(task):
         titles = {
-            "arithmetic.rsqrt-10b": "1/\u221ax, 10 output bits",
-            "arithmetic.rsqrt-16b": "1/\u221ax, 16 output bits",
-            "arithmetic.arcsin-16b": "arcsin(e\u207b\u1dbb\u2044\u00b2), 16 output bits",
-            "arithmetic.mod-mul-12b": "a\u00b7x mod N, 12 bits",
+            "arithmetic.rsqrt-10b": "Reciprocal square root, 10 output bits",
+            "arithmetic.rsqrt-16b": "Reciprocal square root, 16 output bits",
+            "arithmetic.arcsin-16b": "Metropolis arcsin angle, 16 output bits",
+            "arithmetic.mod-mul-12b": "Modular multiplication, 12 bits",
         }
         return titles.get(task["id"], task["id"].split(".", 1)[1])
     name = MODEL_NAME.get(task.get("model"))
@@ -1141,6 +1141,14 @@ def problem_lead(tasks, family=False):
     """The plain sentence of site_problems, as HTML, or None for a model that has none."""
     if not family and site_block.is_block_encoding(tasks[0]):
         text = site_block.lead(tasks[0])
+    elif not family and is_arithmetic(tasks[0]):
+        leads = {
+            "arithmetic.rsqrt-10b": "Fixed-point reciprocal square root, 10 bits.",
+            "arithmetic.rsqrt-16b": "Fixed-point reciprocal square root, 16 bits.",
+            "arithmetic.arcsin-16b": "Metropolis arcsin angle, 16 output bits.",
+            "arithmetic.mod-mul-12b": "Exact 12-bit modular multiplication (mod 4093).",
+        }
+        text = leads.get(tasks[0]["id"], tasks[0]["description"])
     else:
         text = site_problems.lead(tasks, family)
     return text and esc(text)

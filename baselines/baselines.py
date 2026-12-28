@@ -1932,6 +1932,8 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
         rec = env["recipe"]
         suite = verify.load_suite()
         accepted_versions = verify.accepted_suite_versions(suite)
+        if rec.get("check") == "arithmetic":
+            continue
         if rec.get("check") == "block-encoding":  # the block-encoding track's own builders
             import be_baselines
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])

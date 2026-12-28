@@ -782,8 +782,8 @@ def test_targets_command(capsys):
     assert [t["task_id"] for t in data["tasks"]] == [t["id"] for t in verify.load_suite()["tasks"]]
     for t in data["tasks"]:
         assert all(cell["advance"] for cell in t["cells"].values())
-        if t["task_id"].startswith("block-encoding."):
-            # Its budget is logical qubits, with a cell at each count an entry uses, the fewest first.
+        if t["task_id"].startswith(("block-encoding.", "arithmetic.")):
+            # Sparse budget cells at each count an entry uses, the fewest first.
             assert all(int(k) > 0 for k in t["cells"]) and list(t["cells"]) == sorted(t["cells"], key=int)
             assert all(bool(cell["significant"]) == (t["role"] == "scored") for cell in t["cells"].values())
             continue

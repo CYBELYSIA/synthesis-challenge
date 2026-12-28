@@ -25,7 +25,16 @@
  },
  "provenance": {
   "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
-  "source_revision": "af67560dd78d3ea321e709c406661aadd1e0fa26"
+  "source_revision": "af67560dd78d3ea321e709c406661aadd1e0fa26",
+  "references": [
+   "arXiv:1812.00954",
+   "arXiv:1805.03662"
+  ]
  },
- "training_regime": "general"
+ "training_regime": "general",
+ "recipe": {
+  "script": "spikes/shift_pilot.py",
+  "check": "arithmetic",
+  "method": "lookup-selectswap"
+ }
 }

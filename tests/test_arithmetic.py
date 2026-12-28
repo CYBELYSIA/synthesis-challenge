@@ -34,6 +34,12 @@ class TestArithmeticParser:
         with pytest.raises(arithmetic.Refused, match="repeated qubit"):
             arithmetic.parse(bad_repeat)
 
+    @pytest.mark.parametrize("bad_line", ["CNOT 03 2", "CNOT +3 2", "CNOT 1_0 2", "X 00"])
+    def test_rejects_noncanonical_indices(self, bad_line):
+        text = f"synthesis-arithmetic 1\ntask arithmetic.mod-mul-12b\nqubits 40\ninput 0..1\noutput 2..2\nops\n{bad_line}\n"
+        with pytest.raises(arithmetic.Refused, match="canonical non-negative integer"):
+            arithmetic.parse(text)
+
     def test_verify_parse_circuit_text_dispatch(self):
         ops = [("CNOT", 0, 2)]
         raw = arithmetic.format_circuit("arithmetic.mod-mul-12b", 3, [0, 1], [2], ops).encode("ascii")

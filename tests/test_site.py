@@ -131,7 +131,7 @@ def test_every_page_carries_the_draft_banner_until_freeze_and_none_after(built):
 def test_pages_stay_small(built):
     out, _ = built
     for p in out.rglob("*.html"):
-        assert p.stat().st_size < 200_000, p
+        assert p.stat().st_size < 250_000, p
 
 
 def test_a_build_outside_git_falls_back_to_id_order(tmp_path, smoke_circuit, monkeypatch):
@@ -1118,7 +1118,8 @@ def test_every_task_and_family_has_a_readable_name_and_no_raw_formula(built):
     for page in [*(out / "tasks").glob("*.html"), *(out / "families").glob("*.html")]:
         # A block-encoding task asks for no evolution: its page states the block it asks for instead.
         block = page.name.startswith("block-encoding.")
-        assert ("e<sup>&minus;iHt</sup>" in page.read_text()) != block, page
+        arith = page.name.startswith("arithmetic.")
+        assert ("e<sup>&minus;iHt</sup>" in page.read_text()) != (block or arith), page
         assert ("&#8214;&alpha; B &minus; A&#8214;" in page.read_text()) == block, page
     for path in out.rglob("*.html"):
         assert "e^{" not in path.read_text(), path

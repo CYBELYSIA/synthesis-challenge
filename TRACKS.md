@@ -112,3 +112,14 @@ A third track, `block-encoding`, ranks block encodings rather than evolutions: �
 | `block-encoding.h8-chain-sto3g-16q-delta1e-2` | scored | 16 | 8 | 0.01 | H₈: eight hydrogens on a line, as H₄. |
 | `block-encoding.femoco-reiher-108q-delta1e-2` | scored | 108 | 54 | 0.01 | FeMoco, the iron-molybdenum cofactor of nitrogenase, in the active space of Reiher et al. (arXiv:1605.03590): 54 orbitals and 54 electrons, from the FCIDUMP of Zenodo record 17066718 (CC BY 4.0), kept outside git as an asset of the `data` release, pinned by its SHA-256 in `suite/blobs.json` (issue 484). Entries are recipes: a gate list of this size would not fit the file cap. A check takes about 20 minutes and 6.3 GB, so CI verifies these entries one at a time in steps of their own (CONTRIBUTING.md, "Time budget"). |
 | `block-encoding.femoco-reiher-108q-delta8e-4` | scored | 108 | 54 | 0.0008 | FeMoco as above, within δ = 0.8 mHa, half the QPE target accuracy of 1.6 mHa. |
+
+## The arithmetic track
+
+A fourth track, `arithmetic`, ranks reversible circuits over `{X, CNOT, AND, AND_UNC}` checked exhaustively on every input by `verify/arithmetic.py`. Tasks are ranked by AND-count, AND-depth and ancillas under the `eps_dominance` significance rule (`verify/frontier.py`). Large cryptanalytic oracles (full Shor RSA/ECC modular exponentiation, AES, SHA) are out of scope.
+
+| Task | Role | Input → Output | Tolerance | Caps | Description |
+| --- | --- | ---: | ---: | --- | --- |
+| `arithmetic.rsqrt-10b` | scored | 16 → 10 | 1 | 1,000,000 ops, 8,192 qubits | Input X on 16 qubits (`x = X / 2^14`, `2^14 < X < 2^16`). Output Y accepted when `|Y - 2^17 / sqrt(X)| <= 1`. |
+| `arithmetic.rsqrt-16b` | scored | 16 → 16 | 1 | 1,000,000 ops, 8,192 qubits | Input X on 16 qubits (`x = X / 2^14`, `2^14 < X < 2^16`). Output Y accepted when `|Y - 2^23 / sqrt(X)| <= 1`. |
+| `arithmetic.arcsin-16b` | scored | 16 → 16 | 1 | 1,000,000 ops, 8,192 qubits | Input Z on 16 qubits (`z = Z / 2^12` in `[0, 16)`). Output Y accepted when `|Y - 2^16 (2/pi) arcsin(e^(-z/2))| <= 1`. |
+| `arithmetic.mod-mul-12b` | scored | 12 → 12 | 0 | 1,000,000 ops, 8,192 qubits | Exact out-of-place modular multiplication by a fixed constant: `Y = (1337 * X) mod 4093` on `0 <= X < 4093`. |
