@@ -197,6 +197,64 @@ def test_a_pin_off_the_release_or_off_the_allowed_hosts_is_refused(tmp_path):
     assert blobs._url_problem("https://release-assets.githubusercontent.com/x") is None
 
 
+def test_a_pin_may_name_its_own_release_tag_and_its_url_follows_it(tmp_path):
+    """Artifacts can spread over several releases: a pin's own tag, else the top-level release.tag (issue #484)."""
+    base = {"name": "a" * 64 + ".npz", "sha256": "a" * 64, "size": 10, "format": "npz", "role": "task-data",
+            "description": "d", "license": "l", "citation": "c", "provenance": "p"}
+    url = "https://github.com/{}/releases/download/{}/" + "a" * 64 + ".npz"
+    assert blobs.release_url({"repository": REPOSITORY, "tag": TAG}, base) == url.format(REPOSITORY, TAG)
+    assert blobs.release_url({"repository": REPOSITORY, "tag": TAG}, {**base, "tag": "artifacts-1"}) == url.format(
+        REPOSITORY, "artifacts-1")
+    tagged = {**base, "tag": "artifacts-1", "url": url.format(REPOSITORY, "artifacts-1")}
+    assert set(blobs.load_pins(write_pins(tmp_path / "ok.json", [tagged]))) == {"a" * 64}
+    for pin, why in [({**tagged, "url": url.format(REPOSITORY, TAG)}, "artifacts-1/"),  # the tag, not release.tag
+                     ({**base, "url": url.format(REPOSITORY, "artifacts-1")}, f"/{TAG}/"),  # no tag: release.tag
+                     ({**tagged, "tag": "no/slash"}, "does not match schemas/blobs.schema.json")]:
+        with pytest.raises(blobs.BlobError, match=why):
+            blobs.load_pins(write_pins(tmp_path / "bad.json", [pin]))
+
+
+def test_a_file_pinned_in_another_release_is_fetched_from_it(server, tmp_path):
+    data = b"in another release"
+    e = entry(data, port=server.port)
+    e = {**e, "tag": "artifacts-1", "url": e["url"].replace(f"/{TAG}/", "/artifacts-1/")}
+    server.files[e["name"]] = data
+    pins = blobs.load_pins(write_pins(tmp_path / "blobs.json", [e]))
+    assert blobs.read_bytes(e["sha256"], pins) == data and server.hits == [f"/{REPOSITORY}/artifacts-1/{e['name']}"]
+
+
+def test_no_committed_pin_names_a_tag_and_every_one_is_in_the_data_release():
+    doc = json.loads((ROOT / "suite" / "blobs.json").read_text())
+    assert doc["release"]["tag"] == "data" and all("tag" not in p for p in doc["blobs"])
+
+
+def test_the_release_is_counted_from_the_pins_and_warns_before_githubs_limit(tmp_path, monkeypatch, capsys):
+    def pin(i, size, **kw):
+        sha = f"{i:064x}"
+        tag = kw.get("tag", TAG)
+        return {"sha256": sha, "name": sha + ".txt", "size": size, "format": "text", "role": "artifact",
+                "url": f"https://github.com/{REPOSITORY}/releases/download/{tag}/{sha}.txt", "description": "d",
+                "license": "l", "citation": "c", "provenance": "p", **kw}
+    path = write_pins(tmp_path / "blobs.json", [pin(1, 10), pin(2, 20), pin(3, 5, tag="artifacts-1")])
+    usage = blobs.release_usage(path)
+    assert usage == {"assets": 3, "bytes": 35, "releases": {"artifacts-1": {"assets": 1, "bytes": 5},
+                                                             TAG: {"assets": 2, "bytes": 30}}}
+    assert blobs.usage_warnings(usage) == []
+    monkeypatch.setattr(blobs, "WARN_ASSETS", 2)
+    monkeypatch.setattr(blobs, "WARN_BYTES", 35)
+    warned = blobs.usage_warnings(usage)
+    assert len(warned) == 2 and f"the release {TAG!r} holds 2 pinned assets" in warned[0] and "35 bytes" in warned[1]
+    assert blobs.main(["list", "--pins", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "3 pinned asset(s), 35 bytes" in out and out.count("::warning::") == 2
+
+
+def test_the_committed_pins_are_well_inside_the_release_budget():
+    usage = blobs.release_usage()
+    assert blobs.usage_warnings(usage) == [] and usage["assets"] == len(blobs.load_pins())
+    assert (blobs.WARN_ASSETS, blobs.WARN_BYTES) == (500, 2_000_000_000)
+
+
 def test_no_network_and_no_cache_say_what_is_missing_and_how_to_fetch_it(server, tmp_path, monkeypatch):
     sha, pins = publish(server, tmp_path, b"wanted")
     server.close()
@@ -460,6 +518,19 @@ def test_every_job_that_verifies_caches_the_pinned_blobs_on_their_pins(workflow,
         pins = "trusted/suite/blobs.json" if job == "checks" else "suite/blobs.json"
         assert f"key: blobs-${{{{ hashFiles('{pins}') }}}}" in step[1].split("\n      - ", 1)[0], (workflow, job)
         assert re.search(r"uses: actions/cache(/restore)?@[0-9a-f]{40} # v", step[0].rsplit("\n      - ", 1)[-1])
+        # A new pin restores the last cache under the prefix and downloads only the new file (issue #484).
+        assert re.search(r"^          restore-keys: blobs-$", step[1].split("\n      - ", 1)[0], re.M), (workflow, job)
+
+
+def test_every_blob_cache_that_restores_falls_back_on_the_prefix_and_every_action_is_pinned():
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for step in path.read_text().split("\n      - ")[1:]:
+            if "~/.cache/synthesis-challenge/blobs" not in step:
+                continue
+            uses = re.search(r"uses: (actions/cache(?:/restore|/save)?)@([0-9a-f]{40}) # v", step)
+            assert uses, (path.name, step)
+            restores = re.search(r"^          restore-keys: blobs-$", step, re.M) is not None
+            assert restores == (uses[1] != "actions/cache/save"), (path.name, step)
 
 
 def test_reverify_downloads_every_pin_afresh():

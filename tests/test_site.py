@@ -11,6 +11,7 @@ import re
 import pytest
 
 import baselines
+import blobs
 import board_memo
 import build
 import site_data
@@ -107,6 +108,13 @@ def test_exports_are_consistent_with_the_board(built):
     assert {r["submission_id"] for r in data["entries"]} == {"alpha-entry", "evil-entry", "broken-entry"}
     stats = json.loads((out / "stats.json").read_text())
     assert stats["submissions"] == 3 and stats["valid_submissions"] == 1  # the malformed author is refused
+    # The data release, counted from the pins at build time (issue #484), once in stats.json and once on the Rules page.
+    pins = blobs.load_pins()
+    assert stats["data_release"] == {"assets": len(pins), "bytes": sum(p["size"] for p in pins.values())}
+    assert stats["data_release"]["assets"] >= 1
+    rules = (out / "rules.html").read_text()
+    assert (f"They come to {stats['data_release']['assets']:,} files and "
+            f"{stats['data_release']['bytes'] / 1e6:,.1f} MB") in rules
     sitemap = (out / "sitemap.xml").read_text()
     assert "index.html" in sitemap and "fieldnotes.html" in sitemap and "404.html" not in sitemap
 

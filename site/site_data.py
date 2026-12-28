@@ -17,6 +17,7 @@ import warnings
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "verify"))
+import blobs  # noqa: E402
 import frontier  # noqa: E402
 import layout  # noqa: E402
 import frontmatter  # noqa: E402  the fieldnote parser the prose check binds authors with
@@ -462,7 +463,17 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
         "fieldnotes": fieldnotes,
         "contributors": contributors(entries, merged_ids, fieldnotes),
         "memo": memo_stats,
+        "data_release": data_release(),
     }
+
+
+def data_release():
+    """{"assets", "bytes"} of the files pinned in suite/blobs.json, the board's data kept outside git.
+
+    Counted from the pins, with no network at build time (verify/blobs.py, release_usage).
+    """
+    usage = blobs.release_usage(verify.SUITE_DIR / "blobs.json")
+    return {"assets": usage["assets"], "bytes": usage["bytes"]}
 
 
 def is_block_encoding(task):
