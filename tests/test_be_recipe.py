@@ -168,4 +168,6 @@ def test_a_femoco_sized_recipe_fits_the_file_cap():
         return sum(4 * -(-(-(-count * bits // 8)) // 3) + 40 for count, bits in br.data_shapes(layout).values())
     # The bases dominate: 1,168 x 1,431 angles. Header and gradient words take well under 100 kB.
     assert size(25, 28) == size(28, 28) == 8_146_368
-    assert size(28, 28) + 100_000 < br.MAX_FILE_BYTES < size(28, 29)
+    # A recipe may take 16 MiB, twice a gate list's cap: up to 58 basis bits at this size.
+    assert br.MAX_FILE_BYTES == 2 * be.MAX_FILE_BYTES == 16 * 1024 * 1024
+    assert size(28, 58) + 100_000 < br.MAX_FILE_BYTES < size(28, 59)

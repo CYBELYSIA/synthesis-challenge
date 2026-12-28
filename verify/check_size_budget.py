@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/check_size_budget.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: circuits/ and docs/ budgets replaced by submissions/, suite/ and whole-tree budgets; per-file caps follow verify.py; .dem rule dropped; sizes the files git tracks (git ls-files), with lstat
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: circuits/ and docs/ budgets replaced by submissions/, suite/ and whole-tree budgets (the built site is never committed); per-file caps follow verify.py; .dem rule dropped; sizes the files git tracks (git ls-files), with lstat
 """Size budget audit for the files the repository tracks.
 
 Ratchets the cost of the repository so a PR cannot silently grow it.
@@ -46,7 +46,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Keep in sync with verify/verify.py::MAX_CIRCUIT_BYTES and MAX_ENVELOPE_BYTES.
 # This script runs before any environment is installed, so it does not import verify.py.
-MAX_CIRCUIT_FILE_BYTES = 8 * 1024 * 1024
+# 16 MiB, the cap of a block-encoding recipe (verify/be_recipe.py); the verifier refuses any other circuit over 8 MiB.
+MAX_CIRCUIT_FILE_BYTES = 16 * 1024 * 1024
 MAX_ENVELOPE_FILE_BYTES = 256 * 1024
 # The verifier reads only the files above; anything else under submissions/ stays small.
 MAX_OTHER_FILE_BYTES = 2_000_000

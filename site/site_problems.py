@@ -67,6 +67,7 @@ _FARRELL_T14 = ("The Hamiltonian is that of <a href='{rel}references.html#farrel
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
                "schwinger_truncated_t14": _FARRELL_T14, "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
+               "heisenberg_grid_10x10": _DECKER,
                "ising_mixed_chain": _SUN}
 
 
@@ -170,10 +171,12 @@ def lowest_energy(task):
 
 def evolution_times(board):
     """The Rules page's account of t: which tasks follow the spectral rule, and what the others use."""
-    ruled = [t for tb in board["tasks"].values() if follows_spectral_rule(t := tb["task"])]
-    bound = [t for tb in board["tasks"].values() if (t := tb["task"]).get("check") == "bound"]
+    # A block-encoding task has no time: it asks for a block encoding, not an evolution.
+    evolution = [tb["task"] for tb in board["tasks"].values() if "t" in tb["task"]]
+    ruled = [t for t in evolution if follows_spectral_rule(t)]
+    bound = [t for t in evolution if t.get("check") == "bound"]
     families = [fb["family"] for fb in board["families"].values()]
-    out = [f"<p>{len(ruled)} of the {len(board['tasks'])} single tasks use t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), the extreme "
+    out = [f"<p>{len(ruled)} of the {len(evolution)} single evolution tasks use t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), the extreme "
            "eigenvalues of H on the full qubit space, rounded to two significant figures. The eigenphases of "
            f"{EVOLUTION} then span half the unit circle.</p>"]
     if families:
@@ -204,6 +207,7 @@ BOUND_MODEL_NAME = {
     "tfim_grid": "Ising lattice, as for the Heisenberg chain",
     "ising_mixed_chain": "mixed-field Ising chain, the t = n / 2 of Sun et al.",
     "heisenberg_grid": "Heisenberg lattice, as for the Heisenberg chain",
+    "heisenberg_grid_10x10": "10 x 10 Heisenberg lattice, as for the Heisenberg chain",
     "hubbard_grid": "Hubbard lattice, as for the Hubbard chain",
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
     "schwinger_truncated": "Schwinger model, by the spectral rule on its 10-qubit member",
@@ -289,6 +293,9 @@ _HEISENBERG_GRID = ("H = &Sigma;<sub>&#10216;a,b&#10217;</sub> (X<sub>a</sub> X<
 _HEISENBERG_GRID_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 6 &times; 6 grid with open edges, "
                             "each pair once. " + _HEISENBERG_FIELD.replace("<sub>j</sub>", "<sub>a</sub>"))
 _HEISENBERG_GRID_QUBITS = "Qubit 6r + c is the spin in row r and column c: |0&#10217; is up and |1&#10217; is down."
+_HEISENBERG_GRID_10X10_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 10 &times; 10 grid with open edges, "
+                                  "each pair once. " + _HEISENBERG_FIELD.replace("<sub>j</sub>", "<sub>a</sub>"))
+_HEISENBERG_GRID_10X10_QUBITS = "Qubit 10r + c is the spin in row r and column c: |0&#10217; is up and |1&#10217; is down."
 
 _TFIM = "H = &minus;&Sigma;<sub>&#10216;a,b&#10217;</sub> Z<sub>a</sub> Z<sub>b</sub> &minus; 3 &Sigma;<sub>a</sub> X<sub>a</sub>"
 _TFIM_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 10 &times; 10 grid with open edges, each "
@@ -525,6 +532,15 @@ PROBLEMS = {
                    "the field. Grouped by bond it has five: four colours of disjoint bonds, and the field. The bound fits the "
                    "work cap only when it is expanded to the formula's own order, 4, and it is loose: on grids of 8 and 9 "
                    "spins it came out more than a hundred times the true error.",
+        kinds=_HEISENBERG_KINDS),
+    "heisenberg_grid_10x10": Problem(
+        lead="Simulate a 10 by 10 grid of spins, each coupled to its neighbours and to a random magnetic field of its own.",
+        formula=_HEISENBERG_GRID, symbols=_HEISENBERG_GRID_10X10_SYMBOLS, qubits=_HEISENBERG_GRID_10X10_QUBITS,
+        why="Many magnetic materials are made of layers of spins that couple to their neighbours, and this is the simplest model "
+            "of such a layer at 100 spins, well beyond exact classical simulation, here in the pinned random field of the 100-qubit chain.",
+        difficulty="Couplings that share a site do not commute. Grouped by letter, a step has three groups: XX, YY, and ZZ with "
+                   "the field. Grouped by bond it has five: four colours of disjoint bonds, and the field. With a work cap of "
+                   "180 million units (inside the 300 s runner budget), both groupings fit at expansion order 4.",
         kinds=_HEISENBERG_KINDS),
     "tfim_grid": Problem(
         lead="Simulate a 10 by 10 grid of spins, each coupled to its neighbours along Z and turned by a field along X.",

@@ -315,7 +315,7 @@ def test_the_grouping_of_the_heisenberg_lattice():
 
 def test_the_bound_is_expanded_to_order_four_only_where_six_does_not_fit():
     """Models whose bound does not fit at 6 take 4 or 5; every other task keeps 6, so its committed baselines rebuild."""
-    four = {"hubbard_grid", "schwinger_truncated", "hubbard_honeycomb", "heisenberg_grid"}
+    four = {"hubbard_grid", "schwinger_truncated", "hubbard_honeycomb", "heisenberg_grid", "heisenberg_grid_10x10"}
     five = {"schwinger_truncated_t14"}
     for entry in verify.load_suite()["tasks"]:
         if entry.get("check") == "bound":

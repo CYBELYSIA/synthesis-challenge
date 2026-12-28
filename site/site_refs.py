@@ -1,6 +1,6 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: site/site_refs.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
 #   adapted: the references page lists the bibliography without per-code citers, and carries the synthesis
 #     hero, draft banner and footer
 """The bibliography: refs.bib parsed once at import, inline citations, and the references page."""
@@ -10,7 +10,7 @@ import os
 import re
 import urllib.parse
 
-from site_render import REPO, draft_banner, head, page_footer, page_hero, safe_url
+from site_render import MAIN_OPEN, REPO, draft_banner, head, page_footer, page_hero, safe_url
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -250,7 +250,7 @@ def references_page(status):
     P.append(draft_banner(status))
     P.append(page_hero("References", "The papers and tools the challenge's tasks, baselines and rules rest on.",
                        path="references.html"))
-    P.append("<main class=wrap id=main tabindex=-1>")
+    P.append(MAIN_OPEN)
     P.append('<p style="color:var(--mut);max-width:60ch">The machine-readable source is '
              f'<a href="{REPO}/refs.bib">refs.bib</a>.</p>')
     for e in sorted(REFS, key=lambda e: e["key"].lower()):

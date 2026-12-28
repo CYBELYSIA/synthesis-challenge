@@ -22,7 +22,67 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The entries of the tasks suite.json marks heavy_check (FeMoco: about 20 minutes and 6.3 GB a check), verified
+  # here one at a time when the memo lacks their receipts, so that the build below, with its four workers and its
+  # 28-minute limit, finds them memoized. With a warm memo this job takes a minute. Its memo files reach the build
+  # as an artifact of this run, so they arrive on any ref; on main the cache keeps them too.
+  heavy:
+    name: heavy ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: restore the pinned blobs
+        id: blobs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/synthesis-challenge/blobs
+          key: blobs-${{ hashFiles('suite/blobs.json') }}
+          restore-keys: blobs-
+      - run: uv sync --frozen --no-dev
+      - name: restore the board receipt memo (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/board-memo
+          key: board-memo-heavy-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            board-memo-
+      - name: verify the heavy entries into the memo
+        timeout-minutes: 60
+        # The note keeps the artifact from being empty when there is no heavy entry and no memo to restore.
+        run: |
+          uv run --frozen --no-dev python site/build.py --heavy-only --shard ${{ matrix.shard }} --cache-dir build/board-memo
+          mkdir -p build/board-memo
+          echo "receipts of the heavy entries, memoized by site.yml's heavy job" > build/board-memo/heavy-job.txt
+      - name: hand the memo to the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: board-memo-heavy-${{ strategy.job-index }}
+          path: build/board-memo
+          if-no-files-found: error
+          retention-days: 1
+      - name: save the pinned blobs
+        if: always() && steps.blobs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/synthesis-challenge/blobs
+          key: blobs-${{ hashFiles('suite/blobs.json') }}
+
   build:
+    needs: heavy
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -35,6 +95,17 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
+      # The files kept outside git (verify/blobs.py), cached by the hash of their pins, so a pinned file is
+      # downloaded from the data release once and checked against its SHA-256 every time it is read. A change of
+      # pins restores the last cache (restore-keys) and downloads only the files it lacks. Restored
+      # and saved apart, like the memo below, so a build that fails still keeps what it fetched.
+      - name: restore the pinned blobs
+        id: blobs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/synthesis-challenge/blobs
+          key: blobs-${{ hashFiles('suite/blobs.json') }}
+          restore-keys: blobs-
       - run: uv sync --frozen --no-dev
       # One memo directory, restored from the latest save: which of its receipts still hold is decided per
       # entry by site/board_memo.py, from what each depends on, not by this key.
@@ -46,19 +117,35 @@ jobs:
           key: board-memo-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             board-memo-
+      # The heavy entries' receipts from the job above, added to the memo: each memo file is keyed on its own
+      # inputs and written whole, so a file from there is as good as one restored here.
+      - name: take the heavy entries' receipts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: board-memo-heavy-*
+          merge-multiple: true
+          path: build/board-memo
       # Below the job's limit, so a slow build fails this step rather than timing out the job:
       # the save below then still runs, and the upload and the deploy are skipped.
+      # One worker per core of the runner: every verification runs with one BLAS thread
+      # (verify/blas_threads.py), so a receipt is the same whatever the number of workers.
       - name: build the board
         timeout-minutes: 28
         run: >-
           uv run --frozen --no-dev python site/build.py --out build/site --fonts --cache-dir build/board-memo
-          --prune-memo --jobs 1
+          --prune-memo --jobs 4
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: build/site
       # Saved even when the build fails or times out, so the next build resumes from the receipts
       # already computed instead of starting cold again. A partial memo is safe: each receipt file
       # is keyed on its own inputs and written whole (site/board_memo.py).
+      - name: save the pinned blobs
+        if: always() && steps.blobs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/synthesis-challenge/blobs
+          key: blobs-${{ hashFiles('suite/blobs.json') }}
       - name: save the board receipt memo (main only)
         if: always() && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

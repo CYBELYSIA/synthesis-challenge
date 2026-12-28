@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/test_check_submission_scope.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: synthesis paths; tests for code entries, circuit tiers, repro/, .dem and citations dropped; immutability, one-directory and layout tests added
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: synthesis paths; tests for code entries, circuit tiers, repro/, .dem, citations and rename cross-references dropped; immutability, one-directory and layout tests added
 """The submission scope check: one new submissions/<id>/ per PR, and never trusted code with it."""
 
 import os
@@ -420,3 +420,15 @@ def test_trusted_changed_prints_the_tier(tmp_path, capsys):
     root, base = _repo(tmp_path / "again", BASE, {"README.md": "# s\n"})
     assert S.main(["--root", root, "--base", base, "--trusted-changed"]) == 0
     assert capsys.readouterr().out == "false\n"
+
+
+def test_an_entry_whose_artifact_is_given_by_hash_holds_its_envelope_alone(tmp_path):
+    """"blob": true (layout.blob_artifact): submission.json alone; the verifier checks suite/blobs.json pins it."""
+    blob_env = '{"artifact": {"kind": "synthesis-circuit", "path": "circuit.txt", "sha256": "%s", "blob": true}}\n' % (
+        "a" * 64)
+    for n in "123":
+        (tmp_path / n).mkdir()
+    assert _check(tmp_path / "1", {"submissions/new/submission.json": blob_env}) == 0
+    assert _check(tmp_path / "2", {"submissions/new/submission.json": blob_env,
+                                   "submissions/new/circuit.txt": CIRCUIT}) == 1
+    assert _check(tmp_path / "3", {"submissions/new/submission.json": ENV}) == 1

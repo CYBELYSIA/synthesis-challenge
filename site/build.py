@@ -25,6 +25,8 @@ import site_og_image  # noqa: E402
 import site_pages  # noqa: E402
 import site_refs  # noqa: E402
 import site_render  # noqa: E402
+import shards  # noqa: E402
+import site_data  # noqa: E402
 from site_data import ROOT, build_stamp, load_board  # noqa: E402
 
 
@@ -86,7 +88,7 @@ def build(out, root=ROOT, *, cache_dir=None, jobs=None, fonts=False, cold=False,
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out")
     ap.add_argument("--cache-dir", help="receipt memo directory (site/board_memo.py)")
     ap.add_argument("--cold", action="store_true",
                     help="with --cache-dir: reuse no memoized receipt, verify every entry and memoize it afresh")
@@ -96,7 +98,20 @@ def main():
     ap.add_argument("--fonts", action="store_true",
                     help="download the pinned web fonts and serve them with the pages, as the deploy does; without "
                          "it the pages use system fonts and the build needs no network")
+    ap.add_argument("--heavy-only", action="store_true",
+                    help="with --cache-dir: only verify the entries of heavy tasks the memo lacks, one at a time, and "
+                         "memoize them (site_data.memoize_heavy); no pages are built")
+    ap.add_argument("--shard", type=shards.shard_arg, metavar="K/N",
+                    help="with --heavy-only: only part K of the N parts the heavy entries are split into")
     args = ap.parse_args()
+    if args.heavy_only:
+        if not args.cache_dir:
+            ap.error("--heavy-only needs --cache-dir")
+        done = site_data.memoize_heavy(cache_dir=args.cache_dir, cold=args.cold, shard=args.shard)
+        print(f"heavy entries verified and memoized: {', '.join(done) if done else 'none, all memoized'}")
+        return
+    if not args.out:
+        ap.error("--out is required")
     board = build(args.out, cache_dir=args.cache_dir, jobs=args.jobs, fonts=args.fonts, cold=args.cold,
                   prune_memo=args.prune_memo)
     print(f"built {len(board['entries'])} entries over {len(board['tasks'])} tasks into {args.out}")
