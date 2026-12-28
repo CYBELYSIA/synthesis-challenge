@@ -46,10 +46,20 @@ def valid_h2_circuit(synth):
                                            variant="trotter2-gridsynth", submission_id="test-valid-h2")
 
 
+BASELINE_JOBS = 4  # the CI runner's cores; a receipt does not depend on the job count (one BLAS thread, #429)
+
+
 @pytest.fixture(scope="session")
 def baseline_receipts():
-    """Verify every committed baseline submission once."""
-    return {d.name: verify.verify_submission_dir(d) for d in BASELINE_DIRS}
+    """Verify every committed baseline submission once, BASELINE_JOBS at a time.
+
+    One at a time this took about 20 minutes on the CI runner, all in the setup of whichever test needs it
+    first, so it alone put one unit shard near its 30-minute limit: a fixture cannot be split across shards.
+    """
+    import site_data
+    import worker_pool
+    return dict(worker_pool.map_in_processes(site_data._verify_dir_worker, [str(d) for d in BASELINE_DIRS],
+                                             BASELINE_JOBS))
 
 
 def write_submission(root, sub_id, circuit, envelope_bytes=None):
