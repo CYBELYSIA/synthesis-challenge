@@ -46,7 +46,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Keep in sync with verify/verify.py::MAX_CIRCUIT_BYTES and MAX_ENVELOPE_BYTES.
 # This script runs before any environment is installed, so it does not import verify.py.
-MAX_CIRCUIT_FILE_BYTES = 8 * 1024 * 1024
+# 16 MiB, the cap of a block-encoding recipe (verify/be_recipe.py); the verifier refuses any other circuit over 8 MiB.
+MAX_CIRCUIT_FILE_BYTES = 16 * 1024 * 1024
 MAX_ENVELOPE_FILE_BYTES = 256 * 1024
 # The verifier reads only the files above; anything else under submissions/ stays small.
 MAX_OTHER_FILE_BYTES = 2_000_000

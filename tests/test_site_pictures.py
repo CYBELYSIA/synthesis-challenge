@@ -16,7 +16,10 @@ import site_problems
 import verify
 
 SUITE = verify.load_suite()
-TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
+ALL_TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
+# The evolution tasks; the block-encoding track (issue 381) is drawn by its own drawer, tested at the end.
+TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] != "block-encoding"}
+BLOCK = {i: t for i, t in ALL_TASKS.items() if t["track"] == "block-encoding"}
 FAMILIES = {f["id"]: verify.load_family(SUITE, f["id"]) for f in SUITE["families"]}
 LIH = "molecular-evolution.lih-8q-controlled-t0.63-eps1e-3"
 H2 = "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3"
@@ -509,3 +512,48 @@ def test_a_new_model_of_a_kind_already_drawn_gets_its_picture(monkeypatch):
     assert figure and "The members have U = 2 and 4, and the drawing shows U = 2." in figure
     big = at(next(t for t in TASKS.values() if t["model"] == "hubbard_chain"), 6)
     assert isinstance(site_pictures.spec(big), site_pictures.Graph) and "U = 6." in site_pictures.figure(big)
+
+
+# ---- The block-encoding track ----
+
+def test_a_hydrogen_chain_block_encoding_is_drawn_from_its_integrals_file():
+    """Atoms on a line at the file's spacing, and under each atom the two qubits of its orbital, 2p and 2p + 1."""
+    chains = {i: t for i, t in BLOCK.items() if t["model"] == "hydrogen_chain"}
+    assert chains
+    for i, task in chains.items():
+        data = json.loads((verify.ROOT / task["hamiltonian_source"]).read_text())
+        # The file the drawing reads holds the integrals that the task file pins inline.
+        assert data["one_body"] == task["target"]["one_body"] and data["two_body"] == task["target"]["two_body"], i
+        assert data["atoms"] == data["orbitals"] == task["system_qubits"] // 2 and data["basis"] == "STO-3G", i
+        full, small = site_pictures.figure(task), site_pictures.thumbnail(task)
+        molecule, qubits = _drawings(full)
+        assert len(_circles(molecule, "atom")) == data["atoms"] and small.startswith('<svg class="pic thumb"'), i
+        assert sorted(_numbered(qubits)) == list(range(task["system_qubits"])) and not any(_numbered(qubits).values()), i
+        assert f"neighbouring nuclei are {data['spacing_angstrom']:g} \u00c5 apart" in html.unescape(full), i
+        assert f"{task['system_qubits']} in all" in _label(qubits), i
+        # Each atom's two qubits sit under it.
+        atoms_x = sorted(x for x, _ in _circles(molecule, "atom"))
+        qubits_x = sorted({x for x, _ in _circles(qubits, "q")})
+        assert all(math.isclose(a, q, abs_tol=0.11) for a, q in zip(atoms_x, qubits_x)) and len(qubits_x) == len(atoms_x), i
+        for svg in (molecule, qubits, small):
+            assert re.match(r'<svg class="pic \w+" viewBox="0 0 [\d.]+ [\d.]+" width="[\d.]+" height="[\d.]+" role=img '
+                            r'aria-label="[^"]{20,}">', svg), i
+            assert not re.search(r"#[0-9a-fA-F]{3,6}\b|fill=|stroke=|style=|href|<script|<title", svg), i
+            width, height = (float(v) for v in re.match(r'<svg [^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
+            xs = [float(x) for x in re.findall(r" (?:x|cx|x1|x2)=(-?[\d.]+)", svg)]
+            ys = [float(y) for y in re.findall(r" (?:y|cy|y1|y2)=(-?[\d.]+)", svg)]
+            assert width <= site_pictures.W and 0 <= min(xs) and max(xs) <= width and 0 <= min(ys) and max(ys) <= height, i
+        assert not re.search(r"T-count|T-depth|ancilla|gate", full), i
+
+
+def test_femoco_has_no_picture_yet_and_its_page_says_why():
+    task = dict(next(iter(BLOCK.values())), id="block-encoding.femoco-reiher-108q-delta1e-2", model="femoco_reiher",
+                system_qubits=108, hamiltonian_source=None)
+    assert site_pictures.figure(task) == "" and site_pictures.thumbnail(task) == ""
+    assert "no drawing yet" in site_pictures.block_missing_reason(task)
+    assert site_pictures.block_missing_reason(next(iter(BLOCK.values()))) == ""
+    empty = {"baselines": [], "submissions": [], "frontier": [], "cells": {}, "significance_frontier": []}
+    board = {"suite": SUITE, "entries": {}, "merged_order": [], "fieldnotes": [], "families": {},
+             "tasks": {task["id"]: {"id": task["id"], "task": task, "meta": {}, **empty}}}
+    page = site_pages.task_page(board, task["id"])
+    assert "no drawing yet" in page and "<figure class=picture>" not in page

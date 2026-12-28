@@ -101,8 +101,11 @@ def test_the_file_round_trip_and_the_bound_match_the_spike(one_orbital):
     shift = {"f": (f0, 0.0, 0.0), "electrons": 2, "value": f0}
     for spike_target, ours in ((sr.Integrals(h, g, traceless=True), target(h, g)), (strings(h, g),) * 2):
         want = sr.certify(c, spike_target, alpha, 0.01, measured=False, shift=shift)
-        got = be.check_entry(text, TASK, ours)
+        # The spike's own form: the fermion form for integrals, the Majorana form for Pauli strings.
+        got = be.check_entry(text, TASK, ours, forms=("fermion",) if isinstance(ours, be.Integrals) else ("majorana",))
         assert got["passed"] == want["passed"]
+        both = be.check_entry(text, TASK, ours)  # by default, the smaller of the forms' proven bounds
+        assert both["error"]["bound"] <= got["error"]["bound"] and (both["passed"] or not got["passed"])
         # The same operator and bound, up to the proven rounding allowance (the spike's was an estimate).
         assert math.isclose(got["error"]["bound"], want["bound"], rel_tol=1e-6, abs_tol=1e-9)
         # The leakage pays sqrt(2 e) for the rounding e of the gradient words: about 1e-6 here.

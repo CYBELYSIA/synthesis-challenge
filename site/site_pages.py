@@ -12,6 +12,7 @@ import pathlib
 import re
 from fractions import Fraction
 
+import site_block
 import site_pictures
 import site_problems
 import site_purpose
@@ -20,6 +21,7 @@ from datetime import datetime
 from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, scatter_svg, size_chart_svg
 from site_data import BADGE_INFO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, layout, \
     leading_sizes, source_status
+from site_block import axis_name
 import site_render
 from site_ledger import changes, figure_lines, ledger_records
 from site_refs import REFS
@@ -71,6 +73,8 @@ MODEL_NAME = {
 
 def task_title(task):
     """A task's readable name, such as "LiH, 8 qubits, controlled", or its id if its model has no name here."""
+    if site_block.is_block_encoding(task):
+        return site_block.title(task)
     name = MODEL_NAME.get(task.get("model"))
     if name is None:
         return task["id"].split(".", 1)[1]
@@ -225,8 +229,17 @@ def recipe_link(e, text):
     """A link to the script that rebuilds the entry, or an empty string if no script does."""
     if source_status(e) != "recipe":
         return ""
-    script = "baselines/baselines.py" if e["baseline"] else f"recipes/{e['id']}.py"
+    script = _baseline_script(e) if e["baseline"] else f"recipes/{e['id']}.py"
     return f"<a class=recipe href='{REPO}/{esc(script)}' title='{esc(SOURCE_STATUS['recipe'])}'>{esc(text)}</a>"
+
+
+def _baseline_script(e):
+    """The script that rebuilds a baseline: the one its recipe names under baselines/, else baselines/baselines.py."""
+    recipe = e["envelope"].get("recipe")
+    script = recipe.get("script") if isinstance(recipe, dict) else None
+    if isinstance(script, str) and re.fullmatch(r"baselines/[a-z0-9_]+\.py", script) and (ROOT / script).is_file():
+        return script
+    return "baselines/baselines.py"
 
 
 def source_chip(e):
@@ -407,8 +420,11 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
     authors = env.get("authors") if isinstance(env.get("authors"), list) else []
     tags = _entry_tags(e)
     ratio = ""
-    if error and error.get("achieved_error") is not None:
-        ratio = f"{error['achieved_error'] / error['epsilon_target']:.3f}"
+    target = error and (error.get("epsilon_target") or error.get("delta_target"))
+    if error and error.get("achieved_error") is not None and target:
+        ratio = f"{error['achieved_error'] / target:.3f}"
+    if r.get("track_id") == "block-encoding" and tuple(axes) != frontier.BLOCK_AXES:
+        res = {}  # its figures are on other axes, shown on its task's page
     badges = badge_chips(e)
     lvl_cell = level_chip(e) + (f" {badges}" if badges else "")
     tag_attr = f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'" if show_tags else ""
@@ -756,7 +772,7 @@ def record_target(board, tb):
     first point in board order on a tie. None for a task that is not scored or has no significance point.
     """
     task = tb["task"]
-    if task["role"] != "scored":
+    if task["role"] != "scored" or site_block.is_block_encoding(task):  # qubits, not ancillas: `cli/synth.py targets`
         return None
     ents = {e["id"]: e for e in tb["baselines"] + tb["submissions"]}
 
@@ -817,7 +833,7 @@ def home_page(board):
     P.append(progress_table(board))
     for track, desc in suite["tracks"].items():
         P.append(f"<h2 id='track-{esc(track)}'>{esc(track_name(track))}</h2><p class=trackid><code>{esc(track)}</code></p>"
-                 f"<p>{prose(desc)}</p><div class=taskgrid>")
+                 f"<p>{prose(desc)}</p>" + (block_note() if track == "block-encoding" else "") + "<div class=taskgrid>")
         for tid, tb in board["tasks"].items():
             if tb["meta"]["track"] != track:
                 continue
@@ -826,6 +842,7 @@ def home_page(board):
             role = "smoke test, not ranked" if task["role"] != "scored" else "scored"
             is_open = not any(e["receipt"].get("passed") for e in tb["submissions"])
             target = target_text(task, record_target(board, tb))
+            block = site_block.is_block_encoding(task)
             P.append("<div class=taskcard>" + site_pictures.thumbnail(task) +
                      f"<h3><a href='{task_href(tid)}'>{esc(task_title(task))}</a></h3>"
                      f"<p class=taskid><code>{esc(tid)}</code></p>"
@@ -833,8 +850,8 @@ def home_page(board):
                      f"<p>{problem_lead([task]) or prose(task['description'])}</p>"
                      "<dl class=facts>"
                      f"<dt>Role</dt><dd>{role}</dd>"
-                     f"<dt>t</dt><dd>{esc(task['t'])}</dd>"
-                     + "".join(f"<dt>Best {frontier.AXIS_NAME[a]}</dt><dd>{num(best(tb, a))}</dd>"
+                     + (f"<dt>&delta;</dt><dd>{esc(task['delta'])} Ha</dd>" if block else f"<dt>t</dt><dd>{esc(task['t'])}</dd>")
+                     + "".join(f"<dt>Best {axis_name(a)}</dt><dd>{num(best(tb, a))}</dd>"
                                for a in _task_axes(task)[:2]) +
                      f"<dt>Entries</dt><dd>{len(tb['submissions'])} submitted, {count(len(tb['baselines']), 'baseline', 'baselines')}</dd>"
                      f"<dt>Significant records</dt><dd>{n_sig}</dd>"
@@ -883,7 +900,7 @@ def reference_comparison(tb, axes, rel=""):
         gap = ("the frontier's lowest too" if value == lead else
                f"{value / lead:.1f} times the frontier's {num(lead)}" if lead else f"against the frontier's {num(lead)}")
         kind = "a baseline" if e["baseline"] else "self-reported"
-        parts.append(f"the lowest {frontier.AXIS_NAME[axis]} is {num(value)}, {gap} "
+        parts.append(f"the lowest {axis_name(axis)} is {num(value)}, {gap} "
                      f"(<a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a>, {kind})")
     return ("<p class=reference><b>For comparison, not ranked:</b> among the baselines and the entries that declare "
             f"themselves <code>general</code>, {', and '.join(parts)}. Nobody checks the declared regime, and some older "
@@ -927,9 +944,10 @@ KIND_NAMES = {"instance_specific": "fitted to this task", "general": "general me
 
 def cost_scatter(ents, on_frontier, axes, rel=""):
     """Every valid entry on the task's two cost axes, or nothing where there are fewer than two to compare."""
+    budget = "logical qubits" if axes[2] == "logical_qubits" else "ancillas"
     points = [{"id": e["id"], "href": entry_href(e["id"], rel), "kind": _regime(e), "x": e["receipt"]["resources"][axes[0]],
-               "y": e["receipt"]["resources"][axes[1]], "ancillas": e["receipt"]["resources"]["ancillas"],
-               "frontier": e["id"] in on_frontier} for e in ents if e["receipt"].get("passed")]
+               "y": e["receipt"]["resources"][axes[1]], "ancillas": e["receipt"]["resources"][axes[2]],
+               "budget": budget, "frontier": e["id"] in on_frontier} for e in ents if e["receipt"].get("passed")]
     if len(points) < 2:
         return ""
     present = [k for k in KIND_NAMES if any(p["kind"] == k for p in points)]
@@ -938,7 +956,7 @@ def cost_scatter(ents, on_frontier, axes, rel=""):
     declared = " Whether a method is general or fitted to the task is self-reported." if {"general", "instance_specific"} & set(present) else ""
     x, y = _axis_label(axes[0]), _axis_label(axes[1])
     return (f"<h2>{y} against {x}</h2><p>Cheaper is down and to the left. The outlined, named entries are on the Pareto "
-            f"frontier, which also counts ancillas.{declared} Each point links to its entry. Points can "
+            f"frontier, which also counts {budget}.{declared} Each point links to its entry. Points can "
             f"overlap: the table of <a href='#entries'>all entries</a> lists every one.</p>"
             f"<ul class=chartkey>{key}</ul>" + chart_box(scatter_svg(points, x, y)))
 
@@ -989,7 +1007,7 @@ def progress(board, b, axes, sizes=None):
          "record has stood. Each point is an entry, at its own value" + (" and merge time (UTC)" if timed else "")
          + ". A point's tooltip names its entry.</p>"]
     for axis in axes:
-        name = frontier.AXIS_NAME[axis]
+        name = axis_name(axis)
         if axis == "ancillas" and all(figure(e, axis, size) == 0 for e in bases + subs for size in sizes or [None]):
             P.append("<p>Every circuit here uses no ancillas, so there is no ancilla chart.</p>")
             continue
@@ -1015,7 +1033,7 @@ def progress(board, b, axes, sizes=None):
             key.append(dot.format("pt sig") + "significant record when it merged")
         if any(e["level"] != "significant_record" for e in subs):
             key.append(dot.format("pt") + "other entry" + (", in its size's shape" if sizes else ""))
-        P.append(f"<h3>{'Fewest ancillas' if axis == 'ancillas' else f'Best {name}'} so far</h3><ul class=chartkey>" + "".join(f"<li>{k}</li>" for k in key) + "</ul>"
+        P.append(f"<h3>{f'Fewest {name}' if axis in ('ancillas', 'logical_qubits') else f'Best {name}'} so far</h3><ul class=chartkey>" + "".join(f"<li>{k}</li>" for k in key) + "</ul>"
                  + chart_box(progress_svg(series, name, start=start, end=end, timed=timed, what=what)))
     return "".join(P)
 
@@ -1032,7 +1050,10 @@ def _source_fact(task, rel):
 
 def problem_lead(tasks, family=False):
     """The plain sentence of site_problems, as HTML, or None for a model that has none."""
-    text = site_problems.lead(tasks, family)
+    if not family and site_block.is_block_encoding(tasks[0]):
+        text = site_block.lead(tasks[0])
+    else:
+        text = site_problems.lead(tasks, family)
     return text and esc(text)
 
 
@@ -1049,7 +1070,7 @@ def best_so_far(tb, axes, rel="", size=None):
         out = []
         for axis in axes[:2]:
             e = min(pool, key=lambda e: figures(e)[axis])
-            out.append(f"{frontier.AXIS_NAME[axis]} <a href='{entry_href(e['id'], rel)}'>{num(figures(e)[axis])}</a>")
+            out.append(f"{axis_name(axis)} <a href='{entry_href(e['id'], rel)}'>{num(figures(e)[axis])}</a>")
         return " and ".join(out)
 
     if not passed:
@@ -1064,9 +1085,12 @@ def best_so_far(tb, axes, rel="", size=None):
 def related_boards(board, own, rel=""):
     """The other tasks and families on the same kind of model, and what sets each apart. Empty if there are none."""
     kind = lambda model: model.split("_")[0]  # noqa: E731
-    listed = {tid: ([tb["task"]], task_title(tb["task"]), task_href(tid, rel)) for tid, tb in board["tasks"].items()}
+    listed = {tid: ([tb["task"]], task_title(tb["task"]), task_href(tid, rel)) for tid, tb in board["tasks"].items()
+              if not site_block.is_block_encoding(tb["task"])}  # a block encoding is no evolution of the same H
     listed |= {fid: ([m["task"] for m in fb["family"]["members"]], family_title(fb["family"]), family_href(fid, rel))
                for fid, fb in board["families"].items()}
+    if own not in listed:
+        return ""
     if kind(listed[own][0][0].get("model", "")) not in ("heisenberg", "hubbard"):
         return ""
 
@@ -1115,7 +1139,7 @@ def related_boards(board, own, rel=""):
 
 
 def lower_is_better(axes):
-    names = [frontier.AXIS_NAME[a] for a in axes]
+    names = [axis_name(a) for a in axes]
     return f"Lower is better on {', '.join(names[:-1])} and {names[-1]}."
 
 
@@ -1183,6 +1207,8 @@ def task_strip(board, tb, rel="../"):
 def task_page(board, tid):
     tb = board["tasks"][tid]
     task = tb["task"]
+    if site_block.is_block_encoding(task):
+        return block_task_page(board, tid)
     suite = board["suite"]
     status = suite.get("status")
     rel = "../"
@@ -1222,7 +1248,7 @@ def task_page(board, tid):
              + f"<dt>Task file</dt><dd><a href='{REPO}/suite/tasks/{esc(tid)}.json'>suite/tasks/{esc(tid)}.json</a>, which is "
              "binding</dd></dl>" + site_problems.term_list(task) + "</details></section>")
     P.append(f"<h2 id=frontier>{term('pareto-frontier', 'Pareto frontier', rel)}</h2><p>{lower_is_better(axes)} No listed entry is at least as good on all of "
-             f"{frontier.AXIS_NAME[axes[0]]}, {frontier.AXIS_NAME[axes[1]]} and ancillas and better on one. Ties are co-records.</p>")
+             f"{axis_name(axes[0])}, {axis_name(axes[1])} and ancillas and better on one. Ties are co-records.</p>")
     P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
@@ -1246,22 +1272,244 @@ def task_page(board, tid):
     return "\n".join(P)
 
 
+# ---- The block-encoding track (issue 381) ----
+
+def block_note(rel=""):
+    """The note on measurement that every summary and page of the block-encoding track carries."""
+    return (f"<p class=note id=no-measurement><b>No measurement.</b> "
+            f"{site_purpose.render(site_block.MEASUREMENT_NOTE, rel)}</p>")
+
+
+def block_entry_row(e, rel="", *, show_tags=False):
+    """One entry of a block-encoding task as a table row: the ranked figures, then those shown and not ranked."""
+    r = e["receipt"]
+    res, error = r.get("resources") or {}, r.get("error") or {}
+    env = e["envelope"]
+    authors = env.get("authors") if isinstance(env.get("authors"), list) else []
+    tags = _entry_tags(e)
+    bound, delta = error.get("achieved_error"), error.get("delta_target")
+    ratio = f"{bound / delta:.3f}" if _real(bound) and _real(delta) and delta else ""
+    badges = badge_chips(e)
+    lvl_cell = level_chip(e) + (f" {badges}" if badges else "")
+    tag_attr = f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'" if show_tags else ""
+    tag_cell = (f"<td data-label='Method tags'><span>{''.join(f'<span class=tagpill>{esc(t)}</span>' for t in tags) or '-'}</span></td>"
+                if show_tags else "")
+    return (f"<tr{tag_attr}>"
+            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}</td>"
+            f"<td data-label=Level><span>{lvl_cell}</span></td>"
+            + "".join(f"<td class=num data-label='{site_block.AXIS_LABEL[a]}'>{site_block.figure(a, res.get(a))}</td>"
+                      for a in frontier.BLOCK_AXES)
+            + "".join(f"<td class='num unranked' data-label='{site_block.UNRANKED_LABEL[a]}, not ranked'>"
+                      f"{site_block.figure(a, res.get(a))}</td>" for a in site_block.UNRANKED)
+            + f"<td class=num data-label='Certified bound / delta'>{ratio}</td>{tag_cell}"
+            f"<td data-label=Authors><span>{authors_compact([str(a) for a in authors])}</span></td></tr>")
+
+
+def block_table_head(rel="", *, show_tags=False):
+    """The head of a table of block_entry_row rows."""
+    unranked = "".join(f"<th class='num unranked' title='{esc(site_block.UNRANKED_HINT[a])}'>"
+                       f"{site_block.UNRANKED_LABEL[a]}<br><small>not ranked</small></th>" for a in site_block.UNRANKED)
+    return (f"<table class=board{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th>"
+            f"<th>{term('level', 'Level', rel)}</th>"
+            + "".join(f"<th class=num>{site_block.AXIS_LABEL[a]}</th>" for a in frontier.BLOCK_AXES) + unranked
+            + "<th class=num title='the certified upper bound on the encoding error, over the task&#39;s &delta;'>"
+            "Bound / &delta;</th>" + ("<th>Method tags</th>" if show_tags else "") + "<th>Authors</th></tr></thead><tbody>")
+
+
+def _real(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def qubit_budgets(tb, ents, rel=""):
+    """The frontier under each budget of logical qubits that a passed entry uses, where it is not the task's own.
+
+    A block-encoding task has no ancilla cap, and its qubit counts run to hundreds, so its cells are the counts the
+    entries use (site_data.qubit_cells), not every count up to a cap. Consecutive budgets with one frontier are shown
+    once, under the largest of them.
+    """
+    groups = []
+    for k, ids in sorted(tb["cells"].items()):
+        if groups and groups[-1][2] == ids:
+            groups[-1][1] = k
+        else:
+            groups.append([k, k, ids])
+    own = [g for g in groups if g[2] != tb["frontier"]]
+    if not own:
+        return ""
+    P = ["<h2>By qubit budget</h2><p>The frontier among the entries with at most so many logical qubits, at each count "
+         "that an entry uses, where it differs from the task's own. Under the significance bar an entry is measured only "
+         "against entries that use no more qubits.</p>"]
+    for lo, hi, ids in own:
+        P.append(f"<h3>At most {count(hi, 'logical qubit', 'logical qubits')}</h3>" + block_table_head(rel)
+                 + "".join(block_entry_row(ents[s], rel) for s in ids) + "</tbody></table>")
+    return "".join(P)
+
+
+def _block_details(task, tid, rel):
+    """The task's own words and files, folded away as on the other tasks' pages."""
+    source = task.get("hamiltonian_source")
+    rows = [("In the suite's words", prose(task["description"])),
+            ("Scenario", prose(task.get("scenario") or "none stated")),
+            ("Electrons", f"N<sub>0</sub> = {esc(task['electrons'])}"),
+            ("Encoding error", f"&delta; = {esc(task['delta'])} Ha ({site_block.mha(task['delta'])})"),
+            ("QPE uses", site_block.qpe_uses_text(task)),
+            ("Track", esc(task["track"]))]
+    if isinstance(source, str):
+        rows.append(("Integrals", f"<a href='{REPO}/{esc(source)}'>{esc(source)}</a>, which the task file copies inline"))
+    rows.append(("Task file", f"<a href='{REPO}/suite/tasks/{esc(tid)}.json'>suite/tasks/{esc(tid)}.json</a>, which is "
+                 "binding"))
+    return ("<details class=more><summary>Electrons, encoding error, the integrals and the task file</summary>"
+            "<dl class=facts>" + "".join(f"<dt>{n}</dt><dd>{t}</dd>" for n, t in rows) + "</dl></details></section>")
+
+
+def block_task_page(board, tid):
+    """The page of a block-encoding task: the problem, then its frontier on alpha x T per use, T-depth and qubits."""
+    tb = board["tasks"][tid]
+    task = tb["task"]
+    status = board["suite"].get("status")
+    rel = "../"
+    axes = frontier.BLOCK_AXES
+    all_entries = tb["baselines"] + list(reversed(tb["submissions"]))
+    ents = {e["id"]: e for e in all_entries}
+    lead = esc(site_block.lead(task) or task["description"])
+    P = _shell(task_title(task), f"tasks/{tid}.html", lead, status, rel, sub=tid)
+    P.append("<main class=wrap id=main tabindex=-1>")
+    P.append(block_note(rel))
+    worked = cheapest_reference({"baselines": tb["baselines"], "submissions": []}, axes)
+    picture = site_pictures.figure(task)
+    if not picture and (why := site_pictures.block_missing_reason(task)):
+        picture = f"<p class=hint>{esc(why)}</p>"
+    P.append(site_block.block(task, best=best_so_far(tb, axes, rel), worked_entry=worked[axes[0]]["id"] if worked else None,
+                              rel=rel, picture=picture, purpose=site_purpose.rows([task], rel=rel)))
+    P.append(_block_details(task, tid, rel))
+    P.append(f"<h2 id=frontier>{term('pareto-frontier', 'Pareto frontier', rel)}</h2><p>{lower_is_better(axes)} No listed "
+             "entry is at least as good on all three and better on one. Ties are co-records. &alpha;, T per use and the "
+             "uses of U that phase estimation needs, &pi; &alpha; / (2 &epsilon;<sub>QPE</sub>) with the task's target "
+             f"accuracy &epsilon;<sub>QPE</sub> = {esc(task['qpe']['target_accuracy'])} Ha, are shown in grey and are not ranked. "
+             "The error is the certified upper bound on &#8214;&alpha; B &minus; A&#8214;, over &delta;: the circuit may be "
+             "better than it says, and the bound is never ranked.</p>")
+    P.append(block_table_head(rel) + "".join(block_entry_row(ents[s], rel) for s in tb["frontier"]) + "</tbody></table>")
+    if task["role"] == "scored":
+        P.append(reference_comparison(tb, axes, rel))
+    P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
+    P.append(qubit_budgets(tb, ents, rel))
+    P.append(progress(board, tb, axes))
+    vocab = board["suite"].get("method_tags") or {}
+    present_tags = sorted({t for e in all_entries for t in _entry_tags(e) if t in vocab})
+    P.append("<h2 id=entries>All entries</h2>")
+    if not all_entries:
+        P.append("<p>No entry and no baseline yet.</p>")
+    if present_tags:
+        P.append(_filter_bar("data-tags", "method tag", [(t, vocab[t]) for t in present_tags]))
+    present_regimes = [r for r in REGIMES if any(_regime(e) == r for e in all_entries)]
+    if present_regimes == ["baseline"]:
+        present_regimes = []
+    if present_regimes:
+        P.append(_filter_bar("data-regime", "self-reported regime", [(r, REGIMES[r]) for r in present_regimes]))
+    P.append(block_table_head(rel, show_tags=True) + "".join(block_entry_row(e, rel, show_tags=True) for e in all_entries)
+             + "</tbody></table>")
+    if present_tags or present_regimes:
+        P.append(TAG_FILTER_SCRIPT)
+    P.append(_close(rel))
+    return "\n".join(P)
+
+
+# How an entry's page names the figures of a block-encoding receipt that FIELD has not, or names otherwise.
+BLOCK_FIELD = {
+    "alpha_x_t": ("\u03b1 \u00d7 T per use", "ranked"),
+    "t_depth": ("T-depth", "ranked"),
+    "logical_qubits": ("Logical qubits", "ranked: the system and every other qubit"),
+    "alpha": ("\u03b1", "the declared normalisation, not ranked"),
+    "t_per_use": ("T per use", "T gates in one use of U, the phase gradient state left out; not ranked"),
+    "qpe_uses": ("QPE uses", "\u2248 \u03c0 \u03b1 / (2 \u03b5_QPE) uses of U for QPE to the task's target accuracy; "
+                 "not ranked"),
+    "gradient_t_count": ("Phase gradient T", "T gates of the phase gradient state, which one copy serves for every use"),
+    "t_count": ("T-count", "T per use plus the phase gradient state"),
+    "and_gadgets": ("Logical ANDs", "each 4 T, and 4 more to undo it"),
+    "expanded_gates": ("Expanded gates", "of the Clifford+T circuit the gate list expands to"),
+    "operations": ("Operations", "of the gate list, before expansion"),
+    "delta_target": ("Target \u03b4", "in Hartree"),
+    "achieved_error": ("Certified bound", "a proven upper bound on \u2016\u03b1B \u2212 A\u2016, not the error itself"),
+    "certified": ("Certified", "the error is a proven upper bound, not a simulated value"),
+    "leakage": ("Leakage", "out of the block; at most \u03b4 too"),
+    "operator_error": ("Operator part", "of the bound"),
+    "word_error": ("Rotation part", "of the bound: the Clifford+T words"),
+    "pg_error": ("Phase gradient part", "of the bound"),
+    "rounding": ("Rounding", "proven allowance for floating-point rounding"),
+    "form": ("Form", "how the operator was compared: Majorana strings or fermion operators"),
+    "mpmath_recheck": ("Rechecked in mpmath", "the final comparison done again at 128 bits"),
+}
+
+
+def _block_value(k, v):
+    if k in ("alpha_x_t", "alpha"):
+        return site_block.figure(k, v)
+    if k == "mpmath_recheck" and isinstance(v, dict):
+        return (("passed" if v.get("passed") else "failed") + (f", bound {sci(v['bound'])}" if _real(v.get("bound")) else ""))
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, float):
+        return sci(v)
+    return num(v)
+
+
+def block_field_list(fields):
+    rows = []
+    for k, v in fields.items():
+        label, hint = BLOCK_FIELD.get(k) or FIELD.get(k, (k, ""))
+        rows.append(f"<dt>{esc(label)}</dt><dd>{_block_value(k, v)}"
+                    + (f" <span class=hint>{esc(hint)}</span>" if hint else "") + "</dd>")
+    return "<dl class=facts>" + "".join(rows) + "</dl>"
+
+
+def block_entry_sections(r, rel="../"):
+    """The verified figures, the certified error and the checked declaration of a block-encoding entry."""
+    res = r.get("resources") or {}
+    order = [*frontier.BLOCK_AXES, *site_block.UNRANKED]
+    shown = {k: res[k] for k in order if k in res} | {k: v for k, v in res.items() if k not in order}
+    P = ["<h2>Verified resources</h2>" + block_field_list(shown)]
+    if r.get("error"):
+        P.append("<h2>Certified error</h2>" + block_field_list(r["error"]))
+    be = r.get("block_encoding") or {}
+    declared = be.get("declared") if isinstance(be.get("declared"), dict) else {}
+    rows = []
+    if be.get("entry_form"):
+        rows.append(("Form", "a recipe, built into a gate list by the verifier" if be["entry_form"] == "recipe"
+                     else "a gate list" if be["entry_form"] == "gates" else esc(be["entry_form"])))
+    if declared.get("family"):
+        rows.append(("Family", f"{esc(declared['family'])} <span class=hint>a label only: it enters no verdict or figure</span>"))
+    if "shift_at_electrons" in declared:
+        rows.append(("Shift on the sector", f"f(N<sub>0</sub>) = {esc(declared['shift_at_electrons'])} Ha"))
+    if be.get("built_sha256"):
+        rows.append(("Built gate list", f"SHA-256 <code>{esc(be['built_sha256'])}</code>"))
+    if rows:
+        P.append("<h2>Declared in the circuit file</h2><p>The declaration sits in the hashed file. &alpha; and the shift "
+                 "enter the bound, so a wrong one fails the check.</p><dl class=facts>"
+                 + "".join(f"<dt>{n}</dt><dd>{t}</dd>" for n, t in rows) + "</dl>")
+    P.append(block_note(rel))
+    return "".join(P)
+
+
 def _advances_at(sig):
-    return "; ".join(f"{frontier.AXIS_NAME.get(axis, axis)} at {', '.join(map(str, sizes))} qubits" for axis, sizes in sig["advances_at"].items())
+    return "; ".join(f"{axis_name(axis)} at {', '.join(map(str, sizes))} qubits" for axis, sizes in sig["advances_at"].items())
 
 
 def _advances_by(sig):
     """The axes an entry advanced, as HTML: a name such as T-count does not break at its hyphen."""
-    return ", ".join(f"<span class=nobr>{esc(frontier.AXIS_NAME.get(axis, axis))}</span>"
+    return ", ".join(f"<span class=nobr>{esc(axis_name(axis))}</span>"
                      for axis in sig.get("advances_by") or [])
 
 
 def _axis_label(axis):
-    name = frontier.AXIS_NAME[axis]
+    if axis in site_block.AXIS_LABEL:
+        return site_block.AXIS_LABEL[axis]
+    name = axis_name(axis)
     return name[0].upper() + name[1:]
 
 
 def _task_axes(task):
+    if site_block.is_block_encoding(task):
+        return frontier.BLOCK_AXES
     return frontier.AXES[task.get("gate_set", "clifford+t")]
 
 
@@ -1467,13 +1715,16 @@ def entry_page(board, sid):
         P.append(f"<p><b>Not valid:</b> {esc(r.get('reason'))}</p>")
     P.append(entry_strip(board, e, rel))
     res = r.get("resources") or {}
-    if e.get("family_id"):
+    block = r.get("track_id") == "block-encoding" and "resources" in r
+    if block:
+        P.append(block_entry_sections(r, rel))
+    elif e.get("family_id"):
         P.append(_family_figures(r))
     else:
         # The receipt of an entry checked by a bound counts rotations as its total_gates, not the gates they expand to.
         shown = {k: v for k, v in res.items() if not (k == "total_gates" and "rotations" in res)}
         P.append("<h2>Verified resources</h2>" + field_list(shown, lambda k, v: num(v)))
-    if r.get("error"):
+    if r.get("error") and not block:
         P.append("<h2>Verified error</h2>" + field_list(r["error"], error_figure))
     if e.get("badges"):
         P.append("<h2>Verified badges</h2><dl class=facts>"
@@ -1489,7 +1740,7 @@ def entry_page(board, sid):
                  + f"<dt>Reason</dt><dd>{esc(sig.get('reason') or '-')}</dd></dl>")
     status = source_status(e)
     if status == "recipe":
-        how = (f"<code>baselines/baselines.py --rebuild {esc(sid)}</code>" if e["baseline"]
+        how = (f"<code>{esc(_baseline_script(e))} --rebuild {esc(sid)}</code>" if e["baseline"]
                else recipe_link(e, f"recipes/{sid}.py"))
         P.append(f"<h2>Rebuild</h2><p>{how} builds this entry's circuit again, byte for byte, and the repository's tests "
                  "check that it does. It rebuilds the circuit, not the search that chose its settings.</p>")
@@ -1728,9 +1979,26 @@ def rules_page(board):
                  "author of it is an author of that entry: the duplicate check refuses it. "
                  f"<a href='{REPO}/verify/mixtures.py'>verify/mixtures.py</a> has the proof, and "
                  f"<a href='{REPO}/SUBMIT.md#entries-with-mixtures'>SUBMIT.md</a> the format.</p>")
+    blocks = [tb["task"] for tb in board["tasks"].values() if site_block.is_block_encoding(tb["task"])]
+    if blocks:
+        P.append(f"<h3 id=block-encoding>Block-encoding tasks</h3><p>{_task_links(blocks)} ask for no evolution. An entry "
+                 "there is a Clifford+T circuit U and a declared normalisation &alpha;, and it is valid when the verifier "
+                 "proves &#8214;&alpha; B &minus; A&#8214; &le; &delta; in the spectral norm on the full system space, with "
+                 "B = &#10216;0|U|0&#10217; the block of U with every qubit outside the system in |0&#10217;, in and out, "
+                 "A the task's Hamiltonian plus the electron-number shift the entry declares, and &delta; the task's "
+                 "encoding error. The leakage out of the block must be at most &delta; too. The bound is proven, rounding "
+                 "included, and checked again in mpmath; the error shown is that bound, never ranked. An entry is a gate "
+                 "list or a recipe that the verifier builds into one. The ranked figures are &alpha; &times; T per use, "
+                 "T-depth and logical qubits, on a frontier of each task's own, and the logical qubits take the place of "
+                 "the ancillas below. &alpha;, T per use and the uses of U for phase estimation are shown and never ranked. "
+                 f"<a href='{REPO}/README.md#the-block-encoding-track'>The README</a> has the rules, and "
+                 f"<a href='{REPO}/SUBMIT.md#entries-for-a-block-encoding-task'>SUBMIT.md</a> the format.</p>"
+                 + block_note())
     P.append("<h2 id=record>Record</h2><p>On the task's Pareto frontier of (T-count, T-depth, ancillas). Ties are "
              "co-records, and a record loses that status when a later entry beats it. Each ancilla budget "
-             "(ancillas &le; k) has its own frontier view.</p>")
+             "(ancillas &le; k) has its own frontier view."
+             + (" On a block-encoding task the frontier is of (&alpha; &times; T per use, T-depth, logical qubits), and "
+                "there is a budget for each number of logical qubits an entry uses." if blocks else "") + "</p>")
     P.append("<h2 id=counting-t-depth>T-depth</h2><p>Computed by the pinned counter rule on the raw circuit in submitted gate order "
              "(no commutation or simplification): each qubit starts at 0, <code>T</code> and <code>Tdg</code> "
              "increment that qubit's counter by 1, single-qubit Cliffords leave counters unchanged, and every "
@@ -1750,6 +2018,8 @@ def rules_page(board):
     P.append(f"<h2 id=significant-record>Significant record</h2><p>Board-advancing at merge, and against a point of its significance "
              f"frontier that uses no more ancillas than it does, it cuts T-count by at least {bar} while T-depth "
              f"rises by at most {bar}, or cuts T-depth by at least {bar} while T-count rises by at most {bar}. "
+             + (f"On a block-encoding task, &alpha; &times; T per use stands for T-count and logical qubits for ancillas. "
+                if blocks else "") +
              "The significance frontier is the baselines and the significant records merged before the entry, "
              "judged in merge order, so a baseline merged later never re-judges it. Using fewer ancillas alone is not significant. "
              f"The bar is {esc(suite.get('significance_bar_status', ''))}.</p>")
@@ -1776,7 +2046,9 @@ def rules_page(board):
     P.append("<h2>Scope</h2><p>Unitary, ancilla-light compilation: measurement, feed-forward, catalysis and "
              "mixed-unitary synthesis are outside the gate set. Qubitization does not fit the "
              f"{suite['max_total_qubits']} qubits that a simulated circuit may use, ancillas included"
-             + (", and a task checked by a bound takes explicit product formulas only" if bound else "") + ".</p>"
+             + (", and a task checked by a bound takes explicit product formulas only" if bound else "") + "."
+             + (" The <a href='#block-encoding'>block-encoding tasks</a> rank the block encodings that qubitization is "
+                "built on instead, with no evolution and no measurement." if blocks else "") + "</p>"
              "<p>The simulated tasks are small, and entries are tuned against their exact error. A T-count there says what "
              "this instance can cost, not what the same method would cost at a useful size.</p>")
     P.append("<h2 id=glossary>Glossary</h2><dl class=glossary>"

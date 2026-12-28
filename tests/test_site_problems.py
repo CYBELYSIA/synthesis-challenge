@@ -18,7 +18,10 @@ import site_refs
 import verify
 
 SUITE = verify.load_suite()
-TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
+ALL_TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
+# The evolution tasks. The block-encoding track (issue 381) states its problem in site_block, tested in
+# tests/test_site_block.py.
+TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] != "block-encoding"}
 FAMILIES = {f["id"]: verify.load_family(SUITE, f["id"]) for f in SUITE["families"]}
 MEMBERS = {m["task_id"]: m["task"] for f in FAMILIES.values() for m in f["members"]}
 HUBBARD_2X2 = "lattice-evolution.hubbard-2x2-8q-uncontrolled-t0.26-eps1e-3"
@@ -46,10 +49,11 @@ def test_the_rules_page_says_which_tasks_follow_the_spectral_rule(board):
     ruled = {i for i, t in {**TASKS, **MEMBERS}.items() if site_problems.follows_spectral_rule(t)}
     # 0.2.0 added the families' models, and no task checked by a bound has a spectrum to follow the rule with
     assert ruled == {t["id"] for t in SUITE["tasks"] if t["suite_version"] != "0.2.0" and t.get("check") != "bound"
+                     and t["track"] != "block-encoding"  # a block encoding has no time
                      and t["model"] not in site_problems.DRIVEN_MODEL_NAME}
     assert all(site_problems.follows_spectral_rule(t) is None for t in BOUND)
     text = site_pages.rules_page(board).split("<h2>Evolution times</h2>")[1].split("<h2")[0]
-    assert f"{len(ruled)} of the {len(TASKS)} single tasks" in text and "families do not follow" in text
+    assert f"{len(ruled)} of the {len(TASKS)} single evolution tasks" in text and "families do not follow" in text
     for family in FAMILIES.values():
         assert str(family["members"][0]["task"]["t"]) in text
     for task in BOUND:

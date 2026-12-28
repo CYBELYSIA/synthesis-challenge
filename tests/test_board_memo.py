@@ -435,7 +435,8 @@ def test_the_audit_takes_last_bit_noise_in_an_error_block_and_nothing_else():
     suite = verify.load_suite()
     tasks = [json.loads(p.read_text()) for p in (ROOT / "suite" / "tasks").glob("*.json") if p.name != "MANIFEST.json"]
     reach = suite["numerical_margin"]["drift_factor"] * suite["numerical_unitarity_tol"]
-    assert all(reach <= board_memo.FLOAT_TOL * t["epsilon"] * (1 + 1e-9) for t in tasks)
+    # (A block-encoding task has a delta and no dense simulation, so no drift.)
+    assert all(reach <= board_memo.FLOAT_TOL * t["epsilon"] * (1 + 1e-9) for t in tasks if "epsilon" in t)
     assert board_memo.FLOAT_TOL <= 1e-6
 
 
@@ -508,8 +509,10 @@ def test_the_schema_pin_is_the_only_one_the_verifier_reads():
     # file load or raise, never change a verdict, so the key holds the envelope schema's pin alone.
     for rel in VERIFIER_MODULES:
         text = (ROOT / rel).read_text()
+        # block_encoding.py reads its declaration schema, a verifier file whole, whose pin the memo checks when it starts.
         assert re.findall(r"envelope_schema\.load\(([^)]*)\)", text) in (
-            [], [""], *([["SCHEMA_NAME"]] if rel == "verify/blobs.py" else [])), rel
+            [], [""], *([["SCHEMA_NAME"]] if rel == "verify/blobs.py" else []),
+            *([['"block_encoding_declaration.schema.json"']] if rel == "verify/block_encoding.py" else [])), rel
         assert "PINS.json" not in text or rel in ("verify/envelope_schema.py", "verify/verify.py", "verify/blobs.py"), rel
 
 
@@ -535,5 +538,7 @@ def test_the_keys_the_memo_narrows_are_read_where_it_says():
         "verify_submission_dir": {"baselines"},          # the same
         "_rejection": {"version"},                       # the suite version a receipt records, restamped
         "_certified_receipt": {"version"},
+        "_block_encoding_receipt": {"version"},
+        "heavy_task_ids": {"tasks"},                     # which CI step verifies an entry, never its receipt
         "verify_circuit": {"version"},
     }

@@ -6,6 +6,11 @@ submission are the base branch's, never the pull request's.
 
     python verify/verify_changed.py --root ../submitted --base origin/main [--out-dir DIR]
     python verify/verify_changed.py --root . --all [--jobs N] [--shard K/N] [--out-dir DIR]
+    python verify/verify_changed.py ... --heavy only
+
+An entry of a task this checkout's suite marks "heavy_check" (FeMoco: about 20 minutes and 6.3 GB a check) is
+left out by default (--heavy skip), and a line names it. CI verifies those entries in steps of their own, one at
+a time, with --heavy only (pr-checks.yml, site.yml and reverify.yml; CONTRIBUTING.md, "Time budget").
 
 A baseline that the change adds is not yet listed in the base branch's suite,
 so its submission.json cannot be judged here. Its circuit is, if the base branch
@@ -113,7 +118,7 @@ def known_task_circuit(directory):
     raw_env = verify._read_regular(directory / verify.ENVELOPE_FILE, verify.MAX_ENVELOPE_BYTES, verify.ENVELOPE_FILE)
     try:
         # circuit.txt, or the artifact the envelope gives by hash if this checkout's suite/blobs.json pins it
-        raw = (verify._read_regular(directory / verify.CIRCUIT_FILE, verify.MAX_CIRCUIT_BYTES, verify.CIRCUIT_FILE)
+        raw = (verify._read_regular(directory / verify.CIRCUIT_FILE, verify.MAX_RECIPE_BYTES, verify.CIRCUIT_FILE)
                if isinstance(raw_env, str) else verify.read_entry_circuit(directory, raw_env))
     except verify.blobs.BlobError:
         return None
@@ -240,6 +245,8 @@ def main(argv=None):
     ap.add_argument("--shard", type=shards.shard_arg, metavar="K/N",
                     help="with --all: verify only part K of the N parts the submissions are split into")
     ap.add_argument("--out-dir", help="write each receipt here")
+    ap.add_argument("--heavy", choices=("skip", "only", "include"), default="skip",
+                    help="entries of the tasks suite.json marks heavy_check: left out (default), alone, or with the rest")
     ap.add_argument("--timeout-seconds", type=float, default=None,
                     help="optional wall-clock timeout; exits 124 as an infrastructure timeout")
     args = ap.parse_args(argv)
@@ -254,6 +261,14 @@ def main(argv=None):
     except (subprocess.CalledProcessError, OSError, ValueError) as e:
         print(f"FAIL: cannot list the submissions to verify; failing closed ({e})")
         return 1
+    if args.heavy != "include":
+        heavy = verify.heavy_task_ids()
+        is_heavy = {sid: verify.entry_task_id(root / "submissions" / sid) in heavy for sid in ids}
+        if args.heavy == "skip":
+            for sid in ids:
+                if is_heavy[sid]:
+                    print(f"skip  {sid}: an entry of a heavy task, verified on its own with --heavy only", flush=True)
+        ids = [sid for sid in ids if is_heavy[sid] == (args.heavy == "only")]
     if args.shard:
         k, n = args.shard
         mine = shards.split({sid: sweep_cost(root / "submissions" / sid) for sid in ids}, n)[k - 1]

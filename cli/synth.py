@@ -33,6 +33,7 @@ check) and `.githooks/pre-push` (offline preflight).
 import argparse
 import contextlib
 import json
+import math
 import pathlib
 import re
 import shlex
@@ -40,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -318,7 +320,7 @@ def _member_paths(family, given):
 
 def _axes(task):
     """The ranked axes of a task: T gates, or rotations over Clifford+Rz."""
-    return frontier.AXES[verify.task_gate_set(task)]
+    return frontier.AXES["block-encoding" if task.get("track") == verify.BLOCK_ENCODING_TRACK else verify.task_gate_set(task)]
 
 
 def _figures(e):
@@ -327,9 +329,24 @@ def _figures(e):
 
 
 def _columns(e):
-    """The ranked figures of an entry as printed: T or R for the count, D for the depth."""
+    """The ranked figures of an entry as printed: T or R for the count, D for the depth; on the block-encoding track
+    alpha x T per use, the depth and the logical qubits."""
     count, depth, anc = frontier.vector(e)
+    if "alpha_x_t" in e["resources"]:
+        return f"aT={count:>12,.2f}  D={depth:>7,}  qubits={anc}"
     return f"{'T' if 't_count' in e['resources'] else 'R'}={count:>8,}  D={depth:>7,}  anc={anc}"
+
+
+def _is_block(task):
+    return task.get("track") == verify.BLOCK_ENCODING_TRACK
+
+
+def _cells(task, ents):
+    """The nested budget cells of a task: ancillas <= k up to its cap, or, on the block-encoding track, logical
+    qubits <= k at each count an entry uses, as the board groups them (site/site_data.py, qubit_cells)."""
+    if _is_block(task):
+        return _site_data().qubit_cells(ents)
+    return frontier.cell_frontiers(ents, task["max_ancillas"])
 
 
 def cmd_tasks(args):
@@ -346,9 +363,11 @@ def cmd_tasks(args):
             "task_id": tid,
             "track": meta["track"],
             "role": task["role"],
-            "target_qubits": task["target_qubits"],
-            "max_ancillas": task["max_ancillas"],
-            "t": task["t"],
+            # A block-encoding task has no target unitary, ancilla cap or time: its system qubits and delta instead.
+            "target_qubits": task.get("target_qubits", task.get("system_qubits")),
+            "max_ancillas": task.get("max_ancillas"),
+            "t": task.get("t"),
+            **({"delta": task["delta"]} if _is_block(task) else {}),
             "controlled": bool(task.get("controlled")),
             "entries": len(ents),
             **{f"best_{a}": min((e["resources"][a] for e in ents), default=None) for a in _axes(task)[:2]},
@@ -365,12 +384,16 @@ def cmd_tasks(args):
     print("-" * 108)
     for r in rows:
         # Rotations for a Clifford+Rz task, marked R.
-        rz = "best_rotation_count" in r
-        bt, bd = (r["best_rotation_count"], r["best_rotation_depth"]) if rz else (r["best_t_count"], r["best_t_depth"])
-        bt = "-" if bt is None else f"{'R ' if rz else ''}{bt:,}"
+        rz, be = "best_rotation_count" in r, "best_alpha_x_t" in r
+        bt, bd = ((r["best_rotation_count"], r["best_rotation_depth"]) if rz else
+                  (r["best_alpha_x_t"], r["best_t_depth"]) if be else (r["best_t_count"], r["best_t_depth"]))
+        # alpha x T per use, marked aT, on the block-encoding track; delta in place of t, and no ancilla cap.
+        bt = "-" if bt is None else f"aT {bt:,.0f}" if be else f"{'R ' if rz else ''}{bt:,}"
         bd = "-" if bd is None else f"{bd:,}"
-        print(f"{r['task_id']:<56} {r['role']:<10} {r['target_qubits']:>3} {r['max_ancillas']:>3} "
-              f"{r['t']:>5} {bt:>9} {bd:>8} {r['entries']:>7}")
+        anc = "-" if r["max_ancillas"] is None else r["max_ancillas"]
+        t = f"d={r['delta']}" if be else r["t"]
+        print(f"{r['task_id']:<56} {r['role']:<10} {r['target_qubits']:>3} {anc:>3} "
+              f"{t:>5} {bt:>9} {bd:>8} {r['entries']:>7}")
     for f in families:
         print(f"\nFamily {f['family_id']} ({f['role']}, {f['entries']} entries)")
         for m in f["members"]:
@@ -411,13 +434,13 @@ def cmd_frontier(args):
     task, _ = _load_task_or_exit(args.task_id)
     ents = _scan_task_entries(ROOT, task_id=task["id"]).get(task["id"], [])
     fr = frontier.board_order(frontier.pareto_frontier(ents))
-    cells = frontier.cell_frontiers(ents, task["max_ancillas"])
+    cells = _cells(task, ents)
     if args.json:
         payload = {
             "task_id": task["id"],
             "role": task["role"],
-            "target_qubits": task["target_qubits"],
-            "max_ancillas": task["max_ancillas"],
+            "target_qubits": task.get("target_qubits", task.get("system_qubits")),
+            "max_ancillas": task.get("max_ancillas"),
             "note": LOCAL_NOTE,
             "frontier": [
                 {
@@ -441,7 +464,10 @@ def cmd_frontier(args):
         }
         print(json.dumps(payload, indent=1))
         return 0
-    print(f"Task: {task['id']} ({task['role']}, {task['target_qubits']}q, max_ancillas={task['max_ancillas']})")
+    if _is_block(task):
+        print(f"Task: {task['id']} ({task['role']}, {task['system_qubits']} system qubits, delta={task['delta']})")
+    else:
+        print(f"Task: {task['id']} ({task['role']}, {task['target_qubits']}q, max_ancillas={task['max_ancillas']})")
     print(f"({LOCAL_NOTE})")
     print(f"\nOverall Pareto frontier ({', '.join(frontier.AXIS_NAME[a] for a in _axes(task))}):")
     if not fr:
@@ -449,9 +475,10 @@ def cmd_frontier(args):
     else:
         for e in fr:
             print(f"  {e['submission_id']:<42} {_columns(e)}{' [baseline]' if e['baseline'] else ''}")
-    print("\nNested ancilla cells:")
+    budget = "logical qubits" if _is_block(task) else "ancillas"
+    print(f"\nNested {'qubit' if _is_block(task) else 'ancilla'} cells:")
     for k, cell_ents in cells.items():
-        print(f"  ancillas <= {k}:")
+        print(f"  {budget} <= {k}:")
         if not cell_ents:
             print("    (empty)")
             continue
@@ -482,7 +509,7 @@ def _merge_sorted(entries, order):
                   key=lambda e: (index.get(e["submission_id"], len(index)), e["submission_id"]))
 
 
-def targets(entries, points, max_ancillas, bar):
+def targets(entries, points, max_ancillas, bar, *, cells=None):
     """What a new entry has to reach, per ancilla budget k.
 
     `advance` lists the frontier with ancillas <= k: a circuit with k ancillas
@@ -494,16 +521,17 @@ def targets(entries, points, max_ancillas, bar):
     """
     bar = frontier.exact_bar(bar)
     out = {}
-    for k, cell in frontier.cell_frontiers(entries, max_ancillas).items():
+    cells = frontier.cell_frontiers(entries, max_ancillas) if cells is None else cells
+    for k, cell in cells.items():
         boxes = []
         for p in points:
             t, d, anc = frontier.vector(p)
             count, depth, _ = frontier.axes_of(p)
             if anc > k:
                 continue
-            for axis, max_t, max_d in ((count, (1 - bar) * t, (1 + bar) * d),
-                                       (depth, (1 + bar) * t, (1 - bar) * d)):
-                corner = (int(max_t), int(max_d), k)  # both are positive, so int() rounds down
+            for axis, max_t, max_d in ((count, (1 - bar) * Fraction(t), (1 + bar) * d),
+                                       (depth, (1 + bar) * Fraction(t), (1 - bar) * d)):
+                corner = (_floor(max_t, double=isinstance(t, float)), int(max_d), k)
                 boxes.append({"axis": axis, f"max_{count}": corner[0], f"max_{depth}": corner[1],
                               "witness": p["submission_id"],
                               "sure": not any(frontier.weakly_dominates(frontier.vector(e), corner) for e in cell)})
@@ -521,8 +549,10 @@ def cmd_targets(args):
     for tid in wanted:
         task, _ = verify.load_task(tid)
         points = significance_points(tid, by_task[tid]) if task["role"] == "scored" else []
+        cells = _cells(task, by_task[tid]) if _is_block(task) else None
         result.append({"task_id": tid, "role": task["role"],
-                       "cells": targets(by_task[tid], points, task["max_ancillas"], suite["significance_bar"])})
+                       "cells": targets(by_task[tid], points, task.get("max_ancillas"), suite["significance_bar"],
+                                        cells=cells)})
     if args.json:
         print(json.dumps({"significance_bar": suite["significance_bar"], "note": LOCAL_NOTE, "tasks": result}, indent=1))
         return 0
@@ -530,22 +560,41 @@ def cmd_targets(args):
     for r in result:
         print(f"\n{r['task_id']} ({r['role']})")
         count, depth, _ = _axes(verify.load_task(r["task_id"])[0])
-        name, letter = f"{frontier.AXIS_NAME[count]} or {frontier.AXIS_NAME[depth]}", "T" if count == "t_count" else "R"
+        letter = {"t_count": "T", "alpha_x_t": "aT"}.get(count, "R")
+        name = f"{frontier.AXIS_NAME[count]} or {frontier.AXIS_NAME[depth]}"
+        unit = "logical qubits" if count == "alpha_x_t" else "ancillas"
         budgets = list(r["cells"])
-        for k, cell in r["cells"].items():
-            if k and cell == r["cells"][k - 1]:
+        for i, (k, cell) in enumerate(r["cells"].items()):
+            if i and cell == r["cells"][budgets[i - 1]]:
                 continue
-            same = next((j for j in budgets[k + 1:] if r["cells"][j] != cell), budgets[-1] + 1) - 1
-            print(f"  {k} ancillas" if same == k else f"  {k} to {same} ancillas")
+            if count == "alpha_x_t":  # one cell per count an entry uses: every count up to the next is the same
+                print(f"  at most {k} {unit}")
+            else:
+                same = next((j for j in budgets[k + 1:] if r["cells"][j] != cell), budgets[-1] + 1) - 1
+                print(f"  {k} {unit}" if same == k else f"  {k} to {same} {unit}")
             print(f"    to move the frontier, beat each of these on {name}:")
             for e in cell["advance"]:
-                print(f"      {letter}={e[count]:>7,}  D={e[depth]:>7,}  {e['submission_id']}")
+                print(f"      {letter}={_num(e[count]):>7}  D={e[depth]:>7,}  {e['submission_id']}")
             if cell["significant"]:
                 print("    for a significant record, reach both limits of any line:")
             for b in cell["significant"]:
-                print(f"      {letter}<={b[f'max_{count}']:>6,}  D<={b[f'max_{depth}']:>6,}  against {b['witness']}"
+                print(f"      {letter}<={_num(b[f'max_{count}']):>6}  D<={b[f'max_{depth}']:>6,}  against {b['witness']}"
                       + ("" if b["sure"] else "  (and move the frontier)"))
     return 0
+
+
+def _floor(q, *, double=False):
+    """The largest figure at or under the exact limit `q`, a positive Fraction: an integer, or for alpha x T per use,
+    which is compared exactly as a double, the largest double."""
+    if not double:
+        return int(q)  # q is positive, so int() rounds down
+    x = float(q)
+    return math.nextafter(x, 0.0) if Fraction(x) > q else x
+
+
+def _num(v):
+    """A ranked figure as printed: an integer with its thousands, alpha x T per use to two decimals."""
+    return f"{v:,.2f}" if isinstance(v, float) else f"{v:,}"
 
 
 def _training_regime(root, sid):
@@ -680,7 +729,7 @@ def cmd_history(args):
         print(f"  frontier: {', '.join(s['frontier']) or '(empty)'}")
         for key, label in (("cheapest_baseline", "cheapest baseline"), ("cheapest_general", "cheapest general entry")):
             if key in s:
-                print(f"  {label}: " + ("; ".join(f"{frontier.AXIS_NAME[a]} {p['submission_id']} ({p[a]:,})"
+                print(f"  {label}: " + ("; ".join(f"{frontier.AXIS_NAME[a]} {p['submission_id']} ({_num(p[a])})"
                                                    for a, p in s[key].items()) or "(none)"))
     return 0
 
@@ -1153,10 +1202,14 @@ def cmd_new(args):
         artifact = verify.family_artifact({n: verify.sha256_bytes(t.encode("ascii")) for n, t in texts.items()})
     else:
         task, _ = _load_task_or_exit(args.task_id)
+        if (task["track"] == verify.BLOCK_ENCODING_TRACK) != bool(args.block_encoding):
+            sys.exit(f"{args.task_id} is " + ("a block-encoding task: give its entry with --block-encoding"
+                                              if not args.block_encoding else "not a block-encoding task"))
         if (task.get("check") == "bound") != bool(args.formula):
             sys.exit(f"{args.task_id} is " + ("checked by a bound: give its formula with --formula"
                                               if not args.formula else "not checked by a bound: give a circuit"))
-        text = (_formula_text(task, args.formula) if args.formula else
+        text = (pathlib.Path(args.block_encoding).read_text(encoding="ascii") if args.block_encoding else
+                _formula_text(task, args.formula) if args.formula else
                 _circuit_text(task, *_load_gates(args.qasm or args.gates, qasm=bool(args.qasm))))
         texts = {verify.CIRCUIT_FILE: text}
         track, task_ids = task["track"], [task["id"]]
@@ -1685,6 +1738,9 @@ def main(argv=None):
     src.add_argument("--formula", help="for a task checked by a bound: JSON with steps, order and factors, each a "
                                        "list of [Pauli string such as \"X3Y4\", coefficient, word], and optionally "
                                        "local blocks and their placements (SUBMIT.md)")
+    src.add_argument("--block-encoding", metavar="FILE",
+                     help="for a block-encoding task: the entry as written, a gate list ('synthesis-block-encoding 1') "
+                          "or a recipe ('synthesis-block-encoding-recipe 1'), see SUBMIT.md")
     src.add_argument("--member", action="append", metavar="LABEL=PATH",
                      help="for a family: the circuit of one member, as OpenQASM if the path ends in .qasm and as a "
                           "JSON gate list otherwise; repeat for every member")

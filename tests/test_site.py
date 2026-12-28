@@ -1108,7 +1108,10 @@ def test_every_task_and_family_has_a_readable_name_and_no_raw_formula(built):
     assert site_pages.track_name("block-encoding") == "Block encoding"
     assert " 1 baselines" not in home
     for page in [*(out / "tasks").glob("*.html"), *(out / "families").glob("*.html")]:
-        assert "e<sup>&minus;iHt</sup>" in page.read_text(), page
+        # A block-encoding task asks for no evolution: its page states the block it asks for instead.
+        block = page.name.startswith("block-encoding.")
+        assert ("e<sup>&minus;iHt</sup>" in page.read_text()) != block, page
+        assert ("&#8214;&alpha; B &minus; A&#8214;" in page.read_text()) == block, page
     for path in out.rglob("*.html"):
         assert "e^{" not in path.read_text(), path
 
