@@ -1394,26 +1394,103 @@ def certified_formula(task, synth, *, order, grouping, middle, steps, precision)
     return certified.Formula(steps, certified_expansion(task), factors)
 
 
+def certified_row_ops(task, factors, H, order, work):
+    """The rows as operators, their Pauli norms and the remainder's, for a task whose file gives patch_windows.
+
+    `certified.formula_rows` takes the patch norm of the rows that qualify at the scale it is handed, and
+    `_patch_rows`'s threshold is not scale invariant: a row that holds a share of the bound at thousands of steps
+    need not hold it at one. A tuner that scans step counts therefore cannot expand once and rescale. This expands
+    once, keeping each row as an operator as spikes/patch_norm.py does, so that `certified_patched_rows` can apply
+    the verifier's own rule at any step count, taking each qualifying row's patch norm the first time it is asked
+    for. Returns None when the task takes the Pauli norm only.
+    """
+    windows = certified.patch_windows(task)
+    if windows is None:
+        return None
+    X = [{}] + [None] * (order - 1)
+    rest = []
+    for B in factors:
+        weight = certified._weight(B)
+        work.add(sum(len(x) for x in X if x))  # the copies
+        new = [None if x is None else dict(x) for x in X]
+        for m, x in enumerate(X):
+            if not x:
+                continue
+            ad = x
+            for q in range(1, order - m + 1):
+                ad, _, _ = certified._commutator(B, ad, work, weight)
+                if not ad:
+                    break
+                work.add(len(ad))
+                if m + q == order:
+                    rest.append(certified._norm(ad) / math.factorial(q))
+                else:
+                    new[m + q], _ = certified._add(new[m + q] or {}, ad, 1.0 / math.factorial(q))
+        new[0], _ = certified._add(new[0], B)
+        X = new
+    X[0], _ = certified._add(X[0], H, -1.0)
+    return X, [certified._norm(x or {}) for x in X], math.fsum(rest), windows
+
+
+def certified_patched_rows(rows, patch, steps, order, work):
+    """The verifier's rows at `steps` steps, from the rows `certified_row_ops` expanded at one step.
+
+    Row m of the one-step expansion is scaled by `steps^-(m+1)`, the remainder by `steps^-(order+1)`, and a row
+    whose share of that sum reaches `certified.PATCH_SHARE` takes the lesser of its Pauli norm and its patch norm,
+    as `_patch_rows` takes it. `patch` caches each row's patch norm by index, computed on first use and charged to
+    the same `work` as the expansion, so that a scan of step counts pays for a row only once and only when the
+    verifier's rule would have it. A patch norm over the work cap keeps the row's Pauli norm, which is never
+    tighter than the verifier's. The result is the rows `formula_bound` sums, each still divided by m + 1 by the
+    caller.
+    """
+    X, pauli, rest, windows = rows
+    scaled = [pauli[m] / steps ** (m + 1) for m in range(order)]
+    total = math.fsum(c / (m + 1) for m, c in enumerate(scaled)) + rest / steps ** (order + 1)
+    out = []
+    for m, c in enumerate(scaled):
+        if c and c / (m + 1) >= certified.PATCH_SHARE * total:
+            if patch[m] is None:
+                try:
+                    patch[m] = certified.patch_norm(X[m], windows, work)
+                except certified.WorkCap:
+                    patch[m] = math.inf
+            out.append(min(c, patch[m] / steps ** (m + 1)))
+        else:
+            out.append(c)
+    return out + [rest / steps ** (order + 1)]
+
+
 def tune_certified(task, order, grouping, log=print):
     """The cheapest (formula, parameters) of one product formula whose certified error is within the usual headroom.
 
-    The formula's bound is a polynomial in 1 / steps, so it is expanded once for each choice of the middle group.
-    An estimate of 3 log2(1 / precision) T gates a rotation picks the two most promising (middle group, steps);
-    for each, a bisection looks for the loosest rotation precision whose words fit what the bound leaves.
+    The formula's bound is expanded once for each choice of the middle group. On a task with patch_windows each
+    row's two norms are taken once, and the verifier's patch rule is applied at every step count the scan judges;
+    on any other task the rows are the verifier's own, a polynomial in 1 / steps. An estimate of 3 log2(1 /
+    precision) T gates a rotation picks the two most promising (middle group, steps); for each, a bisection looks
+    for the loosest rotation precision whose words fit what the bound leaves.
     """
     synth, limit, candidates = GridSynth(), MAX_ERROR_OVER_EPSILON * task["epsilon"], []
     H = certified.hamiltonian(task)
     for middle in range(len(certified_groups(task, grouping, 0))):
         unit = certified_formula(task, synth, order=order, grouping=grouping, middle=middle, steps=1, precision=None)
+        factors = [{(x, z): c for x, z, c, _ in f} for f in unit.factors]
+        work = certified._Work(task["max_work"])
         try:
-            rows = certified.formula_rows([{(x, z): c for x, z, c, _ in f} for f in unit.factors], H, unit.order,
-                                          certified._Work(task["max_work"]))
+            windowed = certified_row_ops(task, factors, H, unit.order, work)
+            rows = None if windowed is not None else certified.formula_rows(factors, H, unit.order,
+                                                                            certified._Work(task["max_work"]))
         except certified.WorkCap:  # this order of the groups takes more work than the task allows: no entry could use it
             log(f"    middle={middle}: over the work cap of {task['max_work']}")
             continue
+        patch = [None] * unit.order  # each row's patch norm, taken once, the first time a judged step count needs it
         first = None
         for steps in range(1, 100000):
-            bound = math.fsum(c / (m + 1) / steps ** (m + 1) for m, c in enumerate(rows)) * (1.0 + certified.ROUNDING)
+            if windowed is None:
+                bound = math.fsum(c / (m + 1) / steps ** (m + 1) for m, c in enumerate(rows))
+            else:
+                bound = math.fsum(c / (m + 1) for m, c in
+                                  enumerate(certified_patched_rows(windowed, patch, steps, unit.order, work)))
+            bound *= 1.0 + certified.ROUNDING
             room = limit / steps - bound
             if room <= 0.05 * limit / steps:
                 continue
