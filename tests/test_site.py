@@ -1193,7 +1193,7 @@ def test_the_scatter_plots_every_valid_entry_and_names_the_frontier(built):
     assert set(re.findall(r'<a href="\.\./entries/([^"]+)\.html" aria-label', chart)) == {"baseline-x", "compiler", "tuned"}
     assert re.findall(r"<text class=name [^>]*>([^<]*)<", chart) == ["tuned"] and chart.count('class="mark front"') == 1
     assert "tuned: T-count 200, T-depth 100, 0 ancillas, on the Pareto frontier" in chart
-    assert "tuned on this task" in chart and "no regime declared" not in chart
+    assert "fitted to this task" in chart and "no regime declared" not in chart
     assert "T-depth against T-count" not in _task_page(built, [base], [], ["baseline-x"])[0]  # nothing to compare
     undeclared = _task_page(built, [base], [_board_entry("old", 5, 0)], ["old"])[0]  # and a zero, which has no logarithm
     assert "no regime declared" in undeclared and "T-depth</text>" in undeclared and "T-count (log scale)</text>" in undeclared

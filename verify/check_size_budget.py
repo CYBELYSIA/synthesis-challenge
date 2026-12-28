@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/check_size_budget.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: circuits/ and docs/ budgets replaced by submissions/, suite/ and whole-tree budgets; per-file caps follow verify.py; .dem rule dropped; sizes the files git tracks (git ls-files), with lstat
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: circuits/ and docs/ budgets replaced by submissions/, suite/ and whole-tree budgets (the built site is never committed); per-file caps follow verify.py; .dem rule dropped; sizes the files git tracks (git ls-files), with lstat
 """Size budget audit for the files the repository tracks.
 
 Ratchets the cost of the repository so a PR cannot silently grow it.
