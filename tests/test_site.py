@@ -1256,8 +1256,12 @@ def test_the_declared_regime_and_a_recipe_change_no_ranked_figure(tmp_path, smok
             assert r.pop("source_status") == ("recipe" if recipe and r["submission_id"] == "alpha-entry" else "declared-source")
         page = (tmp_path / f"{name}-site" / "tasks" / f"{SMOKE}.html").read_text()
         assert ("class=recipe" in page) is recipe
+        stats = json.loads((tmp_path / f"{name}-site" / "stats.json").read_text())
+        expected_split = {"general": 0, "instance_specific": 0, "unspecified": 1}
+        expected_split[regime] = 1
+        assert stats.pop("regime_split") == expected_split
         tb = board["tasks"][SMOKE]
-        return (rows, (tmp_path / f"{name}-site" / "stats.json").read_text(),
+        return (rows, stats,
                 [tb[k] for k in ("frontier", "cells", "significance_frontier")],
                 {s: (e["level"], e["board_advancing"], e["badges"]) for s, e in board["entries"].items()})
     assert ranked("a", "general", True) == ranked("b", "instance_specific", False)
