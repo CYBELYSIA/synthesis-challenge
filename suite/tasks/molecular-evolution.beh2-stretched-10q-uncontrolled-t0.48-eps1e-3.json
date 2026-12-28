@@ -17,7 +17,7 @@
  "max_ancillas": 2,
  "max_gates": 400000,
  "max_dense_ops": [
-  4550,
+  4500,
   1560,
   650
  ],

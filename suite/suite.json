@@ -1,5 +1,5 @@
 {
- "version": "0.16.0",
+ "version": "0.17.0",
  "compatible_versions": [
   "0.1.0-draft",
   "0.1.0",
@@ -14,7 +14,8 @@
   "0.11.0",
   "0.13.0",
   "0.14.0",
-  "0.15.0"
+  "0.15.0",
+  "0.16.0"
  ],
  "status": "frozen",
  "gate_set": [
@@ -130,13 +131,13 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 4610,
+   "max_dense_ops": 4000,
    "t": 0.26,
    "description": "2x2 open Fermi-Hubbard lattice (t_hop = 1, U = 2): its 4 bonds form a 4-site ring, one bond more than the 1x4 chain, so nothing genuinely two-dimensional is tested. On-site term U n_up n_down. Jordan-Wigner, uncontrolled e^{-iHt}.",
    "scenario": "One block of phase estimation or of a dynamics simulation of the Hubbard ring. With t = pi / (lambda_max - lambda_min), epsilon / t is 3.8e-3 in units of the hopping t_hop.",
    "suite_version": "0.1.0",
-   "revised": "0.13.0",
-   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 17 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51579314136, 51854993275, 51939479306, 51942265658, 51942276895, 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 4 ancillas 4,614 fit, cap 4,610"
+   "revised": "0.17.0",
+   "caps_status": "dense-op caps of suite 0.17.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 52369602219 and 52386546023, six runs each, on the verifier of suite 0.16.0), rounded down to a multiple of 10, and never below a merged entry. With 4 ancillas 4,005 fit, cap 4,000 (4,610 before, which took 68.3 s in that run), measured at the widest circuit, where a dense op costs most. The largest merged entry uses 858"
   },
   {
    "id": "lattice-evolution.hubbard-1x4-8q-controlled-t0.28-eps1e-3",
@@ -571,16 +572,16 @@
    "max_ancillas": 2,
    "max_gates": 400000,
    "max_dense_ops": [
-    4550,
+    4500,
     1560,
     650
    ],
-   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 4,555 fit, cap 4,550; with 1 ancilla 1,562 fit, cap 1,560; with 2 ancillas 659 fit, cap 650, measured on this task's own terms",
+   "caps_status": "dense-op caps of suite 0.17.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 52369602219 and 52386546023, six runs each, on the verifier of suite 0.16.0), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 4,508 fit, cap 4,500 (4,550 before, which took 60.4 s in that run); the caps of 1,560 with 1 ancilla and 650 with 2 fit, measured on this task's own terms. The largest merged entry without ancillas uses 2,843",
    "t": 0.48,
    "scenario": "One block of a Trotterized ground-state energy estimate for linear BeH2 with both bonds stretched to 2.0 A, a weakly correlated active space (FCI - HF about -35 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 2.1 mHa, a little above chemical accuracy. The best circuits known when the task was added take a single step of a second-order formula, so the ranking rests on how that step is ordered, grouped and synthesised, not on the number of steps.",
    "description": "Linear BeH2 with both bonds stretched to 2.0 A, STO-3G, Be 1s frozen, (4e, 5o) active space of every valence orbital but the highest, with the degenerate pi pair whole, Jordan-Wigner, uncontrolled e^{-iHt}. The orbitals are those of the lowest closed-shell RHF solution found that keeps D2h; it is unstable towards UHF, as stretched bonds are.",
    "suite_version": "0.7.0",
-   "revised": "0.13.0"
+   "revised": "0.17.0"
   },
   {
    "id": "lattice-evolution.heisenberg-6x6-36q-t0.4-eps1e-3",
@@ -653,8 +654,8 @@
    "check": "bound",
    "max_ancillas": 50,
    "max_terms": 20000,
-   "max_work": 180000000,
-   "caps_status": "max_work set to 180,000,000, within the calibrated runner budget of 215,966,094 units (300 s with 20% to spare at 899,859 units/s slowest of three runs, calibrate-caps run 52012419307 on pinned ubuntu-24.04); fieldnotes/2026-12-24-patch-norm-bound-pilot.md measured 127,184,526 units (3 groups) and 154,369,462 units (5 groups) at 327 MB RAM",
+   "max_work": 159000000,
+   "caps_status": "max_work of suite 0.17.0, set to fit the 300 s budget in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 52369602219 and 52386546023, six runs each, on the verifier of suite 0.16.0), with no further margin, rounded down to a multiple of 1,000,000, and never below a merged entry: at 530,346 units/s, the slowest rate of the expansion and the local blocks (run 4 of 52369602219), 159,103,800 units fit, cap 159,000,000, which takes 299.8 s (180,000,000 before, which took 339.4 s in that run and over 300 s in 9 of the 12 runs). Both merged baselines take 127,184,526 units (3 groups), and fieldnotes/2026-12-24-patch-norm-bound-pilot.md measured 154,369,462 for the 5-group expansion, so both groupings still fit",
    "t": 0.4,
    "field_seed": [
     2018,
@@ -764,8 +765,9 @@
     -0.641007
    ],
    "description": "Heisenberg model on an open 10 x 10 lattice with a disordered Z field: Pauli couplings 1 and h_j uniform in [-1, 1] (the committed 100-qubit field of the Heisenberg chain), site (r, c) on qubit 10r + c. The 540 couplings are listed in four colours of disjoint bonds (between columns from an even column, from an odd column, then between rows from an even row, from an odd row), each bond as XX, YY and ZZ, then the 100 Z fields. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
-   "scenario": "The disordered Heisenberg model on a 10 x 10 square lattice at 100 spins, the class studied by Decker et al. (arXiv:2106.12861) and Yoshioka et al. (arXiv:2210.14109), using the couplings, pinned 100-qubit field, time, and error of the 100-qubit Heisenberg chain. With max_work = 180,000,000 (inside the 300 s runner budget), both the 3-group (Pauli-type) and 5-group (bond-colour) order-4 expansions fit cleanly. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
-   "suite_version": "0.16.0"
+   "scenario": "The disordered Heisenberg model on a 10 x 10 square lattice at 100 spins, the class studied by Decker et al. (arXiv:2106.12861) and Yoshioka et al. (arXiv:2210.14109), using the couplings, pinned 100-qubit field, time, and error of the 100-qubit Heisenberg chain. With max_work = 159,000,000 (inside the 300 s runner budget), both the 3-group (Pauli-type) and 5-group (bond-colour) order-4 expansions fit cleanly. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.16.0",
+   "revised": "0.17.0"
   },
   {
    "id": "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3-mixed",
@@ -781,16 +783,16 @@
     5480,
     5480,
     5480,
-    4740
+    3490
    ],
    "t": 0.62,
    "scenario": "Mixed-unitary synthesis (arXiv:2203.10064, Problem 3.11; the mixing lemma of arXiv:1612.01011 and arXiv:1612.02689) on the scenario of molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3: One block of a Trotterized ground-state energy estimate (phase estimation, or a Krylov or filter method) for the linear H4 chain at 1.0 A, a moderately correlated test system (FCI - HF about 68 mHa). With t = pi / (lambda_max - lambda_min), epsilon / t is about 1.6 mHa, chemical accuracy.",
    "description": "Mixed-unitary variant of molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3: the same Hamiltonian, time, epsilon, ancilla cap and gate cap, a dense-op cap of its own (5,480, calibrated for circuits with mixtures, against 6,000), and a run or a term may hold a mixture of Clifford+T words, one drawn afresh and independently on every use. The figures are for the averaged channel, checked within epsilon in half the diamond norm; one fixed draw has no guarantee. Linear H4 chain (spacing 1.0 A), STO-3G, all 4 orbitals active, Jordan-Wigner, uncontrolled e^{-iHt}.",
    "suite_version": "0.9.0",
-   "revised": "0.13.0",
+   "revised": "0.17.0",
    "mixtures": true,
    "mixed_variant_of": "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3",
-   "caps_status": "dense-op caps of suite 0.13.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 51985858220, 52012419307, 52027123409), rounded down to a multiple of 10, and never below a merged entry. With 0 ancillas 94,407 fit, cap 5,480; with 1 ancilla 50,913 fit, cap 5,480; with 2 ancillas 26,406 fit, cap 5,480; with 3 ancillas 13,970 fit, cap 5,480; with 4 ancillas 5,325 fit, cap 4,740, with the mixtures' cost counted. The caps for 0 to 3 ancillas keep 5,480, which fits; with 4, the cap is held at the parent's 4,740, since a mixture only adds work to a dense op"
+   "caps_status": "dense-op caps of suite 0.17.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 52369602219 and 52386546023, six runs each, on the verifier of suite 0.16.0), rounded down to a multiple of 10, and never below a merged entry. With 4 ancillas 3,494 fit, with the mixtures' cost counted, cap 3,490 (4,740 before, the parent's cap, which took 79.3 s in that run); no merged entry uses 4 ancillas. The caps for 0 to 3 ancillas keep 5,480, which fits; at 0 ancillas the largest merged entry uses 4,238"
   },
   {
    "id": "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3-mixed",
@@ -1147,7 +1149,7 @@
    "controlled": false,
    "max_ancillas": 0,
    "max_gates": 400000,
-   "max_dense_ops": 100000,
+   "max_dense_ops": 72020,
    "t": 8.0,
    "integrator": {
     "steps": 16,
@@ -1156,7 +1158,9 @@
    },
    "description": "8-site open Heisenberg chain under a Z drive, Eq. 34 of Casares, Shokrian Zini and Arrazola (arXiv:2403.13889): H(t) = (1/32) [sum_i (X_i X_i+1 + Y_i Y_i+1 + Z_i Z_i+1) + sum_i cos(phi_i + omega_i t) Z_i], with phi_i = 2 pi i / 8 and omega_i = 1 + i / 7. Uncontrolled; the target is the time-ordered exponential from t = 0 to 8, not e^{-iHt}.",
    "scenario": "A driven spin chain, the benchmark of commutator-free quasi-Magnus operators against time-dependent product formulas. The time is T = n, as in the paper's Fig. 4, so the drive runs through 1.3 to 2.5 periods; the spectral rule does not apply to a Hamiltonian that changes with time.",
-   "suite_version": "0.15.0"
+   "suite_version": "0.15.0",
+   "caps_status": "dense-op caps of suite 0.17.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 52369602219 and 52386546023, six runs each, on the verifier of suite 0.16.0), rounded down to a multiple of 10, and never below a merged entry. Without ancillas 72,029 fit, with the integrator's cost of the time-ordered target counted, cap 72,020 (100,000 before, which took 81.1 s in that run). The largest merged entry uses 2,123",
+   "revised": "0.17.0"
   },
   {
    "id": "block-encoding.h4-chain-sto3g-8q-delta1e-2",
@@ -1265,18 +1269,19 @@
    "controlled": false,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 3990,
-   "caps_status": "dense-op cap measured on this task by the rule of CONTRIBUTING.md: calibrate-caps run 52369602219 on the pinned ubuntu-24.04 runner (image 20261129.29.1), six runs, with the 400000-gate cap; in the slowest run 3,999 dense ops fit 60 s with 4 ancillas, rounded down to 3,990. The largest committed entry, baseline-phi4-2x4-8q-commuting-groups, uses 2,142. The draft cap of 4,610, taken from hubbard-2x2-8q, took 68.4 s in that run",
+   "max_dense_ops": 3750,
+   "caps_status": "dense-op caps of suite 0.17.0, set by the rule of issue #355 in CONTRIBUTING.md: the cap that fits 60 s with the 400000-gate cap in the slowest of 12 calibrate-caps runs on the pinned ubuntu-24.04 runner (image 20261129.29.1; dispatches 52369602219 and 52386546023, six runs each, on the verifier of suite 0.16.0), rounded down to a multiple of 10, and never below a merged entry. With 4 ancillas 3,756 fit, cap 3,750 (3,990 before, set from dispatch 52369602219 alone, which took 63.4 s in run 4 of 52386546023), measured at the widest circuit, where a dense op costs most. The largest committed entry, baseline-phi4-2x4-8q-commuting-groups, uses 2,142",
    "t": 0.081,
    "time_rule": "fixed",
    "time_reason": "nine times the spectral rule's time (0.009), so second-order formulas take 12 steps rather than one",
    "description": "Lattice scalar phi^4 theory on an open chain of 2 sites, 4 qubits per site (8 qubits, m = 1, lambda = 1, binary field encoding of Hariprakash et al., arXiv:2312.11637 Eqs. 121-128, with Klco and Savage's symmetric Fourier transform). Uncontrolled e^{-iHt} at t = 0.081 (9x the spectral rule's time).",
    "scenario": "A bosonic scalar field theory on two spatial sites of 16 field levels each, testing split-operator QFT steps, diagonal phase merging, paired rotations, and ancilla-assisted phase synthesis against Pauli-term product formulas. At the spectral rule's time (0.009) one step suffices; t = 0.081 (nine times longer) puts second-order formulas at 12 steps while keeping the split-operator frontier under a quarter of the gate cap. Four ancillas are kept open for arithmetic and adder-based phase synthesis.",
-   "suite_version": "0.16.0"
+   "suite_version": "0.16.0",
+   "revised": "0.17.0"
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "a7d6642f141653fa8c58ace58253e7450c6d9c8f6128f96b0a89f447c510c9e9",
+ "tasks_manifest_sha256": "858e7480496bf03c67ae10dcc9d4a1ad265d5f948866e904a73a35b396cd7219",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
