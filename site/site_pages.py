@@ -603,6 +603,80 @@ def _merge_date(e):
     return f"merge {e['merge_index'] + 1}"
 
 
+def top_size(family):
+    """A family's largest scored size, where the home page gives its figures."""
+    return max(m["size"] for m in family["members"] if m["scored"])
+
+
+def lead_axis(b):
+    """The first ranked axis of a task or family board, from the axes that rank it: T-count on the evolution tracks,
+    alpha x T per use on the block-encoding track."""
+    return (_family_axes(b["family"]) if "family" in b else _task_axes(b["task"]))[0]
+
+
+def _value_at(e, axis, size=None):
+    """An entry's figure on one ranked axis, for a task, or at one size of a family."""
+    if size is None:
+        return e["receipt"]["resources"][axis]
+    return next(s["resources"][axis] for s in e["receipt"]["sizes"] if s["size"] == size)
+
+
+def leader(b, size=None):
+    """The entry that leads a task or family board: the valid submitted entry, never a baseline, that is lowest on
+    lead_axis, at `size` qubits for a family. A tie goes to the one merged first. None when only baselines are valid.
+
+    Display only: it names who holds the first figure; the frontier and the levels are what rank.
+    """
+    axis = lead_axis(b)
+    subs = [e for e in b["submissions"] if e["receipt"].get("passed")]
+    # `submissions` is in merge order; min keeps the first of equals, and merge_index says so where it is set.
+    return min(subs, key=lambda e: (_value_at(e, axis, size), e.get("merge_index", 0)), default=None)
+
+
+def _authors_of(e):
+    authors = e["envelope"].get("authors")
+    return [str(a) for a in authors] if isinstance(authors, list) else []
+
+
+def leader_line(e, at=""):
+    """'Leader: @handle' for a leader from `leader`, every author linked as elsewhere on the board."""
+    return f"<p class=leader title='entry {esc(e['id'])}'>Leader{at}: {authors_html(_authors_of(e))}</p>"
+
+
+def leader_strip_line(b, rel="../", size=None, fmt=None):
+    """A task page's leader line for its figure strip: the handles, the entry and its figure on lead_axis; the open
+    chip where only baselines are valid."""
+    e = leader(b, size)
+    if e is None:
+        return OPEN_CHIP
+    axis = lead_axis(b)
+    value = (fmt or num)(_value_at(e, axis, size))
+    return (f"<span class=leader><b>Leader:</b> {authors_html(_authors_of(e))}</span>, with "
+            f"<a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> at {frontier.AXIS_NAME[axis]} {value}")
+
+
+def leaders(board):
+    """Who leads each scored task and each scored size of an open family, for the exports: one dict per board and
+    size, with the entry id and its authors, both None and empty where only baselines are valid."""
+    out = []
+    for tid, tb in board["tasks"].items():
+        if tb["task"]["role"] == "scored":
+            out.append(_leader_record(tb, "task_id", tid, None))
+    for fid, fb in board["families"].items():
+        if fb["family"]["status"] != "draft":
+            for n in sorted({m["size"] for m in fb["family"]["members"] if m["scored"]}):
+                out.append(_leader_record(fb, "family_id", fid, n))
+    return out
+
+
+def _leader_record(b, key, bid, size):
+    e = leader(b, size)
+    axis = lead_axis(b)
+    return {"task_id": None, "family_id": None, key: bid, "size": size, "axis": axis,
+            "submission_id": e["id"] if e else None, "authors": _authors_of(e) if e else [],
+            "value": _value_at(e, axis, size) if e else None}
+
+
 def baseline_progress(board, rel=""):
     """For each scored task and open family, in board order: its best baseline and best submitted entry on its first
     ranked axis, and the cut from one to the other. A family's figures are at its largest scored size, as on its page.
@@ -611,23 +685,21 @@ def baseline_progress(board, rel=""):
     top_value and cut, the fraction (base - top) / base, or None without both. Display only: nothing ranks by it.
     """
     out = []
-    boards = [(tb, _task_axes(tb["task"])[0], None, task_title(tb["task"]), task_href(tid, rel), tb["task"]["track"])
+    boards = [(tb, None, task_title(tb["task"]), task_href(tid, rel), tb["task"]["track"])
               for tid, tb in board["tasks"].items() if tb["task"]["role"] == "scored"]
-    boards += [(fb, _family_axes(fb["family"])[0], max(m["size"] for m in fb["family"]["members"] if m["scored"]),
-                family_title(fb["family"]), family_href(fid, rel), fb["family"]["track"])
+    boards += [(fb, top_size(fb["family"]), family_title(fb["family"]), family_href(fid, rel), fb["family"]["track"])
                for fid, fb in board["families"].items() if fb["family"]["status"] != "draft"]
-    for b, axis, size, title, href, track in boards:
+    for b, size, title, href, track in boards:
+        axis = lead_axis(b)
+
         def value(e):
-            if size is None:
-                return e["receipt"]["resources"][axis]
-            return next(s["resources"][axis] for s in e["receipt"]["sizes"] if s["size"] == size)
+            return _value_at(e, axis, size)
 
         bases = [e for e in b["baselines"] if e["receipt"].get("passed")]
-        subs = [e for e in b["submissions"] if e["receipt"].get("passed")]
         base = min(bases, key=value, default=None)
-        # `subs` is in merge order and min keeps the first of equals, so `top` is the entry that set the figure shown,
-        # on this axis and at this size, and its merge is the row's last change.
-        top = min(subs, key=value, default=None)
+        # The leader: the first entry in merge order to set the figure shown, on this axis and at this size, so its
+        # merge is the row's last change.
+        top = leader(b, size)
         cut = None
         if base and top:
             cut = Fraction(value(base) - value(top), value(base)) if value(base) else Fraction(0)
@@ -844,10 +916,11 @@ def home_page(board):
             is_open = not any(e["receipt"].get("passed") for e in tb["submissions"])
             target = target_text(task, record_target(board, tb))
             block = site_block.is_block_encoding(task)
+            top = leader(tb) if task["role"] == "scored" else None
             P.append("<div class=taskcard>" + site_pictures.thumbnail(task) +
                      f"<h3><a href='{task_href(tid)}'>{esc(task_title(task))}</a></h3>"
                      f"<p class=taskid><code>{esc(tid)}</code></p>"
-                     + (f"<p>{OPEN_CHIP}</p>" if is_open else "") +
+                     + (f"<p>{OPEN_CHIP}</p>" if is_open else leader_line(top) if top else "") +
                      f"<p>{problem_lead([task]) or prose(task['description'])}</p>"
                      "<dl class=facts>"
                      f"<dt>Role</dt><dd>{role}</dd>"
@@ -863,10 +936,12 @@ def home_page(board):
             fam, sizes = fb["family"], {m["size"]: m["scored"] for m in fb["family"]["members"]}
             of = lambda want: ", ".join(str(n) for n in sorted(sizes) if sizes[n] is want)  # noqa: E731
             is_open = fam["status"] != "draft" and not any(e["receipt"].get("passed") for e in fb["submissions"])
+            top = leader(fb, top_size(fam)) if fam["status"] != "draft" else None
             P.append("<div class=taskcard>" + site_pictures.family_thumbnail(fam) +
                      f"<h3><a href='{family_href(fid)}'>{esc(family_title(fam))}</a></h3>"
                      f"<p class=taskid><code>{esc(fid)}</code></p>"
-                     + (f"<p>{OPEN_CHIP}</p>" if is_open else "") +
+                     + (f"<p>{OPEN_CHIP}</p>" if is_open else
+                        leader_line(top, f" at {top_size(fam)} qubits") if top else "") +
                      f"<p>{problem_lead([m['task'] for m in fam['members']], family=True) or prose(fam['description'])}</p>"
                      "<dl class=facts>"
                      f"<dt>Role</dt><dd>family{', draft: takes no entries yet' if fam['status'] == 'draft' else ''}</dd>"
@@ -1194,6 +1269,7 @@ def task_strip(board, tb, rel="../"):
                                f"best baseline {num(base)}" if base is not None else ""))
     lines = []
     if task["role"] == "scored":
+        lines.append(leader_strip_line(tb, rel))
         target = target_text(task, record_target(board, tb))
         lines.append(f"<b>To clear the bar:</b> {target}." if target else "")
     passed = sum(1 for e in tb["submissions"] if e["receipt"].get("passed"))
@@ -1375,6 +1451,9 @@ def block_task_page(board, tid):
     lead = esc(site_block.lead(task) or task["description"])
     P = _shell(task_title(task), f"tasks/{tid}.html", lead, status, rel, sub=tid)
     P.append("<main class=wrap id=main tabindex=-1>")
+    if task["role"] == "scored":
+        P.append("<section class=figstrip aria-label='Leader'><p>"
+                 f"{leader_strip_line(tb, rel, fmt=lambda v: site_block.figure(axes[0], v))}</p></section>")
     P.append(block_note(rel))
     worked = cheapest_reference({"baselines": tb["baselines"], "submissions": []}, axes)
     picture = site_pictures.figure(task)
@@ -1578,10 +1657,27 @@ def family_page(board, fid):
                 f"{where} the members differ in their random field, and an entry's figure "
                 "is that of its worst one: a gain on one lucky field does not count. ")
              + "Members that are not scored must pass too, but their figures never count.</p>")
+    # Who leads at each scored size, on the family's first ranked axis; a draft takes no entries.
+    open_ = family["status"] != "draft"
+    tops = {n: leader(fb, n) for n in sizes if scored[n]} if open_ else {}
+    if open_ and not any(tops.values()):  # only baselines: the chip once, and no column of them
+        P.append(f"<p>{OPEN_CHIP}</p>")
+        open_ = False
+    elif open_:
+        P.append(f"<p>The leader at a scored size is the submitted entry with the lowest {frontier.AXIS_NAME[axes[0]]} there, "
+                 "the first merged on a tie; baselines lead nothing.</p>")
+
+    def lead_cell(m):
+        if m["size"] not in tops:
+            return "-"
+        e = tops[m["size"]]
+        return OPEN_CHIP if e is None else f"<span class=leader>{authors_html(_authors_of(e))}</span>"
     P.append("<table class=board><thead><tr><th>Member</th><th class=num>Qubits</th><th>Scored</th>"
+             + ("<th>Leader</th>" if open_ else "") +
              "<th class=num>Pauli terms</th><th class=num>Ancilla cap</th><th class=num>Dense-op cap</th><th>Task file</th></tr></thead><tbody>"
              + "".join(f"<tr><td data-label=Member>{esc(m['label'])}</td><td class=num data-label=Qubits>{m['size']}</td>"
                        f"<td data-label=Scored>{'yes' if m['scored'] else 'no, shown only'}</td>"
+                       + (f"<td data-label=Leader>{lead_cell(m)}</td>" if open_ else "") +
                        f"<td class=num data-label='Pauli terms'>{len(site_problems.terms(m['task'])[0])}</td>"
                        f"<td class=num data-label='Ancilla cap'>{m['task']['max_ancillas']}</td>"
                        f"<td class=num data-label='Dense-op cap'>{dense_cap_text(m['task'])}</td>"
