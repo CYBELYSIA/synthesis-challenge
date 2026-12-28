@@ -39,7 +39,7 @@
     "verify/be_staged.py": "09916ed3afa8e4814690e92d6c48c2dad0c80a10b1d3b29aa953d56c8d3a3141",
     "verify/blas_threads.py": "ef9b8c3fc1fe205aaafc6a63d82bf1bc046b6bde73132628abd6ca48a87784f9",
     "verify/blobs.py": "3530c081515a0ab3978de65991ec2c1a11b392e18187087efe75534300acb76c",
-    "verify/block_encoding.py": "46fcedc3af776cddf33d16d643ffa48bd336dac13b3dce690a803b85ad7aab21",
+    "verify/block_encoding.py": "5f98e884462e8744e107da073a223ea052f6a3de608e1eeb65ce43c85a3f4849",
     "verify/certified.py": "22ae092bbbe6981dc924f950b62118888d3dea852aa2609f4c9a0c4d1a660124",
     "verify/check_added_blobs.py": "d1c120fcdec1f5d579d79288a77546f4828d67244f40cf42692b5ac6f8ef7f59",
     "verify/check_authorship.py": "d530d90a5ccba2720f843f4708ae54b1a8fc0c6bca83bf095911373d825ccc1c",
