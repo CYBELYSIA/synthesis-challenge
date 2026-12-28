@@ -63,10 +63,12 @@ OBJECTIVES = ("t_count", "t_depth", "ancillas")
 # and the third is the budget, so logical qubits play the part of ancillas. alpha x T is a double: it is
 # compared exactly, as a Fraction, like the integers.
 BLOCK_AXES = ("alpha_x_t", "t_depth", "logical_qubits")
+ARITHMETIC_AXES = ("and_count", "and_depth", "ancillas")
 # First, as a block-encoding receipt also reports a t_count (`objectives` takes the first that fits).
-AXES = {"block-encoding": BLOCK_AXES, "clifford+t": OBJECTIVES,
+AXES = {"block-encoding": BLOCK_AXES, "arithmetic": ARITHMETIC_AXES, "clifford+t": OBJECTIVES,
         "clifford+rz": ("rotation_count", "rotation_depth", "ancillas")}
 AXIS_NAME = {"t_count": "T-count", "t_depth": "T-depth", "ancillas": "ancillas",
+             "and_count": "AND-count", "and_depth": "AND-depth",
              "rotation_count": "rotation count", "rotation_depth": "rotation depth",
              "alpha_x_t": "alpha x T per use", "logical_qubits": "logical qubits"}
 
@@ -193,6 +195,51 @@ def significance_verdict(candidate: dict, significance_frontier, bar: Fraction):
         return {"is_significant": False, "witness": None, "reason": "not a valid entry", "advances_by": []}
     names = _same_axes([candidate, *significance_frontier])
     new = scored_points(candidate)
+    if names == ARITHMETIC_AXES:
+        # Dense arithmetic trade-off frontiers use eps-dominance (issue #462):
+        # no existing frontier point may be within `bar` on all three axes, and
+        # the candidate must be <= on all three axes and cut >= 1 axis by `bar`.
+        nv = new[None]
+        for point in significance_frontier:
+            ov = scored_points(point)[None]
+            if all(_within_bar(ov[i], nv[i], bar) for i in range(3)):
+                pid = point.get("submission_id", "unknown")
+                return {
+                    "is_significant": False,
+                    "witness": None,
+                    "advances_by": [],
+                    "witnesses": {},
+                    "reason": f"within {bar} on all three axes of {pid}",
+                }
+        witness, reason, best, witnesses = None, None, 0, {}
+        for point in significance_frontier:
+            ov = scored_points(point)[None]
+            if not all(nv[i] <= ov[i] for i in range(3)):
+                continue
+            axes = [
+                (names[i], f"{AXIS_NAME[names[i]]} {nv[i]} <= {1 - bar} x {ov[i]}")
+                for i in range(3) if _cuts_by_bar(nv[i], ov[i], bar)
+            ]
+            pid = point.get("submission_id", "unknown")
+            if len(axes) > best:
+                witness, reason, best = pid, axes[0][1], len(axes)
+            for a, _ in axes:
+                witnesses.setdefault(a, pid)
+        if witness is None:
+            return {
+                "is_significant": False,
+                "witness": None,
+                "advances_by": [],
+                "witnesses": {},
+                "reason": "does not weakly dominate and cut any significance frontier point by the bar",
+            }
+        return {
+            "is_significant": True,
+            "witness": witness,
+            "reason": reason,
+            "advances_by": [a for a in names if a in witnesses],
+            "witnesses": {a: witnesses[a] for a in names if a in witnesses},
+        }
     witness, reason, best, witnesses, sizes = None, None, 0, {}, {}
     for point in significance_frontier:
         old = scored_points(point)

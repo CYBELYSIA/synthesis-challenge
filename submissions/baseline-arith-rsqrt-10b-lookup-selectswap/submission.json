@@ -1,0 +1,31 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-10b@0.16.0"
+ ],
+ "submission_id": "baseline-arith-rsqrt-10b-lookup-selectswap",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "SelectSwap lookup (Low et al. arXiv:1812.00954, share=2, kept lookup)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "dd8432d0077971f7a0e27b413e43614c28a8cb0275e347b8a12db8e709159e8a",
+  "size": 68184
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "af67560dd78d3ea321e709c406661aadd1e0fa26"
+ },
+ "training_regime": "general"
+}

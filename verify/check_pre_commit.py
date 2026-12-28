@@ -172,6 +172,13 @@ def check_circuit_bytes(raw: bytes):
     lines = text[:-1].split("\n")
     if len(lines) < 3:
         return "the file needs the three header lines"
+    if lines[0] == "synthesis-arithmetic 1":
+        import arithmetic
+        try:
+            arithmetic.parse(text)
+        except arithmetic.Refused as e:
+            return str(e)
+        return None
     if lines[0] in (BLOCK_MAGIC, RECIPE_MAGIC):  # a block encoding: its grammar, where its parser can load
         try:
             import be_recipe

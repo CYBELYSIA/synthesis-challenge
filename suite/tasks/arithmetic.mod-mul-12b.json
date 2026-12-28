@@ -1,0 +1,24 @@
+{
+ "id": "arithmetic.mod-mul-12b",
+ "track": "arithmetic",
+ "role": "scored",
+ "model": "modular_const_mul",
+ "system_qubits": 24,
+ "target_qubits": 24,
+ "controlled": false,
+ "check": "arithmetic",
+ "max_ancillas": 8168,
+ "max_ops": 1000000,
+ "max_qubits": 8192,
+ "spec": {
+  "function": "mod_mul",
+  "input_bits": 12,
+  "output_bits": 12,
+  "multiplier": 1337,
+  "modulus": 4093,
+  "tolerance": 0
+ },
+ "scenario": "Exact out-of-place modular multiplication by a fixed constant (1337 * x mod 4093); scientific non-polynomial subroutine comparison (shift-and-add vs windowed lookup-and-add).",
+ "description": "Input X on 12 qubits (domain 0 <= X < 4093). Output Y on 12 qubits exact: Y = (1337 * X) mod 4093. Ancillas must return to 0 on all 2^12 inputs.",
+ "suite_version": "0.16.0"
+}

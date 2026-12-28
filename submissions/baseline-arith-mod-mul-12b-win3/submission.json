@@ -1,0 +1,31 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.mod-mul-12b@0.16.0"
+ ],
+ "submission_id": "baseline-arith-mod-mul-12b-win3",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Exact modular multiplication 1337*x mod 4093 (win3)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "846a60dd8ea91cdd401865eaabc9c0b179644ef5ddcd3136c818ff1278836d80",
+  "size": 23097
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "af67560dd78d3ea321e709c406661aadd1e0fa26"
+ },
+ "training_regime": "general"
+}

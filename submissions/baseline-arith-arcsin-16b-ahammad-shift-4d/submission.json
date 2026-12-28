@@ -1,0 +1,32 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.arcsin-16b@0.16.0"
+ ],
+ "submission_id": "baseline-arith-arcsin-16b-ahammad-shift-4d",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Ahammad et al. (arXiv:2612.14542): 4-digit shift-and-add slopes",
+  "tags": [
+   "qrom-lookup",
+   "other"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "52789e3e21da603232867ba62664c0dc227c2ced6ce211dd9a019de9b7082faf",
+  "size": 198397
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "af67560dd78d3ea321e709c406661aadd1e0fa26"
+ },
+ "training_regime": "general"
+}

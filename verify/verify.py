@@ -93,6 +93,7 @@ import numpy as np
 
 import be_recipe
 import blas_threads
+import arithmetic
 import block_encoding
 import blobs
 import certified
@@ -138,6 +139,8 @@ MAX_CIRCUIT_BYTES = layout.MAX_CIRCUIT_BYTES
 # A block-encoding recipe may take twice that (verify/be_recipe.py); every other circuit.txt keeps the cap above.
 MAX_RECIPE_BYTES = be_recipe.MAX_FILE_BYTES
 BLOCK_ENCODING_TRACK = "block-encoding"
+ARITHMETIC_TRACK = "arithmetic"
+ARITHMETIC_METHOD = "exhaustive-bit-parallel"
 MAX_ENVELOPE_BYTES = 256 * 1024
 # Submission ids are lowercase [a-z0-9-], so an id is also a safe directory name.
 SUBMISSION_ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,127}")
@@ -222,6 +225,7 @@ VERIFIER_FILES = (
     "verify/verify.py",
     "verify/blas_threads.py",
     "verify/certified.py",
+    "verify/arithmetic.py",
     "verify/block_encoding.py",
     "verify/be_recipe.py",
     "verify/be_staged.py",
@@ -488,6 +492,8 @@ def parse_circuit_text(raw: bytes, what: str = CIRCUIT_FILE):
     lines = text[:-1].split("\n")
     if lines[0] in certified.MAGICS:  # a formula, for a task that is checked by a bound
         return certified.parse(text, what)
+    if lines[0] == arithmetic.MAGIC:
+        return arithmetic.parse(text)
     if lines[0] in (block_encoding.MAGIC, be_recipe.MAGIC):  # a block-encoding entry: its grammar now, its check later
         if len(lines) < 2 or not lines[1].startswith("task ") or not TASK_ID_RE.fullmatch(lines[1][5:]):
             raise ValueError("line 2: expected 'task <task id>'")
@@ -607,6 +613,14 @@ def validate_circuit_structure(circuit: dict, task: dict, suite: dict):
     """Strict structural validation. Returns (n_total_qubits, n_ancillas, gates) or raises ValueError."""
     if not isinstance(circuit, dict):
         raise ValueError("circuit artifact must be a JSON object")
+    by_arith, is_arith = task.get("track") == ARITHMETIC_TRACK, circuit.get("kind") == arithmetic.KIND
+    if by_arith != is_arith:
+        raise ValueError(f"{task['id']} takes an arithmetic circuit ({arithmetic.MAGIC!r})"
+                         if by_arith else f"{task['id']} takes a circuit, not an arithmetic entry")
+    if by_arith:
+        if circuit.get("task_id") != task["id"]:
+            raise ValueError(f"task_id mismatch: got {circuit.get('task_id')!r}, want {task['id']!r}")
+        return None, None, circuit
     by_blocks, is_block = task.get("track") == BLOCK_ENCODING_TRACK, circuit.get("kind") == block_encoding.KIND
     if by_blocks != is_block:
         raise ValueError(f"{task['id']} takes a block encoding ({block_encoding.MAGIC!r} or {be_recipe.MAGIC!r})"
@@ -1729,6 +1743,44 @@ def block_encoding_target(task: dict):
     return block_encoding.Integrals(h, g, t.get("constant", 0.0), traceless=t.get("traceless", True))
 
 
+def _arithmetic_receipt(circuit, task, suite, t0, *, submission_id, task_digest, manifest_sha256, artifact_sha256):
+    """The receipt of an arithmetic entry (verify/arithmetic.py)."""
+    r = arithmetic.check_entry(circuit["text"], task)
+    if "resources" not in r:
+        return _rejection(r["reason"], t0, task=task, submission_id=submission_id, manifest_sha256=manifest_sha256,
+                          artifact_sha256=artifact_sha256)
+    passed = r["passed"]
+    return {
+        "schema_version": "0.1.0",
+        "challenge_id": CHALLENGE_ID,
+        "suite_version": suite["version"],
+        "track_id": task["track"],
+        "task_id": task["id"],
+        "task_role": task.get("role"),
+        "submission_id": submission_id,
+        "artifact_sha256": artifact_sha256,
+        "manifest_sha256": manifest_sha256,
+        "task_sha256": task_digest,
+        "evaluator_sha256": verifier_hashes(),
+        "verification": {
+            "tier": "static",
+            "method": ARITHMETIC_METHOD,
+            "statement": None if not passed else (
+                "on every basis-state input in the domain, the circuit maps |x>|0> to |x>|y(x)>|0> with y(x) inside "
+                "the pinned tolerance, clean AND targets, exact measured AND_UNC targets, and every ancilla returned "
+                "to 0 on all 2^k inputs, checked exhaustively by bit-parallel simulation"),
+        },
+        "environment": _environment(),
+        "passed": passed,
+        "reason": r["reason"],
+        "evidence": ["structurally_valid"] + (["correctness_checked"] if passed else []),
+        "resources": r["resources"],
+        "error": r.get("error", {"tolerance": task["spec"].get("tolerance", 0), "certified": False}),
+        "arithmetic": r.get("arithmetic"),
+        "verify_seconds": round(time.perf_counter() - t0, 4),
+    }
+
+
 def _block_encoding_receipt(circuit, task, suite, t0, *, submission_id, task_digest, manifest_sha256, artifact_sha256):
     """The receipt of a block-encoding entry (verify/block_encoding.py, recipes staged by verify/be_staged.py)."""
     r = block_encoding.check_entry(circuit["text"], task, block_encoding_target(task))
@@ -1822,6 +1874,9 @@ def verify_circuit(circuit: dict, *, submission_id=None, task=None, U_tgt=None, 
     except ValueError as e:
         return reject(str(e), task=task, submission_id=submission_id, manifest_sha256=manifest_sha256)
 
+    if task.get("track") == ARITHMETIC_TRACK:
+        return _arithmetic_receipt(gates, task, suite, t0, submission_id=submission_id, task_digest=task_digest,
+                                   manifest_sha256=manifest_sha256, artifact_sha256=artifact_sha256)
     if task.get("track") == BLOCK_ENCODING_TRACK:
         return _block_encoding_receipt(gates, task, suite, t0, submission_id=submission_id, task_digest=task_digest,
                                        manifest_sha256=manifest_sha256, artifact_sha256=artifact_sha256)

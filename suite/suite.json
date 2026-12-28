@@ -43,7 +43,8 @@
  "tracks": {
   "molecular-evolution": "Molecular Hamiltonians: many non-local terms with a wide spread of coefficients.",
   "lattice-evolution": "Lattice Hamiltonians: few, geometrically local terms.",
-  "block-encoding": "Block encodings of molecular Hamiltonians: alpha x T per use, logical qubits and T-depth, with a pinned encoding error delta and an electron-number shift allowed."
+  "block-encoding": "Block encodings of molecular Hamiltonians: alpha x T per use, logical qubits and T-depth, with a pinned encoding error delta and an electron-number shift allowed.",
+  "arithmetic": "Reversible arithmetic subroutines (fixed-point special functions and modular arithmetic) over X, CNOT, AND and measured AND uncomputation, checked exhaustively on every input. Ranked by AND-count, AND-depth and ancillas under the eps-dominance significance rule. Cryptographic arithmetic is out of scope."
  },
  "smoke_task": "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3",
  "tasks": [
@@ -1256,10 +1257,102 @@
    "description": "Lattice scalar phi^4 theory on an open chain of 2 sites, 4 qubits per site (8 qubits, m = 1, lambda = 1, binary field encoding of Hariprakash et al., arXiv:2312.11637 Eqs. 121-128, with Klco and Savage's symmetric Fourier transform). Uncontrolled e^{-iHt} at t = 0.081 (9x the spectral rule's time).",
    "scenario": "A bosonic scalar field theory on two spatial sites of 16 field levels each, testing split-operator QFT steps, diagonal phase merging, paired rotations, and ancilla-assisted phase synthesis against Pauli-term product formulas. At the spectral rule's time (0.009) one step suffices; t = 0.081 (nine times longer) puts second-order formulas at 12 steps while keeping the split-operator frontier under a quarter of the gate cap. Four ancillas are kept open for arithmetic and adder-based phase synthesis.",
    "suite_version": "0.16.0"
+  },
+  {
+   "id": "arithmetic.rsqrt-10b",
+   "track": "arithmetic",
+   "role": "scored",
+   "model": "rsqrt_fixed_point",
+   "system_qubits": 26,
+   "target_qubits": 26,
+   "controlled": false,
+   "check": "arithmetic",
+   "max_ancillas": 8166,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "spec": {
+    "function": "rsqrt",
+    "input_bits": 16,
+    "output_bits": 10,
+    "shift_bits": 7,
+    "tolerance": 1
+   },
+   "scenario": "Fixed-point reciprocal square root at 10 output bits (e.g. amplitude weighting and state preparation).",
+   "description": "Input X on 16 qubits (x = X / 2^14, domain 2^14 < X < 2^16). Output Y on 10 qubits accepted when |Y - 2^17 / sqrt(X)| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
+   "suite_version": "0.16.0"
+  },
+  {
+   "id": "arithmetic.rsqrt-16b",
+   "track": "arithmetic",
+   "role": "scored",
+   "model": "rsqrt_fixed_point",
+   "system_qubits": 32,
+   "target_qubits": 32,
+   "controlled": false,
+   "check": "arithmetic",
+   "max_ancillas": 8160,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "spec": {
+    "function": "rsqrt",
+    "input_bits": 16,
+    "output_bits": 16,
+    "shift_bits": 7,
+    "tolerance": 1
+   },
+   "scenario": "Fixed-point reciprocal square root at 16 output bits (e.g. Coulomb/distance scaling and state preparation).",
+   "description": "Input X on 16 qubits (x = X / 2^14, domain 2^14 < X < 2^16). Output Y on 16 qubits accepted when |Y - 2^23 / sqrt(X)| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
+   "suite_version": "0.16.0"
+  },
+  {
+   "id": "arithmetic.arcsin-16b",
+   "track": "arithmetic",
+   "role": "scored",
+   "model": "arcsin_exp_fixed_point",
+   "system_qubits": 32,
+   "target_qubits": 32,
+   "controlled": false,
+   "check": "arithmetic",
+   "max_ancillas": 8160,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "spec": {
+    "function": "arcsin",
+    "input_bits": 16,
+    "output_bits": 16,
+    "tolerance": 1
+   },
+   "scenario": "Metropolis-step rotation angle (2/pi) arcsin(e^(-z/2)) from Sanders et al. (arXiv:2007.07391), steep slope near z = 0.",
+   "description": "Input Z on 16 qubits (z = Z / 2^12 in [0, 16)). Output Y on 16 qubits accepted when |Y - 2^16 (2/pi) arcsin(e^(-z/2))| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
+   "suite_version": "0.16.0"
+  },
+  {
+   "id": "arithmetic.mod-mul-12b",
+   "track": "arithmetic",
+   "role": "scored",
+   "model": "modular_const_mul",
+   "system_qubits": 24,
+   "target_qubits": 24,
+   "controlled": false,
+   "check": "arithmetic",
+   "max_ancillas": 8168,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "spec": {
+    "function": "mod_mul",
+    "input_bits": 12,
+    "output_bits": 12,
+    "multiplier": 1337,
+    "modulus": 4093,
+    "tolerance": 0
+   },
+   "scenario": "Exact out-of-place modular multiplication by a fixed constant (1337 * x mod 4093); scientific non-polynomial subroutine comparison (shift-and-add vs windowed lookup-and-add).",
+   "description": "Input X on 12 qubits (domain 0 <= X < 4093). Output Y on 12 qubits exact: Y = (1337 * X) mod 4093. Ancillas must return to 0 on all 2^12 inputs.",
+   "suite_version": "0.16.0"
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "77edbae7870a390b491c89d8cb49341d137f8659370bea0770c21720b28553c4",
+ "tasks_manifest_sha256": "7769d8c2bded302cf90048c1da276c7f88174459610168b9490c1eefeefbf7cd",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1337,7 +1430,25 @@
   "baseline-be-h8-chain-16q-df-plain",
   "baseline-be-h8-chain-16q-df-reflected",
   "baseline-be-femoco-reiher-108q-df-reflected",
-  "baseline-be-femoco-reiher-108q-delta8e-4-df-reflected"
+  "baseline-be-femoco-reiher-108q-delta8e-4-df-reflected",
+  "baseline-arith-arcsin-16b-haner",
+  "baseline-arith-arcsin-16b-sanders",
+  "baseline-arith-rsqrt-10b-ahammad-mult",
+  "baseline-arith-rsqrt-10b-ahammad-shift-2d",
+  "baseline-arith-rsqrt-10b-ahammad-shift-4d",
+  "baseline-arith-rsqrt-10b-haner",
+  "baseline-arith-rsqrt-10b-lookup-selectswap",
+  "baseline-arith-rsqrt-10b-sanders",
+  "baseline-arith-rsqrt-16b-ahammad-mult",
+  "baseline-arith-rsqrt-16b-ahammad-shift-4d",
+  "baseline-arith-rsqrt-16b-haner",
+  "baseline-arith-rsqrt-16b-sanders",
+  "baseline-arith-arcsin-16b-ahammad-shift-4d",
+  "baseline-arith-arcsin-16b-ahammad-mult",
+  "baseline-arith-mod-mul-12b-shift-add",
+  "baseline-arith-mod-mul-12b-win2",
+  "baseline-arith-mod-mul-12b-win3",
+  "baseline-arith-mod-mul-12b-win4"
  ],
  "baselines_status": "the only submission ids that are baselines; a submission's \"baseline\" flag must agree with this list",
  "evolution_time_rule": "t = pi / (lambda_max - lambda_min) of the task Hamiltonian on the full qubit space, rounded to two significant figures",

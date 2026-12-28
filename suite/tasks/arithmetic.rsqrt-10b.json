@@ -1,0 +1,23 @@
+{
+ "id": "arithmetic.rsqrt-10b",
+ "track": "arithmetic",
+ "role": "scored",
+ "model": "rsqrt_fixed_point",
+ "system_qubits": 26,
+ "target_qubits": 26,
+ "controlled": false,
+ "check": "arithmetic",
+ "max_ancillas": 8166,
+ "max_ops": 1000000,
+ "max_qubits": 8192,
+ "spec": {
+  "function": "rsqrt",
+  "input_bits": 16,
+  "output_bits": 10,
+  "shift_bits": 7,
+  "tolerance": 1
+ },
+ "scenario": "Fixed-point reciprocal square root at 10 output bits (e.g. amplitude weighting and state preparation).",
+ "description": "Input X on 16 qubits (x = X / 2^14, domain 2^14 < X < 2^16). Output Y on 10 qubits accepted when |Y - 2^17 / sqrt(X)| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
+ "suite_version": "0.16.0"
+}
