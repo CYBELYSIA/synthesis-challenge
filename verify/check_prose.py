@@ -6,7 +6,7 @@
 #     repositories (owner-qualified names) and SHA-256 hashes of private repository names (bare names), applied
 #     to the PR body, notes, added lines and commit messages, with the owner of a GitHub merge line's head
 #     branch dropped; code-revision checks dropped; fieldnote authors read by verify/frontmatter.py (shared with
-#     the site) and bound on every add, modify and delete
+#     the site) and bound on every add, modify and delete; a note the PR adds needs a Reproduction section
 """Check that a PR body and its notes only point at things a reader can open.
 
 The board's durable value is the evidence trail, and an evidence trail that cites
@@ -50,6 +50,13 @@ A fieldnote is a file fieldnotes/YYYY-MM-DD-<slug>.md: the site reads nothing
 else, so any other new path under fieldnotes/ is refused rather than silently
 left off the board. The ids in a changed fieldnote's `task:` line must be tasks
 of suite/suite.json.
+
+A note `notes/<id>.md` that the PR ADDS (absent on the base; a rename counts)
+must say how to rebuild its entry: a heading whose text contains "reproduc"
+(`## Reproduction`, `## Reproducibility`, `## Key parameters and
+reproducibility`), with text under it. Notes already on the base merged under
+an older template and are not held to it, so neither a later edit nor `--all`
+applies this rule, and `--files` (no base to compare with) skips it too.
 
 Only files CHANGED by the PR are checked: Markdown under `notes/` and
 `fieldnotes/`. Either directory may be absent, in which case there is nothing
@@ -201,6 +208,12 @@ EXEMPT = {"notes/TEMPLATE.md", "fieldnotes/TEMPLATE.md"}
 
 # Index files in notes/ describe the directory, not an entry.
 NOTE_INDEXES = {"notes/README.md", "notes/TEMPLATE.md"}
+
+# A heading that names how to rebuild the entry: "Reproduction", "Reproducibility",
+# "Key parameters and reproducibility", "How to reproduce". Required of a note the
+# pull request adds; notes already on the base are left as they merged.
+REPRODUCTION_HEADING = re.compile(r"^#{1,4}[ \t]+(.*\breproduc\w*.*)$", re.I | re.M)
+FENCE = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.M | re.S)
 
 
 def strip_rel_prefix(tok):
@@ -429,6 +442,36 @@ def changed_prose(base, root):
     return [
         f for f in out.split("\0") if f.endswith(".md") and (f.startswith("notes/") or f.startswith("fieldnotes/"))
     ]
+
+
+def added_notes(base, root):
+    """The notes/<id>.md files this PR adds (a rename counts as an addition), or None if git failed."""
+    try:
+        out = subprocess.check_output(
+            ["git", "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", f"{base}...HEAD", "--", "notes/"],
+            cwd=root, text=True, stderr=subprocess.PIPE,
+        )
+    except Exception as e:
+        print(f"could not diff vs {base}: {e}; failing closed")
+        return None
+    return {f for f in out.split("\0") if NOTE_ID.match(f) and f not in NOTE_INDEXES}
+
+
+def missing_reproduction(text):
+    """Why a note has no usable Reproduction section, or None when it has one.
+
+    The section is a heading (levels 1 to 4) whose text contains "reproduc", with
+    at least one non-blank line before the next heading. Headings inside fenced
+    code blocks do not count.
+    """
+    text = FENCE.sub("", text)
+    m = REPRODUCTION_HEADING.search(text)
+    if m is None:
+        return 'no "## Reproduction" section (a heading naming Reproduction or Reproducibility)'
+    body = re.split(r"^#{1,4}[ \t]", text[m.end():], maxsplit=1, flags=re.M)[0]
+    if not body.strip():
+        return f'the "{m.group(1).strip()}" section is empty'
+    return None
 
 
 def all_prose(root):
@@ -701,6 +744,13 @@ def main(argv):
         for rel in misnamed:
             _add_problem(problems, (rel, "not a fieldnote filename", "expected fieldnotes/YYYY-MM-DD-<slug>.md"))
     known_tasks = suite_task_ids(root)
+    # A new note must say how to rebuild its entry. Only in diff mode: the
+    # notes already on the base merged under the older template and stay as they are.
+    new_notes = set()
+    if diff_mode:
+        new_notes = added_notes(args.base, root)
+        if new_notes is None:
+            return 1
     # On a pull request, the allow-list also covers every added line and every
     # commit message: provenance headers, documents and submission data are
     # where a reference to a private repository is most likely to slip in.
@@ -730,6 +780,10 @@ def main(argv):
         if m and rel not in NOTE_INDEXES:
             note_id = m.group(1)
         check_text(text, rel, root, problems, note_id=note_id, near=os.path.dirname(rel))
+        if rel in new_notes:
+            why = missing_reproduction(text)
+            if why:
+                _add_problem(problems, (rel, "new note does not say how to rebuild the entry", why))
 
     if args.body_file and os.path.exists(args.body_file):
         with open(args.body_file, encoding="utf-8") as f:
@@ -770,6 +824,11 @@ def main(argv):
             "not in a\ncommitted file: fix it by editing the PR body. Nothing in "
             "the tree has to\nchange for it."
         )
+    if any(why == "new note does not say how to rebuild the entry" for _, why, _ in problems):
+        print("\nA note added by a pull request needs a Reproduction section (see notes/TEMPLATE.md):")
+        print("a recipe under recipes/, a public source pinned at its full commit, or, when the")
+        print("source is unpublished, the circuit's final choices as data (step count, rotation")
+        print("precision, term order and grouping, rotation words or angles, seeds).")
     if any(why == "names a repository that is not listed as public" for _, why, _ in problems):
         print("\nOnly repositories in PUBLIC_REPOSITORIES may be named: a reader of this one may")
         print("not be able to open any other. State what it says in plain words instead.")
