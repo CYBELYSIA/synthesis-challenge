@@ -66,9 +66,11 @@ def test_the_measured_durations_only_name_what_exists():
 def test_every_committed_submission_is_swept_in_exactly_one_shard(monkeypatch, capsys):
     monkeypatch.setattr(verify_changed.verify, "verify_submission_dir", lambda d, **kw: {"passed": False, "reason": "-"})
     swept = []
-    for s in matrix("sweep"):
-        verify_changed.main(["--root", str(ROOT), "--all", "--shard", s])
-        swept += re.findall(r"^FAIL  (\S+):", capsys.readouterr().out, re.M)
+    # The sweep shards leave out the heavy tasks' entries, which the heavy jobs verify (--heavy only).
+    for job_name, heavy in (("sweep", []), ("heavy", ["--heavy", "only"])):
+        for s in matrix(job_name):
+            verify_changed.main(["--root", str(ROOT), "--all", "--shard", s, *heavy])
+            swept += re.findall(r"^FAIL  (\S+):", capsys.readouterr().out, re.M)
     assert sorted(swept) == verify_changed.all_submission_ids(ROOT)
 
 

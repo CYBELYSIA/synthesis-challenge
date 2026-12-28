@@ -542,7 +542,7 @@ def main(argv=None):
             "python": platform.python_version(), "cpu_model": cpu_model(), "pinned_runner": is_pinned_runner(runner),
             "runner": runner, "family_budget_seconds": args.family_budget, "family_worst_case_s": totals,
             "bound_budget_seconds": args.bound_budget, "bound_rows": bound_rows,
-            "block_budget_seconds": args.block_budget, "heavy_budget_seconds": args.heavy_budget, "block_rows": be_rows,
+            "block_budget_seconds": args.block_budget, "heavy_budget_seconds": args.heavy_budget, "heavy": args.heavy, "block_rows": be_rows,
             "rows": rows}, indent=1) + "\n")
     for r in rows:
         if r["draft_dense_op_cap_held"]:

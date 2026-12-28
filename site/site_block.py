@@ -41,7 +41,8 @@ MEASUREMENT_NOTE = (
 
 @dataclasses.dataclass(frozen=True)
 class Model:
-    """The hand-written part, for one kind of model. Text may use {atoms}, {orbitals} and {n} (system qubits)."""
+    """The hand-written part, for one kind of model. Text may use {atoms}, {orbitals}, {n} (system qubits) and {delta}
+    (the task's delta in mHa, which tells apart two tasks of one model)."""
 
     name: str  # in a title; may use {atoms_sub}
     lead: str  # one plain sentence, also on the home page's card
@@ -51,11 +52,11 @@ MODELS = (
     ("hydrogen_chain", Model(
         name="H{atoms_sub} chain",
         lead="Block-encode the electrons of {atoms} hydrogen atoms in a row: a circuit whose corner, scaled by \u03b1, "
-             "is their Hamiltonian.")),
+             "is their Hamiltonian within \u03b4 = {delta}.")),
     ("femoco", Model(
         name="FeMoco",
         lead="Block-encode the electrons of FeMoco, the active site of nitrogenase, in {orbitals} orbitals: a circuit "
-             "whose corner, scaled by \u03b1, is their Hamiltonian.")),
+             "whose corner, scaled by \u03b1, is their Hamiltonian within \u03b4 = {delta}.")),
 )
 
 
@@ -86,7 +87,8 @@ def atoms(task):
 
 def _fields(task):
     k = atoms(task)
-    return {"atoms": k, "atoms_sub": str(k).translate(SUBSCRIPT), "orbitals": orbitals(task), "n": task["system_qubits"]}
+    return {"atoms": k, "atoms_sub": str(k).translate(SUBSCRIPT), "orbitals": orbitals(task), "n": task["system_qubits"],
+            "delta": mha(task["delta"])}
 
 
 def mha(ha):

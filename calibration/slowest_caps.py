@@ -91,7 +91,9 @@ def slowest(runs):
         for fid, total in (run.get("family_worst_case_s") or {}).items():
             families[fid] = max(families.get(fid, 0.0), total)
     return {
-        "runs": len(runs),
+        # A run of the heavy tasks alone (calibrate_caps.py --heavy only) is counted apart: each task's row has its own.
+        "runs": sum(1 for run in runs if run.get("heavy") != "only"),
+        "heavy_runs": sum(1 for run in runs if run.get("heavy") == "only"),
         "runners": [run.get("runner") for run in runs],
         "cpu_models": [run.get("cpu_model") for run in runs],
         "slowest_dense_op_ms_per_run": [max((r.get("per_dense_op_ms", 0.0) for r in run.get("rows", [])), default=None)
