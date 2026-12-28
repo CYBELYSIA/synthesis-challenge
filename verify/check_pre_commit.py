@@ -10,7 +10,9 @@ For staged files under `submissions/`, checks:
   2. Staged `submission.json` is valid UTF-8 and in canonical JSON format, with
      a pointer to `python cli/synth.py format`.
   3. Each staged circuit satisfies the strict canonical `synthesis-circuit 2`
-     grammar, mixtures included (whether its task takes them is the verifier's check).
+     grammar, mixtures included (whether its task takes them is the verifier's check),
+     and is at most 4 MB, the in-git cap of verify/check_added_blobs.py: a larger
+     circuit is given by hash instead.
 
   4. No staged change deletes or edits a file that already exists on the base
      branch (`origin/main` by default): entries are never edited.
@@ -44,6 +46,10 @@ MAX_CIRCUIT_BYTES = 8 * 1024 * 1024
 # A block-encoding entry: a gate list, or a recipe of up to 16 MiB (verify/block_encoding.py, verify/be_recipe.py).
 BLOCK_MAGIC, RECIPE_MAGIC = "synthesis-block-encoding 1", "synthesis-block-encoding-recipe 1"
 MAX_RECIPE_BYTES = 16 * 1024 * 1024
+# The in-git cap of a circuit, verify/check_added_blobs.py::MAX_CIRCUIT_BYTES (issue #484): apart from the two caps
+# above, which say what the verifier reads, it says what a commit may add. A larger circuit is given by hash.
+# 4 MB until step 4 of #484 lets contributors give a large file by hash, then 2 MB.
+MAX_GIT_CIRCUIT_BYTES = 4_000_000
 MAX_PARSED_GATES = 1_000_000
 TASK_ID_RE = re.compile(r"[a-z0-9][a-z0-9.-]{0,199}")
 _INDEX = r"(0|[1-9][0-9]{0,2})"
@@ -284,6 +290,9 @@ def main(argv=None):
             why = check_circuit_bytes(raw)
             if why:
                 problems.append(f"{rel}: {why}")
+            elif len(raw) > MAX_GIT_CIRCUIT_BYTES:
+                problems.append(f"{rel}: {len(raw):,} bytes, over the {MAX_GIT_CIRCUIT_BYTES:,}-byte cap for a "
+                                "committed circuit; a larger circuit is given by hash (SUBMIT.md, \"A circuit over 4 MB is given by hash\")")
 
     if problems:
         print("pre-commit check failed for staged submission files:")

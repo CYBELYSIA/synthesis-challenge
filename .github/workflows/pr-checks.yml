@@ -119,11 +119,13 @@ jobs:
           enable-cache: false
       # The files kept outside git (verify/blobs.py), cached by the hash of their pins, so a pinned file is
       # downloaded from the data release once and checked against its SHA-256 every time it is read.
+      # A change of pins restores the last cache (restore-keys) and downloads only the files it lacks.
       - name: cache the pinned blobs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/synthesis-challenge/blobs
           key: blobs-${{ hashFiles('suite/blobs.json') }}
+          restore-keys: blobs-
       - name: run unit tests
         run: |
           uv sync --frozen --group dev
@@ -150,11 +152,13 @@ jobs:
           enable-cache: false
       # The files kept outside git (verify/blobs.py), cached by the hash of their pins, so a pinned file is
       # downloaded from the data release once and checked against its SHA-256 every time it is read.
+      # A change of pins restores the last cache (restore-keys) and downloads only the files it lacks.
       - name: cache the pinned blobs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/synthesis-challenge/blobs
           key: blobs-${{ hashFiles('suite/blobs.json') }}
+          restore-keys: blobs-
       # The time budget in CONTRIBUTING.md, well below timeout-minutes: a shard over
       # it still passes, with a warning that it is time to add a shard. One worker per
       # core of the runner, each with one BLAS thread (verify/blas_threads.py).
@@ -194,11 +198,13 @@ jobs:
           enable-cache: false
       # The files kept outside git (verify/blobs.py), cached by the hash of their pins, so a pinned file is
       # downloaded from the data release once and checked against its SHA-256 every time it is read.
+      # A change of pins restores the last cache (restore-keys) and downloads only the files it lacks.
       - name: cache the pinned blobs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/synthesis-challenge/blobs
           key: blobs-${{ hashFiles('suite/blobs.json') }}
+          restore-keys: blobs-
       - name: verify the heavy entries, one at a time
         timeout-minutes: 60
         run: |
@@ -293,11 +299,13 @@ jobs:
           enable-cache: false
       # The files kept outside git (verify/blobs.py), cached by the hash of their pins, so a pinned file is
       # downloaded from the data release once and checked against its SHA-256 every time it is read.
+      # A change of pins restores the last cache (restore-keys) and downloads only the files it lacks.
       - name: cache the pinned blobs
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/synthesis-challenge/blobs
           key: blobs-${{ hashFiles('trusted/suite/blobs.json') }}
+          restore-keys: blobs-
       - name: verify added submissions (trusted verifier and suite)
         working-directory: trusted
         run: |

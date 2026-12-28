@@ -7,7 +7,7 @@ import io
 import json
 from xml.sax.saxutils import escape
 
-from site_data import declared_source, frontier, source_status
+from site_data import data_release, declared_source, frontier, source_status
 from site_ledger import LEDGER_FIELDS, comparison_text, figures_text, ledger_records
 from site_pages import family_title, task_title
 from site_render import REPO_ROOT, SITE_NAME, SITE_URL
@@ -144,6 +144,8 @@ def stats_json(board):
         "valid_submissions": sum(1 for e in subs if e["level"] != "invalid"),
         "significant_records": sum(1 for e in subs if e["level"] == "significant_record"),
         "draft": board["suite"].get("status") != "frozen",
+        # The files kept outside git, in the repository's release by SHA-256 (verify/blobs.py), from their pins.
+        "data_release": board.get("data_release") or data_release(),
     }, indent=1, sort_keys=True) + "\n"
 
 

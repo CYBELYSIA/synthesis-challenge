@@ -2043,6 +2043,14 @@ def rules_page(board):
              "submitter's own words, exported as <code>declared_source_repository</code> and "
              "<code>declared_source_revision</code>.</p>")
     P.append("<h2>Evolution times</h2>" + site_problems.evolution_times(board))
+    data = board.get("data_release")
+    if data:
+        P.append(f"<h2 id=data-release>Data kept outside git</h2><p>Files too large for git, such as a molecule's "
+                 "integrals and an entry given by hash, are assets of this repository's releases, each named by its "
+                 f"SHA-256 and pinned in <a href='{REPO}/suite/blobs.json'>suite/blobs.json</a>. The verifier checks "
+                 f"every file against its pin before it reads it. They come to {data['assets']:,} "
+                 f"file{'s' if data['assets'] != 1 else ''} and {data['bytes'] / 1e6:,.1f} MB "
+                 "(<code>data_release</code> in <a href='stats.json'>stats.json</a>).</p>")
     P.append("<h2>Scope</h2><p>Unitary, ancilla-light compilation: measurement, feed-forward, catalysis and "
              "mixed-unitary synthesis are outside the gate set. Qubitization does not fit the "
              f"{suite['max_total_qubits']} qubits that a simulated circuit may use, ancillas included"
