@@ -263,6 +263,36 @@ def _resolve_jobs(jobs) -> int:
     return max(1, int(jobs))
 
 
+def memoize_heavy(root=ROOT, *, cache_dir, cold=False, shard=None):
+    """Verify, one at a time, every entry of a task suite.json marks heavy_check whose receipt the memo lacks, and
+    memoize it. Returns the ids verified.
+
+    site.yml runs this in a job of its own before the board's build, so that a FeMoco check (about 20 minutes and
+    6.3 GB) never runs inside the build's time limit or next to its other workers: the build then finds the receipt
+    in the memo, keyed as every other (site/board_memo.py).
+    """
+    root = pathlib.Path(root)
+    suite = verify.load_suite()
+    heavy = verify.heavy_task_ids(suite)
+    memo = board_memo.Memo(cache_dir, root, suite, memo_key_paths(), cold=cold)
+    dirs = [d for d in sorted((root / "submissions").glob("*/"))
+            if (d / verify.ENVELOPE_FILE).is_file() and verify.SUBMISSION_ID_RE.fullmatch(d.name)
+            and verify.entry_task_id(d) in heavy]
+    if shard is not None:  # `shard` = (K, N): part K of a split by size, as verify_changed.py --shard splits
+        import shards
+        import verify_changed
+        part = shards.split({d.name: verify_changed.sweep_cost(d) for d in dirs}, shard[1])[shard[0] - 1]
+        dirs = [d for d in dirs if d.name in part]
+    done = []
+    for d in dirs:
+        sid = d.name
+        if memo.lookup(sid, d) is None:
+            print(f"verifying {sid}", flush=True)
+            memo.store(sid, verify.verify_submission_dir(d))
+            done.append(sid)
+    return done
+
+
 def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=False):
     """Verify every submission under `root` and replay each task's levels, in merge order.
 
@@ -396,7 +426,8 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
             e["level"] = lv["level"]
             e["board_advancing"] = lv["board_advancing"]
             e["significance"] = lv
-        cells = frontier.cell_frontiers(listed, max_ancillas)
+        cells = (frontier.cell_frontiers(listed, max_ancillas) if max_ancillas is not None else
+                 qubit_cells(listed))
         return {
             "baselines": bases,
             "submissions": subs,
@@ -408,7 +439,8 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
     tasks, families = {}, {}
     for t in suite["tasks"]:
         task, _ = verify.load_task(t["id"])
-        tasks[t["id"]] = {"id": t["id"], "task": task, "meta": t, **judge("task_id", t["id"], task["max_ancillas"])}
+        # A block-encoding task has no ancilla cap: its budget axis is the logical qubits (see qubit_cells).
+        tasks[t["id"]] = {"id": t["id"], "task": task, "meta": t, **judge("task_id", t["id"], task.get("max_ancillas"))}
     for f in suite.get("families", []):
         family = verify.load_family(suite, f["id"])
         families[f["id"]] = {"id": f["id"], "family": family, **judge(
@@ -431,6 +463,25 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
         "contributors": contributors(entries, merged_ids, fieldnotes),
         "memo": memo_stats,
     }
+
+
+def is_block_encoding(task):
+    """Whether a task is of the block-encoding track (issue 381), ranked on frontier.BLOCK_AXES."""
+    return task.get("track") == verify.BLOCK_ENCODING_TRACK
+
+
+def qubit_cells(listed):
+    """The budget cells of a block-encoding task: {k: frontier of passed entries with at most k logical qubits}.
+
+    The budget axis there is the logical qubits, which run to hundreds or thousands, so a cell for every k up to the cap
+    would be mostly empty. There is one cell for each count that a passed entry uses, and the cells nest as the ancilla
+    cells do: an entry competes in every cell whose budget it meets. A count no entry uses would only repeat the cell
+    below it.
+    """
+    valid = [e for e in listed if e.get("passed")]
+    budgets = sorted({frontier.ancilla_budget(e) for e in valid})
+    return {k: frontier.board_order(frontier.pareto_frontier([e for e in valid if frontier.ancilla_budget(e) <= k]))
+            for k in budgets}
 
 
 def _declared_tags(e):

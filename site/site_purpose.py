@@ -18,6 +18,7 @@ import math
 import re
 import urllib.parse
 
+import site_block
 import site_pictures
 import site_problems
 from site_refs import REFS
@@ -116,6 +117,31 @@ BACKGROUND = {
         time="t = {t} is the board's rule, t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), applied to the "
              "same model at 10 qubits, since the spectrum at 100 cannot be computed."),
 }
+
+# The block-encoding track (issue 381): what a block encoding is and why alpha x T per use is what is ranked, then the
+# model. Its rows are made by block_rows, from the task's delta, its QPE accuracy and its shifts.
+_BLOCK = ("A block encoding of a Hamiltonian H is a circuit U whose corner, the part with every extra qubit in |0&#10217; "
+          "in and out, is H/&alpha; [[low2019hamiltonian]]. Qubitization makes one use of U and a reflection a walk whose "
+          "phases are set by the eigenvalues of H/&alpha;, so phase estimation [[kitaev1995quantum]] reads an energy off "
+          "it. Reaching an accuracy &epsilon; takes about &pi; &alpha; / (2 &epsilon;) uses of U [[babbush2018encoding]], "
+          "so the T gates of an energy are about &alpha; &times; T per use times &pi; / (2 &epsilon;): that product is "
+          "what is ranked here, for every &epsilon; at once. The ways to build U trade &alpha; against T per use: a sum of "
+          "Pauli strings [[babbush2018encoding]], double factorization [[vonburg2021quantum]], tensor hypercontraction "
+          "[[lee2021even]], with tables read by select-swap lookups [[low2024trading]]. A shift by the number of "
+          "electrons lowers &alpha; on the sector that matters [[rocca2024reducing]] [[deka2024simultaneously]].")
+BLOCK_BACKGROUND = {
+    "hydrogen-chain": _BLOCK + (
+        " A chain of hydrogen atoms is a benchmark of many-body methods [[motta2017towards]]. Each atom has one orbital "
+        "in the minimal STO-3G basis [[hehre1969self]], made orthogonal to the others, and two qubits through the "
+        "Jordan\u2013Wigner transformation [[jordan1928paulische]]."),
+    "femoco": _BLOCK + (
+        " FeMoco, the iron\u2013molybdenum cofactor, is the site where nitrogenase binds and reduces nitrogen. "
+        "[[reiher2017elucidating|Reiher et al.]] proposed its electrons, in an active space of 54 orbitals, as a "
+        "problem for a quantum computer. [[vonburg2021quantum|von Burg et al.]], [[lee2021even|Lee et al.]], "
+        "[[rocca2024reducing|Rocca et al.]] and [[deka2024simultaneously|Deka and Zak]] each report the cost of a block "
+        "encoding of it."),
+}
+BLOCK_KINDS = (("hydrogen_chain", "hydrogen-chain"), ("femoco", "femoco"))
 
 # (start of a model's name, kind): the first match is the model's kind.
 KINDS = (
@@ -289,12 +315,65 @@ def variant_text(tasks, family):
     return " ".join(out)
 
 
+def block_kind(task):
+    """The kind of a block-encoding task's model, or None."""
+    return next((k for prefix, k in BLOCK_KINDS if (task.get("model") or "").startswith(prefix)), None)
+
+
+def block_why(task):
+    """Why this block-encoding instance: its size, its delta against chemical accuracy and QPE, and its shifts."""
+    n, k = task["system_qubits"], block_kind(task)
+    delta, eps = task["delta"], task["qpe"]["target_accuracy"]
+    if k == "femoco":
+        size = (f"At {n} qubits this is the track's headline instance, the active space of "
+                "[[reiher2017elucidating|Reiher et al.]], on which the published costs of block encodings are compared.")
+    else:
+        size = (f"{n // 2} orbitals make {n} system qubits, few enough for the exact check to take seconds: this is a "
+                "small member of the track, the place to test a construction before FeMoco [[reiher2017elucidating]].")
+    total = 1000 * (delta + eps)
+    where = ("within chemical accuracy" if total <= CHEMICAL_ACCURACY * 1.0001 else "looser than chemical accuracy")
+    out = [size,
+           f"&delta; = {delta} Ha is the error the encoding may have: every eigenvalue of the Hermitian part of &alpha; B "
+           "is then within &delta; of one of A, by Weyl's inequality. It is a budget apart from phase estimation's. The "
+           f"task was chosen for an accuracy of phase estimation &epsilon;<sub>QPE</sub> = {eps} Ha, and an energy is then "
+           f"within &delta; + &epsilon;<sub>QPE</sub> = {total:.4g} mHa, {where}, which is {CHEMICAL_ACCURACY} mHa or 1 "
+           "kcal/mol. The uses of U shown next to each entry are &pi; &alpha; / (2 &epsilon;<sub>QPE</sub>) "
+           "[[babbush2018encoding]]."]
+    shift = task.get("shift") or {}
+    if shift.get("one_body"):
+        out.append("The shift O&middot;(N &minus; N<sub>0</sub>) is allowed, the form of BLISS [[deka2024simultaneously]], "
+                   "since phase estimation here runs at a fixed number of electrons.")
+    elif shift.get("polynomial"):
+        out.append("A polynomial shift in the number of electrons is allowed [[rocca2024reducing]].")
+    return " ".join(out)
+
+
+def block_rows(task, rel=""):
+    """[(name, html)] of the purpose rows of a block-encoding task, or [] for a kind with no text here."""
+    k = block_kind(task)
+    if k is None:
+        return []
+    source, why = BLOCK_BACKGROUND[k], block_why(task)
+    keys = list(dict.fromkeys(cited(source) + cited(why) + cited(site_block.MEASUREMENT_NOTE)))
+    return [("Where it comes from", render(source, rel)), ("Why this instance", render(why, rel)),
+            ("Read more", reading(keys, rel))]
+
+
+def reading(keys, rel=""):
+    """The "Read more" list: each cited reference, by its authors and year, with its title."""
+    return "<ul class=reading>" + "".join(
+        f"<li>{_link(key, _who(REF[key]) + ' (' + REF[key]['year'] + ')', rel)}: {html.escape(REF[key]['title'])}</li>"
+        for key in keys) + "</ul>"
+
+
 def rows(tasks, *, family=None, families=(), rel=""):
     """[(name, html)] of the purpose rows, or [] for a model of a kind with no text here.
 
     `families` is [(family, title)] of the suite's families, for a task whose time is that of one of them.
     """
     task = tasks[0]
+    if site_block.is_block_encoding(task):
+        return block_rows(task, rel)
     k = kind(task.get("model"))
     background = BACKGROUND.get(k)
     if background is None:
@@ -303,7 +382,5 @@ def rows(tasks, *, family=None, families=(), rel=""):
                                epsilon_text(tasks), coupling_text(tasks, background), variant_text(tasks, family)) if x)
     keys = list(dict.fromkeys(cited(background.source) + cited(why)))
     out = [("Where it comes from", render(background.source, rel)), ("Why this instance", render(why, rel))]
-    out.append(("Read more", "<ul class=reading>" + "".join(
-        f"<li>{_link(key, _who(REF[key]) + ' (' + REF[key]['year'] + ')', rel)}: {html.escape(REF[key]['title'])}</li>"
-        for key in keys) + "</ul>"))
+    out.append(("Read more", reading(keys, rel)))
     return out

@@ -393,6 +393,78 @@
    "identity_circuit_error": 1.9192245616,
    "target_error_bound": 3.9e-12
   },
+  "block-encoding.h4-chain-sto3g-8q-delta1e-2": {
+   "sha256": "2e8f48c43e077fbe4ac45e5567d5bcd1b7c15635592bbaf1a4a0f56f66373e5e",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 8,
+   "electrons": 4,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "max_label_bits": 20
+  },
+  "block-encoding.h8-chain-sto3g-16q-delta1e-2": {
+   "sha256": "7ef7b4bcf45559f3dbe0bcfa38a2a7f952708ec69b4385bacc1c3cb9e40de5ce",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 16,
+   "electrons": 8,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 2000,
+   "max_operations": 1000000,
+   "max_label_bits": 20
+  },
+  "block-encoding.femoco-reiher-108q-delta1e-2": {
+   "sha256": "ffb7cb40d51b40143931ab3a2a65c2a810338d19d25adb81ed52b502c22616b8",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 108,
+   "electrons": 54,
+   "delta": 0.01,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 20000,
+   "max_operations": 400000000,
+   "max_label_bits": 21
+  },
+  "block-encoding.femoco-reiher-108q-delta8e-4": {
+   "sha256": "3453e7317edb53d556434330a38586a396a838bbf67fa952ff32202b4aaa839f",
+   "track": "block-encoding",
+   "role": "scored",
+   "system_qubits": 108,
+   "electrons": 54,
+   "delta": 0.0008,
+   "qpe": {
+    "target_accuracy": 0.0016
+   },
+   "shift": {
+    "polynomial": true,
+    "one_body": true
+   },
+   "max_qubits": 20000,
+   "max_operations": 400000000,
+   "max_label_bits": 21
+  },
   "lattice-evolution.heisenberg-chain-4q-t0.4-eps1e-3": {
    "sha256": "83c343ffcf073bf0b7849d9389ea7ac2d50605e248e2b456ad1ff0445c1788e2",
    "track": "lattice-evolution",

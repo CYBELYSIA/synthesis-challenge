@@ -4,6 +4,7 @@ Two tracks group the tasks and families of `suite/suite.json`. Each records unde
 
 - **`molecular-evolution`:** Molecular Hamiltonians: many non-local terms with a wide spread of coefficients. These reward term ordering, grouping and the handling of many small terms.
 - **`lattice-evolution`:** Lattice Hamiltonians: few, geometrically local terms. These reward commuting-layer parallelism and the structure of the lattice.
+- **`block-encoding`:** block encodings of molecular Hamiltonians, added in 0.16.0, [below](#the-block-encoding-track-v016).
 
 Every task and family member asks for e^{−iHt}, or its controlled version with qubit 0 as the control, to ε = 10⁻³.
 
@@ -99,3 +100,14 @@ The baselines of the v0.1 tasks are second-order Trotter circuits with gridsynth
 Each entry's note under [`notes/`](notes/) gives the details, and [`fieldnotes/`](fieldnotes/) records what did not work.
 
 The task files under [`suite/tasks/`](suite/tasks/) are binding, and `suite/tasks/MANIFEST.json` pins them by SHA-256. [`CONTRIBUTING.md`](CONTRIBUTING.md#adding-a-task) says how a task is added.
+
+## The block-encoding track
+
+A third track, `block-encoding`, ranks block encodings rather than evolutions: α × T per use, T-depth and logical qubits, with a pinned encoding error δ in Hartree and the electron-number shift of [the README](README.md#the-block-encoding-track). [`SUBMIT.md`](SUBMIT.md#entries-for-a-block-encoding-task) has the formats of an entry.
+
+| Task | Role | System qubits | Electrons | δ (Ha) | Description |
+| --- | --- | ---: | ---: | ---: | --- |
+| `block-encoding.h4-chain-sto3g-8q-delta1e-2` | scored | 8 | 4 | 0.01 | H₄: four hydrogens on a line, 1.0 A apart, STO-3G with Löwdin orbitals, spins interleaved under Jordan-Wigner. Block-encode its electronic Hamiltonian on the full space. |
+| `block-encoding.h8-chain-sto3g-16q-delta1e-2` | scored | 16 | 8 | 0.01 | H₈: eight hydrogens on a line, as H₄. |
+| `block-encoding.femoco-reiher-108q-delta1e-2` | scored | 108 | 54 | 0.01 | FeMoco, the iron-molybdenum cofactor of nitrogenase, in the active space of Reiher et al. (arXiv:1605.03590): 54 orbitals and 54 electrons, from the FCIDUMP of Zenodo record 17066718 (CC BY 4.0), kept outside git as an asset of the `data` release, pinned by its SHA-256 in `suite/blobs.json` (issue 484). Entries are recipes: a gate list of this size would not fit the file cap. A check takes about 20 minutes and 6.3 GB, so CI verifies these entries one at a time in steps of their own (CONTRIBUTING.md, "Time budget"). |
+| `block-encoding.femoco-reiher-108q-delta8e-4` | scored | 108 | 54 | 0.0008 | FeMoco as above, within δ = 0.8 mHa, half the QPE target accuracy of 1.6 mHa. |

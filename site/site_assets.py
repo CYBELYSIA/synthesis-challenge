@@ -167,6 +167,7 @@ background:var(--bg);box-shadow:0 2px 0 var(--ln)}}
 .board td.num,.board th.num{{text-align:center;
 font-variant-numeric:tabular-nums}}
 .etal{{color:var(--mut)}}
+.board td.unranked,.board th.unranked{{color:var(--mut);font-style:italic}}
 .board tbody tr:hover{{background:#f6f3fb}}
 @media(max-width:1000px){{table.board{{table-layout:auto;min-width:820px}}}}
 /* Narrow screens: rather than drop columns (and hide g, a headline metric)

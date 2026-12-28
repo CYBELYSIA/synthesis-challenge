@@ -110,7 +110,9 @@ def test_circuit_and_envelope_have_their_own_caps(tmp_path, capsys):
 
 
 def test_the_default_caps_match_the_verifier():
-    assert C.MAX_CIRCUIT_BYTES == verify.MAX_CIRCUIT_BYTES == 8 * 1024 * 1024
+    # A recipe of the block-encoding track may take 16 MiB, so the PR check reads up to that; the verifier refuses any
+    # other circuit.txt over 8 MiB.
+    assert C.MAX_CIRCUIT_BYTES == verify.MAX_RECIPE_BYTES == 16 * 1024 * 1024 == 2 * verify.MAX_CIRCUIT_BYTES
     assert C.MAX_ENVELOPE_BYTES == verify.MAX_ENVELOPE_BYTES == 256 * 1024
 
 

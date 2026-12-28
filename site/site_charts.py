@@ -176,9 +176,17 @@ def scatter_svg(points, x_label, y_label, width=720, height=380):
     return "".join(out + marks) + "</svg>"
 
 
+def _figure(v):
+    """A figure in a tooltip: an integer with its thousands, a double (alpha x T per use) to one decimal."""
+    return f"{v:,.1f}" if isinstance(v, float) else f"{v:,}"
+
+
 def _point_text(p, x_label, y_label):
-    return html.escape(f"{p['id']}: {x_label} {p['x']:,}, {y_label} {p['y']:,}, "
-                       f"{p['ancillas']} ancilla{'' if p['ancillas'] == 1 else 's'}"
+    """A point's tooltip. Its budget is ancillas, or logical qubits where `budget` says so (the block-encoding track)."""
+    budget = p.get("budget", "ancillas")
+    one = budget[:-1] if budget.endswith("s") else budget
+    return html.escape(f"{p['id']}: {x_label} {_figure(p['x'])}, {y_label} {_figure(p['y'])}, "
+                       f"{p['ancillas']} {one if p['ancillas'] == 1 else budget}"
                        + (", on the Pareto frontier" if p["frontier"] else ""))
 
 
@@ -289,7 +297,7 @@ def progress_svg(series, label, *, start, end, timed, what="task", width=720, he
         for x, v, sid, sig in s["points"]:
             name = f"{s['name']}, " if len(series) > 1 else ""
             out.append(marker(s.get("shape", "circle"), sx(x), sy(v), f'"pt{" sig" if sig else ""}"',
-                              f"<title>{html.escape(sid)}: {name}{html.escape(label)} {v:,}, {_when(x, timed)}"
+                              f"<title>{html.escape(sid)}: {name}{html.escape(label)} {_figure(v)}, {_when(x, timed)}"
                               f"{', a significant record' if sig else ''}</title>"))
     out.append("</svg>")
     return "".join(out)

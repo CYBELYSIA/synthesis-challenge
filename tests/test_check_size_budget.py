@@ -134,7 +134,7 @@ def test_a_root_that_is_not_a_git_work_tree_fails_closed(tmp_path, monkeypatch, 
 
 
 def test_caps_match_the_verifier():
-    assert check_size_budget.MAX_CIRCUIT_FILE_BYTES == verify.MAX_CIRCUIT_BYTES
+    assert check_size_budget.MAX_CIRCUIT_FILE_BYTES == verify.MAX_RECIPE_BYTES  # a block-encoding recipe, the largest
     assert check_size_budget.MAX_ENVELOPE_FILE_BYTES == verify.MAX_ENVELOPE_BYTES
 
 

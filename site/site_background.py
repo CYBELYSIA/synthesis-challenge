@@ -275,6 +275,9 @@ def _board(board):
         "and ancillas: the entries for which no other "
         "entry is at least as good on all three and better on one. Each is a different trade-off, and each is a "
         "<a href='rules.html#record'>record</a>.</p>")
+    if any(t.get("track") == "block-encoding" for t in tasks):
+        text += ("<p>The <a href='rules.html#block-encoding'>block-encoding tasks</a> rank block encodings instead, "
+                 "built without measurement.</p>")
     return text
 
 
