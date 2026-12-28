@@ -11,8 +11,9 @@ This is the model of the certified 100-qubit path (`verify/certified.py`): the e
 structure, the verifier expands, counts and checks it. It exists for size. A gate list writes every bit of
 every lookup table as a CNOT; for FeMoco at 25 angle bits that is of the order of 10^8 lines. A recipe
 holds the same tables as packed integers, and the bases as their Givens angles, which is the most compact
-form of an orthogonal matrix: about 8.1 MB for FeMoco at 28 basis bits, under the 8 MiB cap of a circuit file
-(29 basis bits would not fit).
+form of an orthogonal matrix: about 8.1 MB for FeMoco at 28 basis bits. A recipe may take 16 MiB, twice the
+cap of a gate list (the maintainer's decision of 2026-12-26, for the tighter FeMoco task), so up to 57 basis
+bits fit there.
 
 ONE CONSTRUCTION, `reflected-df-one-orbital-1`: double factorization with the reflection, one orbital
 rotated at a time, in the lean layout with select-swap lookups and no measurement. It is the circuit of
@@ -52,7 +53,6 @@ import math
 import re
 
 import numpy as np
-from mpmath.ctx_mp import MPContext
 
 import block_encoding as be
 from block_encoding import Refused, need
@@ -60,37 +60,189 @@ from block_encoding import Refused, need
 MAGIC = "synthesis-block-encoding-recipe 1"
 BUILDER = "reflected-df-one-orbital-1"
 BUILDERS = (BUILDER,)
-MAX_FILE_BYTES = be.MAX_FILE_BYTES
+MAX_FILE_BYTES = 16 * 1024 * 1024  # a recipe; a gate list keeps block_encoding.MAX_FILE_BYTES, 8 MiB
 INVERSE = {"S": "Sdg", "Sdg": "S", "T": "Tdg", "Tdg": "T", "AND": "AND_UNC", "AND_UNC": "AND",
            "BEGIN": "END", "END": "BEGIN"}  # a COMPARE mark is its own inverse: the second on a coin undoes the first
 LETTERS = {"H": "H", "S": "S", "s": "Sdg", "X": "X", "Y": "Y", "Z": "Z", "T": "T", "t": "Tdg"}
 SWAP_T = {"clean": 8, "kept": 4}
-_M = MPContext()  # a context of its own, so no other code's precision can change these numbers
-_M.prec = 80
+_CONTEXTS = {}
+
+
+def _mp(prec):
+    """A private mpmath context at `prec` bits, so no other code's precision can change these numbers. Made on first
+    use, so that importing this module (as the scope check of the pull-request workflow does) needs no mpmath."""
+    got = _CONTEXTS.get(prec)
+    if got is None:
+        from mpmath.ctx_mp import MPContext
+        got = _CONTEXTS[prec] = MPContext()
+        got.prec = prec
+    return got
 
 
 def reverse(ops):
-    """The exact inverse of a list of operations: reversed, each gate inverted."""
-    return [(INVERSE.get(op[0], op[0]), *op[1:]) for op in reversed(list(ops))]
+    """The exact inverse of a list of operations: reversed, each gate inverted (a FANOUT's CNOTs reversed too)."""
+    return [("FANOUT", op[1], op[2][::-1]) if op[0] == "FANOUT" else (INVERSE.get(op[0], op[0]), *op[1:])
+            for op in reversed(list(ops))]
 
 
 # --- deterministic numbers ---
 
 def cos_sin(v, bits):
     """cos and sin of 2 pi v / 2^bits, each the double nearest an 80-bit mpmath value."""
-    t = 2 * _M.pi * _M.mpf(v) / (1 << bits)
-    return float(_M.cos(t)), float(_M.sin(t))
+    M = _mp(80)
+    t = 2 * M.pi * M.mpf(v) / (1 << bits)
+    return float(M.cos(t)), float(M.sin(t))
 
 
 def quantised_atan2(y, x, b):
     """round(-atan2(y, x) 2^b / (4 pi)) mod 2^b, the integer angle of `spikes/double_factorization.quantise`."""
-    t = _M.atan2(_M.mpf(y), _M.mpf(x))
-    return int(_M.nint(-t * (1 << b) / (4 * _M.pi))) % (1 << b)
+    M = _mp(80)
+    t = M.atan2(M.mpf(y), M.mpf(x))
+    return int(M.nint(-t * (1 << b) / (4 * M.pi))) % (1 << b)
 
 
 def givens_planes(n):
     """The planes (r - 1, r) of a full Givens decomposition, in the order the angles are declared."""
     return [(r - 1, r) for c in range(n - 1) for r in range(n - 1, c, -1)]
+
+
+# --- the same numbers, fast: vectorised, and equal to the definitions above bit for bit ---
+#
+# `cos_sin` and `quantised_atan2` define the numbers. At FeMoco size they are called millions of times, at
+# 30 to 36 us each in mpmath. The fast versions below compute the same values: they evaluate in a precision
+# well above what decides the result, and call the definition itself whenever the result is not decided by
+# a wide margin. So they return exactly what the definitions return, on every input.
+
+_MARGIN = 2.0 ** -73   # cos_sin: |float(cos_80) - cos| < 2^-74 (t at 80 bits is off by < 2^-75), the fast value < 2^-96
+_DD_TABLES = {}
+
+
+def _two_sum(a, b):
+    s = a + b
+    bb = s - a
+    return s, (a - (s - bb)) + (b - bb)
+
+
+def _split(a):
+    c = 134217729.0 * a  # 2^27 + 1 (Veltkamp)
+    hi = c - (c - a)
+    return hi, a - hi
+
+
+def _dd_mul(xh, xl, yh, yl):
+    """(xh + xl)(yh + yl) as a normalised double-double, to about 2^-102 for factors of modulus at most 1."""
+    p = xh * yh
+    ah, al = _split(xh)
+    bh, bl = _split(yh)
+    e = ((ah * bh - p) + ah * bl + al * bh) + al * bl
+    e = e + (xh * yl + xl * yh)
+    s = p + e
+    return s, e - (s - p)
+
+
+def _dd_add(xh, xl, yh, yl):
+    s, e = _two_sum(xh, yh)
+    e = e + (xl + yl)
+    t = s + e
+    return t, e - (t - s)
+
+
+def _dd_table(bits, shift, values):
+    """e^(2 pi i u 2^shift / 2^bits) for each u, as double-doubles (cos hi, cos lo, sin hi, sin lo), from mpmath at 120 bits."""
+    out = np.empty((len(values), 4))
+    for i, u in enumerate(values.tolist()):
+        key = (bits, shift, u)
+        got = _DD_TABLES.get(key)
+        if got is None:
+            D = _mp(120)
+            t = 2 * D.pi * D.mpf(u << shift) / (1 << bits)
+            c, s = D.cos(t), D.sin(t)
+            ch, sh = float(c), float(s)
+            got = _DD_TABLES[key] = (ch, float(c - ch), sh, float(s - sh))
+        out[i] = got
+    return out
+
+
+def _decided(h, l):
+    """Whether every number within _MARGIN of h + l rounds to the double h."""
+    up = (np.nextafter(h, np.inf) - h) / 2
+    down = (h - np.nextafter(h, -np.inf)) / 2
+    room = np.where(l >= 0, up - l, down + l)
+    return (room > _MARGIN) & (np.abs(h) > 2.0 ** -20)
+
+
+def cos_sin_many(values, bits):
+    """`cos_sin(v, bits)` for every v of an integer array: two float arrays, equal to it element by element.
+
+    The angle is split into chunks of at most 16 bits, each looked up as a double-double from mpmath at 120
+    bits, and multiplied out in double-double arithmetic (IEEE operations only, so the same on every
+    machine). The product is within 2^-96 of the exact value; `cos_sin` is within 2^-74 of it before its
+    final rounding. Where a rounding midpoint lies within 2^-73, or the value is below 2^-20, `cos_sin`
+    itself is called.
+    """
+    v = np.asarray(values, dtype=np.int64)
+    ch, cl = np.ones(len(v)), np.zeros(len(v))
+    sh, sl = np.zeros(len(v)), np.zeros(len(v))
+    for shift in range(0, bits, 16):
+        u = (v >> shift) & ((1 << min(16, bits - shift)) - 1)
+        keys, inv = np.unique(u, return_inverse=True)
+        tab = _dd_table(bits, shift, keys)[inv.ravel()]
+        a = _dd_mul(ch, cl, tab[:, 0], tab[:, 1])
+        b = _dd_mul(sh, sl, tab[:, 2], tab[:, 3])
+        c = _dd_mul(ch, cl, tab[:, 2], tab[:, 3])
+        d = _dd_mul(sh, sl, tab[:, 0], tab[:, 1])
+        (ch, cl), (sh, sl) = _dd_add(a[0], a[1], -b[0], -b[1]), _dd_add(c[0], c[1], d[0], d[1])
+    cos, sin = ch.copy(), sh.copy()
+    for i in np.flatnonzero(~(_decided(ch, cl) & _decided(sh, sl))).tolist():
+        cos[i], sin[i] = cos_sin(int(v[i]), bits)
+    return cos, sin
+
+
+def quantised_atan2_many(y, x, b):
+    """`quantised_atan2(y, x, b)` for arrays of doubles, equal to it element by element.
+
+    In doubles, -atan2 2^b / (4 pi) is within about 2^(b - 52) of the exact value (atan2 within some
+    ulps, and two roundings), and `quantised_atan2` at 80 bits within 2^(b - 75). Where the fraction is
+    within 2^(b - 40) of one half, or y or x is 0 (so signed zeros never matter), the definition is called.
+    """
+    y, x = np.asarray(y, dtype=float), np.asarray(x, dtype=float)
+    q = -np.arctan2(y, x) * (1 << b) / (4 * math.pi)
+    near = np.abs(q - np.floor(q) - 0.5) < 2.0 ** (b - 40)
+    out = np.floor(q + 0.5).astype(np.int64) % (1 << b)
+    for i in np.flatnonzero(near | (y == 0) | (x == 0)).tolist():
+        out.flat[i] = quantised_atan2(float(y.flat[i]), float(x.flat[i]), b)
+    return out
+
+
+def bases_many(values, n, bits, T):
+    """`basis` for T bases at once, as a (T, n, n) array equal to it element by element.
+
+    The same IEEE operations in the same order on each element: c a - s b and s a + c b, one rounding each.
+    """
+    m = n * (n - 1) // 2
+    v = np.asarray(values, dtype=np.int64).reshape(T, m)
+    cos, sin = cos_sin_many(v.ravel(), bits)
+    cos, sin = cos.reshape(T, m), sin.reshape(T, m)
+    W = np.broadcast_to(np.eye(n), (T, n, n)).copy()
+    for i, (p, r) in reversed(list(enumerate(givens_planes(n)))):
+        c, s = cos[:, i, None], sin[:, i, None]
+        a, b_ = W[:, p].copy(), W[:, r].copy()
+        W[:, p] = c * a - s * b_
+        W[:, r] = s * a + c * b_
+    return W
+
+
+def column_angles_many(W, b):
+    """`column_angles` of every column of every basis in W (T, n, n): an integer array (T, n columns, n - 1)."""
+    U = np.array(W, dtype=float)
+    T, n, _ = U.shape
+    out = np.empty((T, n, n - 1), dtype=np.int64)
+    for j, r in enumerate(range(n - 1, 0, -1)):
+        y, x = U[:, r, :], U[:, r - 1, :]
+        out[:, :, j] = quantised_atan2_many(y, x, b)
+        U[:, r - 1, :] = np.sqrt(y * y + x * x)
+        U[:, r, :] = 0.0
+    return out
 
 
 def basis(values, n, bits):
@@ -168,12 +320,33 @@ def unary_iteration(index, work, n_items, leaf, forward=True):
         yield ("X", top)
 
 
-def select_swap(hi, lo, words, work, tmp, data, w, kept, forward):
-    """Select-swap (Low, Kliuchnikov and Schaeffer, arXiv:1812.00954) without measurement, or its inverse."""
+def packed_table(data, w):
+    """The words of a table as bytes, most significant bit first: an (items, ceil(w / 8)) uint8 array."""
+    L = -(-w // 8)
+    return np.frombuffer(b"".join(int(x).to_bytes(L, "big") for x in data), dtype=np.uint8).reshape(len(data), L)
+
+
+def table_bits(packed, w, rows):
+    """The bits of the given rows, bit i of a row being the word's bit w - 1 - i: a (len(rows), w) uint8 array."""
+    return np.unpackbits(packed[rows], axis=1)[:, 8 * packed.shape[1] - w:]
+
+
+def select_swap(hi, lo, words, work, tmp, data, w, kept, forward, packed=None):
+    """Select-swap (Low, Kliuchnikov and Schaeffer, arXiv:1812.00954) without measurement, or its inverse.
+
+    With `packed` (the table of `packed_table`), each leaf's CNOTs come as one ("FANOUT", control, targets)
+    in the same order, which `expand_fanouts` turns back into the CNOTs.
+    """
     B = len(words)
     blocks = -(-len(data) // B)
+    if packed is not None:
+        grid = np.array(words, dtype=np.int64)
 
     def leaf(c, j):
+        if packed is not None:
+            rows = np.arange(j * B, min(len(data), (j + 1) * B))
+            got = grid[:len(rows)][table_bits(packed, w, rows).astype(bool)]
+            return [("FANOUT", c, got)] if len(got) else []
         return [("CNOT", c, words[r][i]) for r in range(B) if j * B + r < len(data)
                 for i in range(w) if data[j * B + r] >> (w - 1 - i) & 1]
 
@@ -199,11 +372,51 @@ def select_swap(hi, lo, words, work, tmp, data, w, kept, forward):
         yield from unary_iteration(hi, work, blocks, leaf, False)
 
 
-class Builder:
-    """Qubits and operations. sink(op) receives every operation in order."""
+def expand_fanouts(ops):
+    """The operations with each ("FANOUT", c, targets) written out as its CNOTs, in order."""
+    for op in ops:
+        if op[0] == "FANOUT":
+            yield from (("CNOT", op[1], t) for t in op[2].tolist())
+        else:
+            yield op
 
-    def __init__(self, sink):
-        self.n, self.free, self.sink, self.held = 0, [], sink, {}
+
+class Lookup:
+    """One lookup, or its erasure, as a single item of the built circuit: `ops` yields its operations.
+
+    kind "unary": unary iteration over `index` that XORs data[j] into `words[0]` (s = 0); the erasure is the
+    same circuit again. kind "swap": select-swap with 2^s words of w bits, `forward` or its exact inverse.
+    The item is what the staged check (`verify/be_staged.py`) proves and applies; `ops(fanouts=False)` is the
+    plain gate list, exactly as built before items existed.
+    """
+    __slots__ = ("kind", "index", "words", "kept", "work", "tmp", "data", "w", "s", "forward", "packed")
+
+    def __init__(self, kind, index, words, kept, work, tmp, data, w, s, forward, packed):
+        self.kind, self.index, self.words, self.kept, self.work, self.tmp = kind, tuple(index), words, kept, work, tmp
+        self.data, self.w, self.s, self.forward, self.packed = data, w, s, forward, packed
+
+    def ops(self, fanouts=True):
+        k, w, data = len(self.index), self.w, self.data
+        if self.kind == "swap":
+            gen = select_swap(self.index[:k - self.s], self.index[k - self.s:], self.words, self.work, self.tmp,
+                              data, w, self.kept, self.forward, self.packed)
+        else:
+            out = np.array(self.words[0], dtype=np.int64)
+
+            def leaf(c, j):
+                got = out[table_bits(self.packed, w, [j])[0].astype(bool)]
+                return [("FANOUT", c, got)] if len(got) else []
+            gen = unary_iteration(self.index, self.work, len(data), leaf)
+        return gen if fanouts else expand_fanouts(gen)
+
+
+class Builder:
+    """Qubits and operations. sink(op) receives every operation in order; with items=True, a lookup arrives
+    as one ("LOOKUP", Lookup) item instead of its operations."""
+
+    def __init__(self, sink, items=False):
+        self.n, self.free, self.sink, self.held, self.items = 0, [], sink, {}, items
+        self.tables = {}  # id of a data list: (the list, its packed table)
 
     def take(self, m):
         got = [self.free.pop() for _ in range(min(m, len(self.free)))]
@@ -218,6 +431,18 @@ class Builder:
         for op in ops:
             self.sink(op)
 
+    def packed(self, data, w):
+        got = self.tables.get(id(data))
+        if got is None or got[0] is not data:
+            got = self.tables[id(data)] = (data, packed_table(data, w))
+        return got[1]
+
+    def emit(self, item):
+        if self.items:
+            self.sink(("LOOKUP", item))
+        else:
+            self.add(item.ops(fanouts=False))
+
     def lookup(self, index, data, w, layout):
         """|j>|0> -> |j>|data[j]>, by unary iteration (s = 0) or select-swap with blocks of 2^s words."""
         k = len(index)
@@ -227,13 +452,12 @@ class Builder:
             words = [self.take(w) for _ in range(1 << s)]
             kept = self.take(w * ((1 << s) - 1)) if swap == "kept" else None
             work, tmp = self.take(max(k - s - 1, 0)), (self.take(1)[0] if kept is None else None)
-            self.add(select_swap(index[:k - s], index[k - s:], words, work, tmp, data, w, kept, True))
+            self.emit(Lookup("swap", index, words, kept, work, tmp, data, w, s, True, self.packed(data, w)))
             self.give(work + ([tmp] if tmp is not None else []))
             self.held[tuple(words[0])] = (s, words, kept)
             return words[0]
         out, work = self.take(w), self.take(k - 1)
-        self.add(unary_iteration(index, work, len(data), lambda c, j: [
-            ("CNOT", c, out[i]) for i in range(w) if data[j] >> (w - 1 - i) & 1]))
+        self.emit(Lookup("unary", index, [out], None, work, None, data, w, 0, True, self.packed(data, w)))
         self.give(work)
         return out
 
@@ -242,12 +466,11 @@ class Builder:
         if tuple(out) in self.held:  # select-swap: its exact inverse, junk and all
             s, words, kept = self.held.pop(tuple(out))
             work, tmp = self.take(max(k - s - 1, 0)), (self.take(1)[0] if kept is None else None)
-            self.add(select_swap(index[:k - s], index[k - s:], words, work, tmp, data, w, kept, False))
+            self.emit(Lookup("swap", index, words, kept, work, tmp, data, w, s, False, self.packed(data, w)))
             self.give(work + ([tmp] if tmp is not None else []) + [q for word in words for q in word] + (kept or []))
             return
         work = self.take(k - 1)  # unary iteration again clears its output
-        self.add(unary_iteration(index, work, len(data), lambda c, j: [
-            ("CNOT", c, out[i]) for i in range(w) if data[j] >> (w - 1 - i) & 1]))
+        self.emit(Lookup("unary", index, [list(out)], None, work, None, data, w, 0, True, self.packed(data, w)))
         self.give(work + out)
 
 
@@ -433,8 +656,8 @@ def dumps(task_id, declaration, layout, data):
     return "\n".join(out) + "\n"
 
 
-def derived_angles(layout, data):
-    """The angle word of every (t, k) for k < n: n - 1 integers at angle_bits, from the declared bases."""
+def derived_angles_reference(layout, data):
+    """The angle word of every (t, k) for k < n, by the definitions one number at a time (for the tests)."""
     n, T, c, b = layout["orbitals"], layout["bases"], layout["basis_bits"], layout["angle_bits"]
     m = n * (n - 1) // 2
     out = []
@@ -444,10 +667,27 @@ def derived_angles(layout, data):
     return out
 
 
-def build(layout, data, sink, angles=None):
+def derived_angles(layout, data, chunk=128):
+    """The angle word of every (t, k) for k < n: n - 1 integers at angle_bits, from the declared bases.
+
+    The same integers as `derived_angles_reference`, computed `chunk` bases at a time by the vectorised
+    functions above.
+    """
+    n, T, c, b = layout["orbitals"], layout["bases"], layout["basis_bits"], layout["angle_bits"]
+    m = n * (n - 1) // 2
+    out = []
+    for t0 in range(0, T, chunk):
+        t1 = min(T, t0 + chunk)
+        W = bases_many(data["basis"][t0 * m:t1 * m], n, c, t1 - t0)
+        out += column_angles_many(W, b).tolist()
+    return out
+
+
+def build(layout, data, sink, angles=None, items=False):
     """Emits the circuit of `reflected-df-one-orbital-1` to sink(op). Returns its roles: n, block, system, pg.
 
-    `angles`, if given, are those of `derived_angles` (computed once by the caller).
+    `angles`, if given, are those of `derived_angles` (computed once by the caller). items=True emits each
+    lookup as one ("LOOKUP", Lookup) item (see `Builder`).
     """
     n, T = layout["orbitals"], layout["bases"]
     mu_out, mu_in, b = layout["outer_coin_bits"], layout["inner_coin_bits"], layout["angle_bits"]
@@ -457,7 +697,7 @@ def build(layout, data, sink, angles=None):
     if angles is None:
         angles = derived_angles(layout, data)
     planes = [r - 1 for r in range(n - 1, 0, -1)]  # those of `column_angles`, the same for every label
-    B = Builder(sink)
+    B = Builder(sink, items)
     oi, oc = B.take(kt), B.take(mu_out)
     ii, ic = B.take(ki), B.take(mu_in)
     system = B.take(N)
