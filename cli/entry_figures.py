@@ -34,8 +34,13 @@ def structural_entry(d, suite, tasks_by_id):
 def _task_entry(d, suite, tasks_by_id):
     sid = d.name
     raw_env = verify._read_regular(d / verify.ENVELOPE_FILE, verify.MAX_ENVELOPE_BYTES, verify.ENVELOPE_FILE)
-    raw = verify._read_regular(d / verify.CIRCUIT_FILE, verify.MAX_RECIPE_BYTES, verify.CIRCUIT_FILE)
-    if isinstance(raw_env, str) or isinstance(raw, str):
+    if isinstance(raw_env, str):
+        return None
+    try:  # circuit.txt, or the artifact the envelope gives by hash, from the data release
+        raw = verify.read_entry_circuit(d, raw_env)
+    except verify.blobs.BlobError:
+        return None
+    if isinstance(raw, str):
         return None
     artifact = verify.sha256_bytes(raw)
     try:
@@ -61,12 +66,48 @@ def _task_entry(d, suite, tasks_by_id):
 
 def _block_entry(d, task, artifact, suite):
     """A block-encoding entry's figures. They come out of the check itself (alpha x T needs the alpha it proves), so
-    the entry is verified in full: seconds on a hydrogen chain, and the result is kept like any other."""
+    the entry is verified in full: seconds on a hydrogen chain, and the result is kept like any other.
+
+    An entry of a heavy task (FeMoco, whose check takes minutes and gigabytes) is counted instead, short of the check
+    as the other tasks' entries are short of the error simulation: its recipe is built and its gates counted by the
+    verifier's own rule (`be_staged.Feed`), with the alpha it declares."""
+    if task["id"] in verify.heavy_task_ids(suite):
+        return _counted_block_entry(d, task, artifact, suite)
     receipt = verify.verify_submission_dir(d)
     if not receipt.get("passed"):
         return None
     return {"submission_id": d.name, "task_id": task["id"], "baseline": d.name in suite["baselines"], "passed": True,
             "artifact_sha256": artifact, "resources": receipt["resources"]}
+
+
+def _counted_block_entry(d, task, artifact, suite):
+    import be_recipe
+    import be_staged
+    import block_encoding
+    raw = verify.read_entry_circuit(d, verify._read_regular(d / verify.ENVELOPE_FILE, verify.MAX_ENVELOPE_BYTES,
+                                                            verify.ENVELOPE_FILE))
+    text = raw.decode("ascii")
+    if not text.startswith(be_recipe.MAGIC + "\n"):
+        receipt = verify.verify_submission_dir(d)  # a gate list: at most the grammar's lines, so a check is quick
+        return {"submission_id": d.name, "task_id": task["id"], "baseline": d.name in suite["baselines"],
+                "passed": True, "artifact_sha256": artifact, "resources": receipt["resources"]} if receipt.get(
+                    "passed") else None
+    try:
+        recipe = be_recipe.parse(text)
+        layout, data = be_recipe.read_data(recipe, task["system_qubits"])
+        items = []
+        roles = be_recipe.build(layout, data, items.append, items=True)
+        feed = be_staged.Feed(roles["pg"], roles["n"], [], task.get("max_operations"))
+        for op in items:
+            for o in (op[1].ops() if op[0] == "LOOKUP" else [op]):
+                feed.op(o)
+    except (ValueError, block_encoding.Refused):
+        return None
+    fig, alpha = feed.result(roles["n"]), recipe["declaration"]["alpha"]
+    return {"submission_id": d.name, "task_id": task["id"], "baseline": d.name in suite["baselines"], "passed": True,
+            "artifact_sha256": artifact,
+            "resources": {**fig, "alpha": alpha, "alpha_x_t": alpha * fig["t_per_use"],
+                          "qpe_uses": block_encoding.qpe_uses(alpha, task)}}
 
 
 def declared_target(d):
@@ -75,6 +116,8 @@ def declared_target(d):
     if isinstance(raw_env, bytes) and verify.is_family_envelope(raw_env):
         family = verify.parse_strict_json(raw_env).get("family_id")
         return family if isinstance(family, str) else None
+    if isinstance(raw_env, bytes) and verify.layout.blob_artifact(raw_env) is not None:
+        return verify.entry_task_id(d)  # its artifact is given by hash: the envelope names the task
     raw = verify._read_regular(d / verify.CIRCUIT_FILE, verify.MAX_RECIPE_BYTES, verify.CIRCUIT_FILE)
     lines = raw.split(b"\n", 2) if isinstance(raw, bytes) else []
     if len(lines) < 3 or not lines[1].startswith(b"task "):
