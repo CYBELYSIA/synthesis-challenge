@@ -99,7 +99,7 @@ def entry(sid, t, d, a, passed=True):
 
 def test_suite_matches_adr_0009():
     assert SUITE["epsilon"] == 1e-3
-    assert set(SUITE["tracks"]) == {"molecular-evolution", "lattice-evolution", "block-encoding"}
+    assert set(SUITE["tracks"]) == {"molecular-evolution", "lattice-evolution", "block-encoding", "arithmetic"}
     by_track, first = {}, [t for t in SIMULATED if t["suite_version"] == "0.1.0"]
     for t in first:
         by_track.setdefault(t["track"], []).append(t)

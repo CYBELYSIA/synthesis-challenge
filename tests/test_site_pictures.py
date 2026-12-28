@@ -18,7 +18,7 @@ import verify
 SUITE = verify.load_suite()
 ALL_TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
 # The evolution tasks; the block-encoding track (issue 381) is drawn by its own drawer, tested at the end.
-TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] != "block-encoding"}
+TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] not in ("block-encoding", "arithmetic")}
 BLOCK = {i: t for i, t in ALL_TASKS.items() if t["track"] == "block-encoding"}
 FAMILIES = {f["id"]: verify.load_family(SUITE, f["id"]) for f in SUITE["families"]}
 LIH = "molecular-evolution.lih-8q-controlled-t0.63-eps1e-3"
