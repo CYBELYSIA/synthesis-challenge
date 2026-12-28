@@ -10,7 +10,7 @@ Every task and family member asks for e^{−iHt}, or its controlled version with
 
 ## Single tasks (v0.1 to v0.7)
 
-The time of each task up to 10 qubits follows the spectral rule, t = π / (λ_max − λ_min), rounded to two significant figures. The tasks at 36 and 100 qubits are checked by a bound. The two chains use the time of their size family instead, the Ising lattice and the 6 × 6 Heisenberg lattice that of the Heisenberg chain, the two Hubbard lattices that of the Hubbard chain, the Heisenberg ring the t = n of Childs et al., the mixed-field Ising chain the t = n / 2 of Sun et al., and the Schwinger model the spectral rule on its own 10-qubit member.
+The time of each task up to 10 qubits follows the spectral rule, t = π / (λ_max − λ_min), rounded to two significant figures. The tasks at 36 and 100 qubits are checked by a bound. The two chains use the time of their size family instead, the Ising lattice and the 6 × 6 Heisenberg lattice that of the Heisenberg chain, the two Hubbard lattices that of the Hubbard chain, the Heisenberg ring the t = n of Childs et al., the mixed-field Ising chain the t = n / 2 of Sun et al., and the Schwinger model the spectral rule on its own 10-qubit member. The lattice φ⁴ chain uses a fixed time, nine times its spectral rule's 0.009, so that second-order formulas take 12 steps rather than one.
 
 | Task | Role | Target qubits | Ancilla cap | t | Description |
 | --- | --- | ---: | ---: | ---: | --- |

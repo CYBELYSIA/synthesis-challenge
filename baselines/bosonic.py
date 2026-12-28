@@ -28,6 +28,8 @@ SITES = 2
 NQ = 4
 VARIANT = "split-operator"
 TAGS = ["trotter-product", "phase-gadget-optimization", "rotation-merging"]
+# The digitization (Hariprakash et al.) and the symmetric Fourier transform (Klco and Savage) the circuit uses.
+REFERENCES = ["arXiv:2312.11637", "arXiv:1808.10378"]
 NAME = "second-order split-operator (QFT + merged diagonal phases) + gridsynth (Ross-Selinger)"
 
 
@@ -228,7 +230,11 @@ def write_baseline(task_id, source_revision, *, out=b.SUBMISSIONS):
         "provenance": {
             "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
             "source_revision": source_revision,
+            "references": REFERENCES,
         },
+        # Only the steps and one rotation precision are tuned on this task's error; the split into the field
+        # potential and the Fourier-transformed kinetic term follows from the form of the Hamiltonian.
+        "training_regime": "general",
     }
     d = out / sid
     d.mkdir(parents=True, exist_ok=True)

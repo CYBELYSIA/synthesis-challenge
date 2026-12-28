@@ -36,6 +36,11 @@
  },
  "provenance": {
   "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
-  "source_revision": "07288b0ebfe27109871b594fd63a72d606c153cb"
- }
+  "source_revision": "07288b0ebfe27109871b594fd63a72d606c153cb",
+  "references": [
+   "arXiv:2312.11637",
+   "arXiv:1808.10378"
+  ]
+ },
+ "training_regime": "general"
 }
