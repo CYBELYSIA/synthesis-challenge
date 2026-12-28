@@ -269,6 +269,9 @@ pre.cite{{white-space:pre-wrap;overflow-wrap:anywhere}}
  background:#fff8c5;color:{DARK};border:1px dashed #b59f00}}
 table.board tr.open td{{color:#555}}
 .taskcard p.target{{font-size:12.5px;margin:8px 0 0;color:#333}}
+/* Who leads a task on its first ranked axis: handles can be long, so they wrap anywhere. */
+.leader{{overflow-wrap:anywhere}}
+.taskcard p.leader{{font-size:13.5px;margin:6px 0 0;font-weight:600;color:{DARK}}}
 .trackid{{margin:-12px 0 4px;font-size:12px}}
 .trackid code{{background:none;padding:0;color:#666}}
 /* Task and entry pages open on their figures: one cell per ranked axis. */
