@@ -1238,10 +1238,28 @@
    "heavy_check": true,
    "caps_status": "measured by calibrate_caps.py --heavy only on the pinned ubuntu-24.04 runner (image 20261129.29.1), calibrate-caps run 52308733948, the slowest of its six heavy runs: 1.45 us per operation on the task's baseline (which checked in 396 s) and 93.2 us per walked gate at the label-bit cap of 21, so the operation cap of 400,000,000 takes about 580.6 s against the heavy budget of 2400 s; the cap that fits with 20% to spare is 1,322,655,826. The cap is kept at 400,000,000 for memory: a check takes 6.7 GB at 273 million operations, and a heavy entry is checked alone on a 16 GB runner",
    "suite_version": "0.16.0"
+  },
+  {
+   "id": "lattice-evolution.phi4-2x4-8q-uncontrolled-t0.081-eps1e-3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "model": "phi4_2x4",
+   "system_qubits": 8,
+   "controlled": false,
+   "max_ancillas": 4,
+   "max_gates": 400000,
+   "max_dense_ops": 3990,
+   "caps_status": "dense-op cap measured on this task by the rule of CONTRIBUTING.md: calibrate-caps run 52369602219 on the pinned ubuntu-24.04 runner (image 20261129.29.1), six runs, with the 400000-gate cap; in the slowest run 3,999 dense ops fit 60 s with 4 ancillas, rounded down to 3,990. The largest committed entry, baseline-phi4-2x4-8q-commuting-groups, uses 2,142. The draft cap of 4,610, taken from hubbard-2x2-8q, took 68.4 s in that run",
+   "t": 0.081,
+   "time_rule": "fixed",
+   "time_reason": "nine times the spectral rule's time (0.009), so second-order formulas take 12 steps rather than one",
+   "description": "Lattice scalar phi^4 theory on an open chain of 2 sites, 4 qubits per site (8 qubits, m = 1, lambda = 1, binary field encoding of Hariprakash et al., arXiv:2312.11637 Eqs. 121-128, with Klco and Savage's symmetric Fourier transform). Uncontrolled e^{-iHt} at t = 0.081 (9x the spectral rule's time).",
+   "scenario": "A bosonic scalar field theory on two spatial sites of 16 field levels each, testing split-operator QFT steps, diagonal phase merging, paired rotations, and ancilla-assisted phase synthesis against Pauli-term product formulas. At the spectral rule's time (0.009) one step suffices; t = 0.081 (nine times longer) puts second-order formulas at 12 steps while keeping the split-operator frontier under a quarter of the gate cap. Four ancillas are kept open for arithmetic and adder-based phase synthesis.",
+   "suite_version": "0.16.0"
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "1a543d673b5f57dbb73012ec9f7ba6d29bba1f8c1f6a0e402b94d5af3eb66e4f",
+ "tasks_manifest_sha256": "77edbae7870a390b491c89d8cb49341d137f8659370bea0770c21720b28553c4",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1303,6 +1321,8 @@
   "baseline-n2-stretched-10q-layered-1-ancilla",
   "baseline-n2-stretched-10q-layered-pairs",
   "baseline-n2-stretched-10q-layered-pairs-1-ancilla",
+  "baseline-phi4-2x4-8q-commuting-groups",
+  "baseline-phi4-2x4-8q-split-operator",
   "baseline-schwinger-truncated-100q-bm4-certified",
   "baseline-schwinger-truncated-100q-bm4-certified-mixed",
   "baseline-schwinger-truncated-100q-suzuki4-certified",

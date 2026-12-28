@@ -1157,6 +1157,12 @@ def test_baseline_submissions_verify_and_fit_their_caps(baseline_receipts):
             assert d.name == driven.baseline_id(task, order)
             assert r["error"]["achieved_error"] <= baselines.MAX_ERROR_OVER_EPSILON * task["epsilon"], d.name
             continue
+        if rec.get("script") == "baselines/bosonic.py":  # the split-operator baseline, which names its own
+            import bosonic
+            assert rec["variant"] == bosonic.VARIANT and d.name == f"baseline-{bosonic.re_slug(task['id'])}-{bosonic.VARIANT}"
+            assert rec["max_error_over_epsilon"] == baselines.MAX_ERROR_OVER_EPSILON
+            assert r["error"]["achieved_error"] <= baselines.MAX_ERROR_OVER_EPSILON * task["epsilon"], d.name
+            continue
         assert d.name == (baselines.baseline_id(task["id"], rec["variant"]) if "variant" in rec else
                           baselines.layered_baseline_id(task, rec["grouping"], rec["ancillas"]))
         assert env["recipe"]["max_error_over_epsilon"] == baselines.MAX_ERROR_OVER_EPSILON
@@ -1425,6 +1431,9 @@ def test_every_task_time_follows_the_spectral_rule():
         task, _ = verify.load_task(t["id"])
         H = hamiltonian_matrix(task["system_qubits"], [(p, c) for p, c in task["terms"]])
         ev = np.linalg.eigvalsh(H)
+        if task.get("time_rule") == "fixed":  # a fixed time, which the task file gives its reason for
+            assert task["time_reason"] and task["t"] != build_suite.spectral_rule_time(ev), t["id"]
+            continue
         assert task["t"] == build_suite.spectral_rule_time(ev) == float(f"{np.pi / (ev[-1] - ev[0]):.2g}")
         assert 2.9 < task["spectral_spread_t"] < 3.4  # the eigenphases span about half the circle
 

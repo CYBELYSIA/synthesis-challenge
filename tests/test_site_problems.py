@@ -50,7 +50,8 @@ def test_the_rules_page_says_which_tasks_follow_the_spectral_rule(board):
     # 0.2.0 added the families' models, and no task checked by a bound has a spectrum to follow the rule with
     assert ruled == {t["id"] for t in SUITE["tasks"] if t["suite_version"] != "0.2.0" and t.get("check") != "bound"
                      and t["track"] != "block-encoding"  # a block encoding has no time
-                     and t["model"] not in site_problems.DRIVEN_MODEL_NAME}
+                     and t["model"] not in site_problems.DRIVEN_MODEL_NAME
+                     and t["model"] not in site_problems.FIXED_TIME_MODEL_NAME}
     assert all(site_problems.follows_spectral_rule(t) is None for t in BOUND)
     text = site_pages.rules_page(board).split("<h2>Evolution times</h2>")[1].split("<h2")[0]
     assert f"{len(ruled)} of the {len(TASKS)} single evolution tasks" in text and "families do not follow" in text
@@ -60,6 +61,8 @@ def test_the_rules_page_says_which_tasks_follow_the_spectral_rule(board):
         assert f"t = {task['t']} for the {site_problems.BOUND_MODEL_NAME[task['model']]}" in text
     for task in DRIVEN:
         assert f"t = {task['t']} for the {site_problems.DRIVEN_MODEL_NAME[task['model']]}" in text
+    for task in [t for t in TASKS.values() if t.get("time_rule") == "fixed"]:
+        assert f"t = {task['t']} for the {site_problems.FIXED_TIME_MODEL_NAME[task['model']]}" in text
 
 
 def test_the_rules_page_covers_the_tasks_checked_by_a_bound(board):
