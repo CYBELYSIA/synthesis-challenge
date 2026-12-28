@@ -20,7 +20,7 @@ from datetime import datetime
 
 from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, scatter_svg, size_chart_svg
 from site_data import BADGE_INFO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, layout, \
-    leading_sizes, source_status
+    leading_sizes, source_status, verify
 from site_block import axis_name
 import site_render
 from site_ledger import changes, figure_lines, ledger_records
@@ -2325,6 +2325,119 @@ def fieldnote_page(board, fn):
     return "\n".join(P)
 
 
+def _concentration(counts):
+    """Total count, top-1 share and Herfindahl-Hirschman index (sum of squared shares) for a {key: count} mapping."""
+    total = sum(counts.values())
+    if not total:
+        return {"counts": {}, "total": 0, "top1_share": None, "hhi": None}
+    shares = [n / total for n in counts.values()]
+    return {
+        "counts": dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "total": total,
+        "top1_share": round(max(shares), 4),
+        "hhi": round(sum(s * s for s in shares), 4),
+    }
+
+
+def board_health(board):
+    """Unranked self-audit metrics of board diversity and coverage (issue 394)."""
+    subs = [e for e in board["entries"].values() if not e["baseline"]]
+    people = board.get("contributors") or []
+    entry_authors = [p for p in people if p.get("entries")]
+    # Display each handle using the casing recorded first in board["contributors"].
+    canonical = {p["handle"].lower(): p["handle"] for p in people}
+    author_counts = {}
+    tag_counts = {}
+    regime_split = {"general": 0, "instance_specific": 0, "unspecified": 0}
+    non_baseline_tasks = set()
+    non_baseline_families = set()
+
+    for e in subs:
+        env = e.get("envelope") or {}
+        if e.get("task_id"):
+            non_baseline_tasks.add(e["task_id"])
+        if e.get("family_id"):
+            non_baseline_families.add(e["family_id"])
+        seen_authors = set()
+        raw_authors = env.get("authors")
+        for a in raw_authors if isinstance(raw_authors, list) else []:
+            if isinstance(a, str):
+                s = a.strip()
+                if s and verify.AUTHOR_RE.fullmatch(s):
+                    key = s.lower()
+                    if key not in seen_authors:
+                        seen_authors.add(key)
+                        label = canonical.get(key, s)
+                        author_counts[label] = author_counts.get(label, 0) + 1
+        seen_tags = set()
+        for t in _entry_tags(e):
+            if t not in seen_tags:
+                seen_tags.add(t)
+                tag_counts[t] = tag_counts.get(t, 0) + 1
+        regime = env.get("training_regime")
+        if regime in ("general", "instance_specific"):
+            regime_split[regime] += 1
+        else:
+            regime_split["unspecified"] += 1
+
+    return {
+        "contributors": {"entries": len(entry_authors), "all": len(people)},
+        "contributor_concentration": _concentration(author_counts),
+        "method_tag_concentration": _concentration(tag_counts),
+        "regime_split": regime_split,
+        "tasks_without_non_baseline": sorted(tid for tid in board["tasks"] if tid not in non_baseline_tasks),
+        "families_without_non_baseline": sorted(fid for fid in board["families"] if fid not in non_baseline_families),
+    }
+
+
+def _board_health_html(board):
+    """A small, unranked board-health summary for contributors.html (issue 394)."""
+    h = board_health(board)
+    c = h["contributors"]
+    cc = h["contributor_concentration"]
+    tc = h["method_tag_concentration"]
+    rs = h["regime_split"]
+    rows = [
+        f"<dt>Contributors</dt><dd>{c['entries']} in entries &middot; {c['all']} overall "
+        "(entries, write-ups, fieldnotes)</dd>"
+    ]
+    if cc["total"]:
+        top_author, top_n = next(iter(cc["counts"].items()))
+        rows.append(
+            f"<dt>Author concentration</dt><dd>top-1: {authors_html([top_author])} "
+            f"({top_n}/{cc['total']}, {cc['top1_share'] * 100:.1f}%) &middot; "
+            f"HHI {cc['hhi']:.4f} <span class=hint>over non-baseline entries</span></dd>"
+        )
+    else:
+        rows.append("<dt>Author concentration</dt><dd>none yet</dd>")
+    if tc["total"]:
+        top_tag, top_tn = next(iter(tc["counts"].items()))
+        rows.append(
+            f"<dt>Method-tag concentration</dt><dd>top-1: <code>{esc(top_tag)}</code> "
+            f"({top_tn}/{tc['total']}, {tc['top1_share'] * 100:.1f}%) &middot; "
+            f"HHI {tc['hhi']:.4f} <span class=hint>over non-baseline entries</span></dd>"
+        )
+    else:
+        rows.append("<dt>Method-tag concentration</dt><dd>none yet</dd>")
+    regime_parts = [f"{rs['general']} general", f"{rs['instance_specific']} instance_specific"]
+    if rs["unspecified"]:
+        regime_parts.append(f"{rs['unspecified']} unspecified")
+    rows.append(
+        f"<dt>Training regime</dt><dd>{' &middot; '.join(regime_parts)} "
+        "<span class=hint>non-baseline entries</span></dd>"
+    )
+    t_only = h["tasks_without_non_baseline"]
+    f_only = h["families_without_non_baseline"]
+    gap_parts = [f"{len(t_only)}/{len(board['tasks'])} tasks"]
+    if board["families"]:
+        gap_parts.append(f"{len(f_only)}/{len(board['families'])} families")
+    rows.append(f"<dt>Baselines only</dt><dd>{' &middot; '.join(gap_parts)}</dd>")
+    return ("<section class=contributor id=board-health><h2>Board health</h2>"
+            "<p class=fnmeta>Self-audit figures, never ranked. Exported in "
+            "<a href='stats.json'>stats.json</a>.</p>"
+            f"<dl class=facts>{''.join(rows)}</dl></section>")
+
+
 def contributors_page(board):
     """Everyone the board credits, in alphabetical order of handle, with what credits them. Nothing here is ranked."""
     P = _shell("Contributors", "contributors.html", "Everyone credited by an entry, a write-up or a fieldnote.",
@@ -2336,6 +2449,7 @@ def contributors_page(board):
              "credits the authors of its entry, the only people who may add one, and a fieldnote credits its "
              "<code>author:</code> line. <b>Builds on</b> links and <b>first with a tag</b> marks are on the entry "
              f"pages. See <a href='{REPO}/SUBMIT.md'>SUBMIT.md</a> for how to contribute.</p>")
+    P.append(_board_health_html(board))
     titles = {fn["slug"]: fn["meta"].get("title") or fn["slug"] for fn in board.get("fieldnotes") or []}
     entries = board["entries"]
     for p in people:

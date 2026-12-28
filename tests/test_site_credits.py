@@ -8,6 +8,8 @@ import pytest
 
 import build
 import site_data
+import site_exports
+import site_pages
 import verify
 from test_site import add, no_baselines, smoke_circuit  # noqa: F401  smoke_circuit is a fixture
 
@@ -200,3 +202,105 @@ def test_credit_on_the_built_board(tmp_path, smoke_circuit, monkeypatch):  # noq
     assert [p["handle"] for p in data["contributors"]] == ["@Alice", "@bob", "@carol", "@dave"]
     csv_rows = {r["submission_id"]: r for r in csv.DictReader(io.StringIO((out / "leaderboard.csv").read_text()))}
     assert csv_rows["alpha-entry"]["built_on_by"] == "beta-entry"
+
+    stats = json.loads((out / "stats.json").read_text())
+    assert stats["contributors"] == {"entries": 3, "all": 4}
+    assert stats["contributor_concentration"] == {
+        "counts": {"@Alice": 2, "@bob": 1, "@carol": 1},
+        "total": 4,
+        "top1_share": 0.5,
+        "hhi": 0.375,
+    }
+    assert "method_tag_concentration" in stats
+    assert "regime_split" in stats
+    assert "tasks_without_non_baseline" in stats
+    assert "id=board-health" in page and "<h2>Board health</h2>" in page
+
+
+def test_board_health_arithmetic():
+    def sub(sid, *, task="t1", family=None, authors=("@Alice",), tags=(), regime=None, baseline=False):
+        env = {"authors": list(authors), "method": {"name": "m", "tags": list(tags)}}
+        if regime is not None:
+            env["training_regime"] = regime
+        return {
+            "id": sid,
+            "baseline": baseline,
+            "task_id": task,
+            "family_id": family,
+            "level": "valid",
+            "receipt": {"passed": True},
+            "envelope": env,
+        }
+
+    entries = board_of(
+        sub("base-t2", task="t2", authors=("@Maint",), tags=("trotter",), baseline=True),
+        sub("base-f1", task=None, family="f1", authors=("@Maint",), tags=("trotter",), baseline=True),
+        sub("e1", task="t1", authors=("@Alice", "@alice", "bad handle"), tags=("search", "search", "peephole"),
+            regime="instance_specific"),
+        sub("e2", task="t1", authors=("@alice", "@bob"), tags=("search",), regime="instance_specific"),
+        sub("e3", task="t1", authors=("@alice",), tags=("commuting",), regime="general"),
+        sub("e4", task="t1", authors=("@carol",), tags=()),
+    )
+    board = {
+        "suite": {"version": "0.1", "status": "draft"},
+        "tasks": {"t1": {}, "t2": {}},
+        "families": {"f1": {}, "f2": {}},
+        "entries": entries,
+        "contributors": [
+            {"handle": "@Alice", "entries": ["e1", "e2", "e3"], "notes": [], "fieldnotes": []},
+            {"handle": "@bob", "entries": ["e2"], "notes": [], "fieldnotes": []},
+            {"handle": "@carol", "entries": ["e4"], "notes": [], "fieldnotes": []},
+            {"handle": "@dave", "entries": [], "notes": [], "fieldnotes": ["note-1"]},
+            {"handle": "@Maint", "entries": ["base-t2", "base-f1"], "notes": [], "fieldnotes": []},
+        ],
+        "data_release": {"assets": 0, "bytes": 0},
+    }
+    health = site_pages.board_health(board)
+    assert health["contributors"] == {"entries": 4, "all": 5}
+    # Author counts over non-baseline entries only: @Alice 3, @bob 1, @carol 1 (total 5).
+    # HHI = (3/5)^2 + (1/5)^2 + (1/5)^2 = 0.36 + 0.04 + 0.04 = 0.44.
+    assert health["contributor_concentration"] == {
+        "counts": {"@Alice": 3, "@bob": 1, "@carol": 1},
+        "total": 5,
+        "top1_share": 0.6,
+        "hhi": 0.44,
+    }
+    # Tag counts over non-baseline entries (deduplicated per entry): search 2, commuting 1, peephole 1 (total 4).
+    # HHI = (2/4)^2 + (1/4)^2 + (1/4)^2 = 0.25 + 0.0625 + 0.0625 = 0.375.
+    assert health["method_tag_concentration"] == {
+        "counts": {"search": 2, "commuting": 1, "peephole": 1},
+        "total": 4,
+        "top1_share": 0.5,
+        "hhi": 0.375,
+    }
+    assert health["regime_split"] == {"general": 1, "instance_specific": 2, "unspecified": 1}
+    assert health["tasks_without_non_baseline"] == ["t2"]
+    assert health["families_without_non_baseline"] == ["f1", "f2"]
+
+    exported = json.loads(site_exports.stats_json(board))
+    for key in ("contributors", "contributor_concentration", "method_tag_concentration",
+                "regime_split", "tasks_without_non_baseline", "families_without_non_baseline"):
+        assert exported[key] == health[key]
+
+
+def test_board_health_empty():
+    board = {
+        "suite": {"version": "0.1", "status": "draft"},
+        "tasks": {"t1": {}},
+        "families": {},
+        "entries": {},
+        "contributors": [],
+        "data_release": {"assets": 0, "bytes": 0},
+    }
+    health = site_pages.board_health(board)
+    assert health == {
+        "contributors": {"entries": 0, "all": 0},
+        "contributor_concentration": {"counts": {}, "total": 0, "top1_share": None, "hhi": None},
+        "method_tag_concentration": {"counts": {}, "total": 0, "top1_share": None, "hhi": None},
+        "regime_split": {"general": 0, "instance_specific": 0, "unspecified": 0},
+        "tasks_without_non_baseline": ["t1"],
+        "families_without_non_baseline": [],
+    }
+    html_out = site_pages._board_health_html(board)
+    assert "id=board-health" in html_out and "none yet" in html_out
+
