@@ -36,6 +36,11 @@
  },
  "provenance": {
   "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
-  "source_revision": "07288b0ebfe27109871b594fd63a72d606c153cb"
+  "source_revision": "07288b0ebfe27109871b594fd63a72d606c153cb",
+  "references": [
+   "farrell2024quantum",
+   "doi:10.1016/S0377-0427(01)00492-7",
+   "ross2016optimal"
+  ]
  }
 }
