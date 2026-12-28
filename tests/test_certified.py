@@ -349,6 +349,17 @@ def test_a_certified_baseline_declares_no_training_regime():
     assert env["baseline"] is True and "training_regime" not in env
 
 
+@pytest.mark.parametrize("sid", ["baseline-schwinger-truncated-100q-t14-o4-certified",
+                                 "baseline-schwinger-truncated-100q-t14-bm4-certified"])
+def test_the_t14_baselines_cite_what_the_generator_cites(sid):
+    """The committed envelope holds the references certified_submission writes for its task and formula."""
+    env = json.loads((baselines.SUBMISSIONS / sid / verify.ENVELOPE_FILE).read_text())
+    task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+    refs = baselines.certified_references(task, env["recipe"]["order"])
+    assert env["provenance"]["references"] == refs
+    assert refs[0] == "farrell2024quantum" and refs[-1] == "ross2016optimal"
+
+
 @pytest.mark.parametrize("order", ["4", "bm4", "o4"])
 def test_an_order_is_refused_where_it_would_be_ignored(order, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["baselines.py", "--order", order])

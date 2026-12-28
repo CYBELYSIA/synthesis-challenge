@@ -1566,6 +1566,17 @@ def certified_baseline_id(task, order, steps=None):
     return f"{sid.removesuffix('-certified')}-{steps}-steps-certified"
 
 
+# provenance.references of a certified baseline (SUBMIT.md, section 3): the task's source where one is cited, the
+# formula's own source for the optimised fourth-order formulas, and the rotation synthesis. Envelopes written before
+# these lists carry none; the rebuild compares only the circuit.
+CERTIFIED_TASK_REFERENCES = {"schwinger_truncated_t14": ["farrell2024quantum"]}
+CERTIFIED_FORMULA_REFERENCES = {O4: ["arXiv:2211.02691"], BM4: ["doi:10.1016/S0377-0427(01)00492-7"]}
+
+
+def certified_references(task, order):
+    return CERTIFIED_TASK_REFERENCES.get(task["model"], []) + CERTIFIED_FORMULA_REFERENCES.get(order, []) + ["ross2016optimal"]
+
+
 def certified_submission(task, suite, formula, recipe, *, source_repository, source_revision):
     """(id, {file name: text}) of a baseline for a task that is checked by a bound."""
     sid = certified_baseline_id(task, recipe["order"], recipe.get("steps"))
@@ -1580,7 +1591,8 @@ def certified_submission(task, suite, formula, recipe, *, source_repository, sou
                    "pygridsynth": version("pygridsynth"), "max_error_over_epsilon": MAX_ERROR_OVER_EPSILON},
         "artifact": {"kind": "synthesis-circuit", "path": verify.CIRCUIT_FILE,
                      "sha256": verify.sha256_bytes(text.encode("ascii"))},
-        "provenance": {"source_repository": source_repository, "source_revision": source_revision},
+        "provenance": {"source_repository": source_repository, "source_revision": source_revision,
+                       "references": certified_references(task, recipe["order"])},
     }
     return sid, {verify.CIRCUIT_FILE: text, verify.ENVELOPE_FILE: json.dumps(env, indent=1, ensure_ascii=False) + "\n"}
 
