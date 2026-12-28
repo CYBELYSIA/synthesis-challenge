@@ -24,6 +24,30 @@
    "license": "CC-BY-4.0",
    "citation": "M. Reiher, N. Wiebe, K. M. Svore, D. Wecker and M. Troyer, Elucidating reaction mechanisms on quantum computers, Proc. Natl. Acad. Sci. 114 (29), 7555-7560 (2017), doi:10.1073/pnas.1619152114, arXiv:1605.03590 (refs.bib: reiher2017elucidating).",
    "provenance": "Converted from FeMoCo_reiher_dense.fcidump of Zenodo record 17066718 (CC BY 4.0; the FCIDUMP's SHA-256 is 8890968d443c714e7b8949caa3ea41560e72df0527cc798f7a1ff542e0707474, recorded in the array fcidump_sha256) by make_be_targets.py femoco, the converter of the block-encoding track (issue #421). Zenodo is named here as the source only: the verifier fetches this file from the data release alone."
+  },
+  {
+   "sha256": "f529c5a96f51c415be68aa682b146b5e3c6e944a2b08a077f55d0cb75631b384",
+   "name": "f529c5a96f51c415be68aa682b146b5e3c6e944a2b08a077f55d0cb75631b384.txt",
+   "size": 8149092,
+   "format": "text",
+   "role": "artifact",
+   "url": "https://github.com/unitaryfoundation/synthesis-challenge/releases/download/data/f529c5a96f51c415be68aa682b146b5e3c6e944a2b08a077f55d0cb75631b384.txt",
+   "description": "The circuit file of submissions/baseline-be-femoco-reiher-108q-df-reflected/, a baseline of block-encoding.femoco-reiher-108q-delta1e-2: a block-encoding recipe (synthesis-block-encoding-recipe 1, builder reflected-df-one-orbital-1) of double factorization with the reflection, one orbital at a time, without measurement; coin bits 17 (outer) and 19 (inner), 25 angle bits, 28 basis bits, the 1,167 factors kept by a truncation of 0.006 Ha, phase-gradient words within 1e-5.",
+   "license": "Apache-2.0",
+   "citation": "Synthesis Challenge baseline, submissions/baseline-be-femoco-reiher-108q-df-reflected/ (refs.bib: reiher2017elucidating for the integrals; vonburg2021quantum, lee2021even, babbush2018encoding, low2024trading and low2019hamiltonian for the construction).",
+   "provenance": "Written by baselines/be_baselines.py (build, kind df-reflected) from the task's integrals, the data file 6f86e906...0107.npz; it rebuilds with `python baselines/be_baselines.py --rebuild baseline-be-femoco-reiher-108q-df-reflected`."
+  },
+  {
+   "sha256": "21129a804c38277b9c407aa599c0ef7ddbc7bef58ca6aa423fca78f1dec1869f",
+   "name": "21129a804c38277b9c407aa599c0ef7ddbc7bef58ca6aa423fca78f1dec1869f.txt",
+   "size": 14412269,
+   "format": "text",
+   "role": "artifact",
+   "url": "https://github.com/unitaryfoundation/synthesis-challenge/releases/download/data/21129a804c38277b9c407aa599c0ef7ddbc7bef58ca6aa423fca78f1dec1869f.txt",
+   "description": "The circuit file of submissions/baseline-be-femoco-reiher-108q-delta8e-4-df-reflected/, a baseline of block-encoding.femoco-reiher-108q-delta8e-4: a block-encoding recipe (synthesis-block-encoding-recipe 1, builder reflected-df-one-orbital-1) of double factorization with the reflection, one orbital at a time, without measurement; coin bits 22 (outer and inner), 30 angle bits, 40 basis bits, the 1,459 factors kept by a truncation of 1e-6 Ha, phase-gradient words within 1e-7.",
+   "license": "Apache-2.0",
+   "citation": "Synthesis Challenge baseline, submissions/baseline-be-femoco-reiher-108q-delta8e-4-df-reflected/ (refs.bib: reiher2017elucidating for the integrals; vonburg2021quantum, lee2021even, babbush2018encoding, low2024trading and low2019hamiltonian for the construction).",
+   "provenance": "Written by baselines/be_baselines.py (build, kind df-reflected) from the task's integrals, the data file 6f86e906...0107.npz; it rebuilds with `python baselines/be_baselines.py --rebuild baseline-be-femoco-reiher-108q-delta8e-4-df-reflected`."
   }
  ]
 }

@@ -1,0 +1,49 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "block-encoding",
+ "task_ids": [
+  "block-encoding.h4-chain-sto3g-8q-delta1e-2@0.16.0"
+ ],
+ "submission_id": "baseline-be-h4-chain-8q-df-reflected",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "double factorization with the reflection, one orbital at a time, select-swap lookups, without measurement (recipe reflected-df-one-orbital-1)",
+  "tags": [
+   "double-factorization",
+   "qrom-lookup",
+   "electron-number-shift"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/be_baselines.py",
+  "check": "block-encoding",
+  "kind": "df-reflected",
+  "coin_bits": 9,
+  "angle_bits": 13,
+  "basis_bits": 24,
+  "pg_delta": 1e-06,
+  "alpha": 4.772087911768284
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "15c9d8c7ced7113513be2cf91aa7d7b4c9d387aa8b317d1af19040094ba6c1ed"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "6d769698d87202d023bfa2b6b76ed93e6cd216a9",
+  "references": [
+   "vonburg2021quantum",
+   "lee2021even",
+   "babbush2018encoding",
+   "low2024trading",
+   "low2019hamiltonian"
+  ]
+ },
+ "training_regime": "general"
+}

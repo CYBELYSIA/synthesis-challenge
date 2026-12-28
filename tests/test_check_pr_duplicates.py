@@ -611,7 +611,7 @@ def test_main_refuses_an_oversized_circuit_without_reading_it(repo, monkeypatch,
     started = time.monotonic()
     rc = D.main(["--root", repo, *_ARGS])
     out = capsys.readouterr().out
-    assert rc == 1 and f"over the verifier's {layout.MAX_CIRCUIT_BYTES}-byte cap" in out, out
+    assert rc == 1 and f"over the verifier's {layout.MAX_READ_BYTES}-byte cap" in out, out
     assert time.monotonic() - started < 5
 
 

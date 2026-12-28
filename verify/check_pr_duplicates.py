@@ -547,7 +547,7 @@ def main(argv=None):
     raw = {}
     for path in changed:
         try:
-            raw[path] = read_capped(os.path.join(args.root, path), layout.MAX_CIRCUIT_BYTES)
+            raw[path] = read_capped(os.path.join(args.root, path), layout.MAX_READ_BYTES)
         except OSError as e:
             print(f"could not read {path} ({e}); failing closed")
             return 1

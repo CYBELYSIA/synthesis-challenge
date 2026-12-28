@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+import site_block
 import site_pages
 import site_problems
 import site_purpose
@@ -12,7 +13,10 @@ import site_refs
 import verify
 
 SUITE = verify.load_suite()
-TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
+ALL_TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
+# The evolution tasks; the block-encoding track (issue 381) has rows of its own, tested below.
+TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] != "block-encoding"}
+BLOCK = {i: t for i, t in ALL_TASKS.items() if t["track"] == "block-encoding"}
 FAMILIES = {f["id"]: verify.load_family(SUITE, f["id"]) for f in SUITE["families"]}
 MEMBERS = [m["task"] for f in FAMILIES.values() for m in f["members"]]
 ROWS = ("Where it comes from", "Why this instance", "Read more")
@@ -23,13 +27,18 @@ def board():
     empty = {"baselines": [], "submissions": [], "frontier": [], "cells": {0: []}, "significance_frontier": []}
     return {"suite": SUITE, "entries": {}, "merged_order": [], "fieldnotes": [],
             "tasks": {i: {"id": i, "task": t, "meta": next(m for m in SUITE["tasks"] if m["id"] == i), **empty}
-                      for i, t in TASKS.items()},
+                      for i, t in ALL_TASKS.items()},
             "families": {i: {"id": i, "family": f, **empty} for i, f in FAMILIES.items()}}
 
 
 @pytest.fixture(scope="module")
 def pages(board):
-    return {i: site_pages.task_page(board, i) for i in TASKS} | {i: site_pages.family_page(board, i) for i in FAMILIES}
+    return {i: site_pages.task_page(board, i) for i in ALL_TASKS} | {i: site_pages.family_page(board, i) for i in FAMILIES}
+
+
+def evolution(pages):
+    """The pages of the evolution tracks, whose rows the tests below check."""
+    return [(i, page) for i, page in pages.items() if i not in BLOCK]
 
 
 def _fact(page, name):
@@ -54,7 +63,7 @@ def test_every_model_has_a_kind_with_a_text_and_every_text_is_used():
 
 
 def test_every_page_has_the_purpose_rows_in_order(pages):
-    for i, page in pages.items():
+    for i, page in evolution(pages):
         block = page.split("<section class=problem>")[1].split("<details class=more><summary>Qubit order")[0]
         names = re.findall(r"<dt>([^<]+)</dt>", block)
         assert all(name in names for name in ROWS), i
@@ -65,9 +74,9 @@ def test_every_page_has_the_purpose_rows_in_order(pages):
 
 def test_every_citation_is_in_refs_bib_and_listed_under_read_more(pages):
     keys = {e["key"] for e in site_refs.parse_refs((verify.ROOT / "refs.bib").read_text(encoding="utf-8"))}
-    for text in [b.source + b.time for b in site_purpose.BACKGROUND.values()]:
+    for text in [b.source + b.time for b in site_purpose.BACKGROUND.values()] + list(site_purpose.BLOCK_BACKGROUND.values()):
         assert set(site_purpose.cited(text)) <= keys
-    for i, page in pages.items():
+    for i, page in evolution(pages):
         cited = re.findall(r"references\.html#([\w-]+)", _fact(page, "Where it comes from") + _fact(page, "Why this instance"))
         listed = re.findall(r"references\.html#([\w-]+)", _fact(page, "Read more"))
         assert cited and listed == list(dict.fromkeys(cited)), i
@@ -95,6 +104,8 @@ def test_citations_read_as_one_bracket_or_as_the_authors_named():
 def test_every_bib_entry_the_pages_cite_can_be_checked_at_its_source():
     """Each entry has a DOI or an arXiv id, so that it can be compared with its publisher's or arXiv's page."""
     cited = {k for b in site_purpose.BACKGROUND.values() for k in site_purpose.cited(b.source + b.time)}
+    cited |= {k for text in site_purpose.BLOCK_BACKGROUND.values() for k in site_purpose.cited(text)}
+    cited |= {k for t in BLOCK.values() for k in site_purpose.cited(site_purpose.block_why(t))}
     for page_text in ("[[childs2021theory]] [[campbell2017shorter]] [[hastings2017turning]] [[kitaev1995quantum]]",):
         cited |= set(site_purpose.cited(page_text))
     for key in cited:
@@ -106,7 +117,7 @@ def test_every_bib_entry_the_pages_cite_can_be_checked_at_its_source():
 
 
 def test_why_this_instance_follows_the_task_file(pages):
-    for i, page in pages.items():
+    for i, page in evolution(pages):
         family = FAMILIES.get(i)
         tasks = [m["task"] for m in family["members"]] if family else [TASKS[i]]
         task = tasks[0]
@@ -149,7 +160,7 @@ def test_the_purpose_rows_hold_no_figure_of_the_board(board):
 
 def test_the_coupling_is_set_against_the_width_of_the_band(pages):
     """1D, square and honeycomb lattices have bands 4, 8 and 6 hops wide; a family at several couplings names each."""
-    for i, page in pages.items():
+    for i, page in evolution(pages):
         family = FAMILIES.get(i)
         tasks = [m["task"] for m in family["members"]] if family else [TASKS[i]]
         why = _text(_fact(page, "Why this instance"))
@@ -162,3 +173,51 @@ def test_the_coupling_is_set_against_the_width_of_the_band(pages):
             assert all(f"U = {u:g}" in " ".join(t["description"] for t in tasks) for u in us), i
         several = len(site_purpose.repulsions(tasks)) > 1
         assert ("couplings at a size, and the worst of them counting" in why) == bool(family and several), i
+
+
+# ---- The block-encoding track ----
+
+def femoco_like():
+    """A task of the FeMoco kind, as the suite will add it: the text must need no edit when it lands."""
+    task = dict(next(iter(BLOCK.values())), id="block-encoding.femoco-reiher-108q-delta8e-4", model="femoco_reiher",
+                system_qubits=108, electrons=54, delta=0.0008, hamiltonian_source=None)
+    return task
+
+
+def test_every_block_encoding_model_has_a_kind_with_a_text():
+    assert BLOCK, "the suite has block-encoding tasks"
+    kinds = {site_purpose.block_kind(t) for t in BLOCK.values()}
+    assert None not in kinds and kinds <= set(site_purpose.BLOCK_BACKGROUND)
+    assert site_purpose.block_kind(femoco_like()) == "femoco"
+    assert site_purpose.kind("hydrogen_chain") is None  # no evolution text reaches a block encoding
+
+
+def test_block_encoding_pages_have_their_purpose_rows_and_cite_only_refs_bib(pages):
+    keys = {e["key"] for e in site_refs.REFS}
+    for i in BLOCK:
+        block = pages[i].split("<section class=problem>")[1].split("<details")[0]
+        names = re.findall(r"<dt>([^<]+)</dt>", block)
+        assert [n for n in names if n in ROWS] == list(ROWS), i
+        cited = re.findall(r"references\.html#([\w-]+)", _fact(pages[i], "Where it comes from")
+                           + _fact(pages[i], "Why this instance"))
+        listed = re.findall(r"references\.html#([\w-]+)", _fact(pages[i], "Read more"))
+        # The note on measurement is cited on the same page, so its papers are listed too.
+        assert listed == list(dict.fromkeys(cited + site_purpose.cited(site_block.MEASUREMENT_NOTE))), i
+        assert set(listed) <= keys and "[[" not in pages[i], i
+        for key in ("low2019hamiltonian", "babbush2018encoding", "vonburg2021quantum", "lee2021even", "gidney2018halving"):
+            assert key in listed, (i, key)
+
+
+def test_block_encoding_why_this_instance_follows_the_task_file():
+    for task in [*BLOCK.values(), femoco_like()]:
+        why = _text(site_purpose.block_why(task))
+        assert f"\u03b4 = {task['delta']} Ha" in why and f"\u03b5QPE = {task['qpe']['target_accuracy']} Ha" in why
+        total = f"{1000 * (task['delta'] + task['qpe']['target_accuracy']):.4g} mHa"
+        assert total in why and "1.6 mHa" in why
+        assert ("within chemical accuracy" in why) == (task["delta"] + task["qpe"]["target_accuracy"] <= 0.0016 + 1e-12)
+        assert ("the form of BLISS" in why) == bool(task["shift"].get("one_body"))
+        assert (f"{task['system_qubits']} system qubits" in why) == (task["model"] == "hydrogen_chain")
+        assert ("headline instance" in why) == task["model"].startswith("femoco")
+        assert "T-count of" not in why and "entries/" not in why
+    rows = dict(site_purpose.rows([femoco_like()]))
+    assert "reiher2017elucidating" in rows["Where it comes from"] and "54 orbitals" in rows["Where it comes from"]

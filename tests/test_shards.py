@@ -35,7 +35,7 @@ def collect(*args):
     return set(ids)
 
 
-@pytest.mark.parametrize("name", ["unit", "sweep"])
+@pytest.mark.parametrize("name", ["unit", "sweep", "heavy"])
 def test_the_workflow_runs_every_shard_once(name):
     listed = matrix(name)
     assert listed == [f"{k}/{len(listed)}" for k in range(1, len(listed) + 1)]
@@ -116,20 +116,21 @@ def test_a_sweep_over_its_time_budget_warns_and_keeps_its_verdict(tmp_path, budg
 
 
 RESULTS = ("success", "failure", "cancelled", "skipped")
-PASSING = {("true", "false", "success", "skipped", "skipped"),
-           ("false", "false", "success", "success", "skipped"),
-           ("false", "true", "success", "success", "success")}
+# (data only, sweep needed, scope, unit, sweep, heavy): the heavy job runs exactly when the sweep does.
+PASSING = {("true", "false", "success", "skipped", "skipped", "skipped"),
+           ("false", "false", "success", "success", "skipped", "skipped"),
+           ("false", "true", "success", "success", "success", "success")}
 
 
 def test_the_required_check_passes_only_when_every_job_did_its_part():
     text = job("tests")
-    assert "    needs: [scope, unit, sweep]\n    if: always()\n" in text
+    assert "    needs: [scope, unit, sweep, heavy]\n    if: always()\n" in text
     script = "\n".join(line[10:] for line in text.split("        run: |\n", 1)[1].splitlines())
-    cases = [(d, t, s, u, w) for d in ("true", "false", "") for t in ("true", "false", "")
-             for s in RESULTS for u in RESULTS for w in RESULTS]
+    cases = [(d, t, s, u, w, h) for d in ("true", "false", "") for t in ("true", "false", "")
+             for s in RESULTS for u in RESULTS for w in RESULTS for h in RESULTS]
 
     def verdict(case):
-        env = dict(zip(("DATA_ONLY", "SWEEP_NEEDED", "SCOPE", "UNIT", "SWEEP"), case), PATH=os.environ["PATH"])
+        env = dict(zip(("DATA_ONLY", "SWEEP_NEEDED", "SCOPE", "UNIT", "SWEEP", "HEAVY"), case), PATH=os.environ["PATH"])
         p = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
         assert (p.returncode == 0) != ("FAIL: the " in p.stdout), p.stdout + p.stderr
         return p.returncode == 0
