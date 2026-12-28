@@ -28,12 +28,15 @@ jobs:
         with:
           enable-cache: false
       - run: uv sync --frozen --no-dev
+      # One worker per core of the runner, each with one BLAS thread, as the board builds.
       - name: verify every submission
         run: |
-          uv run --frozen --no-dev python verify/verify_changed.py --root . --all \
+          uv run --frozen --no-dev python verify/verify_changed.py --root . --all --jobs 4 \
             --out-dir "$RUNNER_TEMP/receipts"
       # The board's receipt memo, read only: every receipt it would serve now must equal the one just
-      # computed, verify_seconds aside (site/board_memo.py). The memo is never saved from here.
+      # computed, verify_seconds aside and the float figures of each error block within
+      # board_memo.FLOAT_TOL, since another processor can change their last bits (site/board_memo.py).
+      # The memo is never saved from here.
       - name: restore the board receipt memo
         if: always()
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

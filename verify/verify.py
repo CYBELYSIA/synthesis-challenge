@@ -88,6 +88,7 @@ import numpy as np
 # scipy is imported where it is used (target_unitary and the phase search): it takes about two seconds, and the
 # CLI's subcommands that never simulate a circuit should not wait for it.
 
+import blas_threads
 import certified
 import envelope_schema
 import frontier
@@ -210,6 +211,7 @@ def sha256_file(path) -> str:
 
 VERIFIER_FILES = (
     "verify/verify.py",
+    "verify/blas_threads.py",
     "verify/certified.py",
     "verify/local_blocks.py",
     "verify/hamiltonian.py",
@@ -960,6 +962,7 @@ def simulate_isometry(n_qubits: int, n_tgt: int, gates):
 _TARGET_UNITARY_CACHE = {}
 
 
+@blas_threads.one_thread(scipy=True)  # scipy's OpenBLAS too: expm runs on it
 def target_unitary(task: dict) -> np.ndarray:
     """Build exact target unitary U_target (with qubit 0 as control when controlled=True).
 
@@ -1429,6 +1432,7 @@ def _environment():
     }
 
 
+@blas_threads.one_thread  # receipts do not depend on the cores (verify/blas_threads.py)
 def verify_submission_dir(path, *, new_entry: bool = False):
     """Verify submissions/<id>/: the envelope, the circuit or circuits, and that they agree."""
     t0 = time.perf_counter()
@@ -1558,6 +1562,7 @@ MIXTURE_STATEMENT = (
     "proven rounding bound); one fixed draw has no guarantee")
 
 
+@blas_threads.one_thread  # receipts do not depend on the cores (verify/blas_threads.py)
 def verify_circuit(circuit: dict, *, submission_id=None, task=None, U_tgt=None, manifest_sha256=None,
                    artifact_sha256=None):
     """Run full Tier 1 static verification on a parsed circuit. Returns a result envelope.

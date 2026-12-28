@@ -142,14 +142,15 @@ jobs:
         with:
           enable-cache: false
       # The time budget in CONTRIBUTING.md, well below timeout-minutes: a shard over
-      # it still passes, with a warning that it is time to add a shard.
+      # it still passes, with a warning that it is time to add a shard. One worker per
+      # core of the runner, each with one BLAS thread (verify/blas_threads.py).
       - name: compatibility sweep
         env:
           BUDGET_SECONDS: 900
         run: |
           uv sync --frozen --no-dev
           rc=0
-          uv run --frozen --no-dev python verify/verify_changed.py --root . --all --shard ${{ matrix.shard }} || rc=$?
+          uv run --frozen --no-dev python verify/verify_changed.py --root . --all --jobs 4 --shard ${{ matrix.shard }} || rc=$?
           if [ "$SECONDS" -gt "$BUDGET_SECONDS" ]; then
             echo "::warning::this sweep shard took $SECONDS s, over its budget of $BUDGET_SECONDS s; add a shard (CONTRIBUTING.md, 'Time budget')"
           fi
