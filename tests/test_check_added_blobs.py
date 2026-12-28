@@ -301,3 +301,25 @@ def test_an_unknown_base_ref_is_not_blamed_on_missing_history(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "could not diff against no-such-ref" in out
     assert "base history is missing" not in out
+
+
+def test_a_pr_over_the_budget_of_bytes_added_to_git_is_refused(tmp_path, capsys):
+    """Each file under the per-file cap, but together over the per-PR budget."""
+    repo = _repo(tmp_path)
+    _commit(repo, {f"data/part{i}.txt": 1_500_000 for i in range(4)})
+    assert _main(repo) == 1
+    out = capsys.readouterr().out
+    assert "adds 6,000,000 bytes to git, over the budget of 5,000,000" in out and "data release" in out
+    assert _main(repo, "--max-added-bytes", "6000000") == 0
+
+
+def test_the_budget_counts_growth_and_never_credits_a_deletion(tmp_path, capsys):
+    repo = _repo(tmp_path)
+    _commit(repo, {"a.txt": 1_000_000, "b.txt": 1_000_000})
+    _git(repo, "branch", "-f", "base")
+    (repo / "b.txt").unlink()
+    _commit(repo, {"a.txt": 1_200_000, "c.txt": 300_000})
+    assert _main(repo, "--max-added-bytes", "500000") == 0
+    assert "500,000 bytes added to git" in capsys.readouterr().out
+    assert _main(repo, "--max-added-bytes", "499999") == 1
+    assert C.MAX_ADDED_BYTES == 5_000_000

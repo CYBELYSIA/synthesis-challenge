@@ -12,7 +12,9 @@ checks it in the same diff, so a PR may change one or the other, never both.
 A submission PR touches only submissions/<id>/. It adds exactly one new
 submission directory, holding exactly submission.json and circuit.txt, or for a
 family submission.json and one circuit.<member>.txt per member (see
-layout.py; the verifier checks that the members are the family's), and it never modifies or deletes an existing submission: entries are immutable once
+layout.py; the verifier checks that the members are the family's), or
+submission.json alone when it gives its artifact by hash ("blob": true; the
+verifier checks that suite/blobs.json pins it), and it never modifies or deletes an existing submission: entries are immutable once
 merged, and a correction is a new submission with a new id. <id> is 1-128
 characters of lowercase [a-z0-9-], starting with a letter or digit, so it is
 also a safe directory name.
@@ -232,9 +234,25 @@ def _baseline_ids(ref, root):
     return set(ids)
 
 
-def _layout_problems(sub, held):
+def _gives_blob(sub, held, root):
+    """Whether the submission.json of `sub` at HEAD gives its artifact by hash (layout.blob_artifact).
+
+    Such an entry holds submission.json alone; the verifier checks that suite/blobs.json pins the artifact. An
+    envelope git cannot read counts as an ordinary one, so the usual layout rule refuses it.
+    """
+    if ENVELOPE_FILE not in held:
+        return False
+    try:
+        raw = subprocess.check_output(["git", "show", f"HEAD:{sub}/{ENVELOPE_FILE}"], cwd=root,
+                                      stderr=subprocess.PIPE)
+    except Exception:
+        return False
+    return layout.blob_artifact(raw) is not None
+
+
+def _layout_problems(sub, held, root):
     """Why `held` ({name: mode}) is not a well-formed submission directory: a list of lines, empty if it is."""
-    why = layout.problem(held)
+    why = layout.problem(held, blob=_gives_blob(sub, held, root))
     if why:
         return [f"{sub}/ {why}; it holds {', '.join(sorted(held)) or 'nothing'}"]
     # A symlink or submodule could point the verifier outside the directory.
@@ -273,7 +291,7 @@ def check_baseline_change(submissions, base, root, author, maintainers):
         elif old and sid not in before:
             problems.append(f"{sub}/ is a merged entry, not a baseline: it cannot be changed or relabelled")
         elif sid in after:
-            problems += _layout_problems(sub, held)
+            problems += _layout_problems(sub, held, root)
         elif held:
             problems.append(f"{sub}/ is no longer listed under baselines, so the whole directory must go")
     return problems
@@ -407,7 +425,7 @@ def main(argv):
     held = _tree_entries("HEAD", sub, root)
     if held is None:
         return 1
-    why = layout.problem(held)
+    why = layout.problem(held, blob=_gives_blob(sub, held, root))
     if why:
         print(f"{sub}/ {why}.")
         _print_list("It holds:", [f"{sub}/{n}" for n in sorted(held)] or ["(nothing)"])

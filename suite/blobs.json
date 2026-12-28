@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "description": "Large files kept outside git (issue #484). Each is an asset of the `data` release of this repository, named by its SHA-256 and never overwritten; verify/blobs.py fetches it, checks its size and hash, and caches it. A task file or an envelope names it by its SHA-256 alone. CONTRIBUTING.md, \"Adding a large dataset\", has the steps.",
+ "release": {
+  "repository": "unitaryfoundation/synthesis-challenge",
+  "tag": "data"
+ },
+ "blobs": [
+  {
+   "sha256": "6f86e9065822e9199d7b0ee6e15853db3458c11a3f7e23d87dd36c937ced0107",
+   "name": "6f86e9065822e9199d7b0ee6e15853db3458c11a3f7e23d87dd36c937ced0107.npz",
+   "size": 8548509,
+   "format": "npz",
+   "role": "task-data",
+   "url": "https://github.com/unitaryfoundation/synthesis-challenge/releases/download/data/6f86e9065822e9199d7b0ee6e15853db3458c11a3f7e23d87dd36c937ced0107.npz",
+   "description": "FeMoco, the active space of Reiher et al.: 54 spatial orbitals and 54 electrons. One-body integrals h_pq and the 1,103,355 unique two-body integrals (pq|rs) under eightfold symmetry, pq >= rs, p >= q, r >= s, row-major lower triangles.",
+   "contents": {
+    "one_body": "float64 (54, 54)",
+    "two_body_unique": "float64 (1103355,)",
+    "constant": "float64 ()",
+    "electrons": "int64 ()",
+    "fcidump_sha256": "<U64 (): the SHA-256 of the source FCIDUMP"
+   },
+   "license": "CC-BY-4.0",
+   "citation": "M. Reiher, N. Wiebe, K. M. Svore, D. Wecker and M. Troyer, Elucidating reaction mechanisms on quantum computers, Proc. Natl. Acad. Sci. 114 (29), 7555-7560 (2017), doi:10.1073/pnas.1619152114, arXiv:1605.03590 (refs.bib: reiher2017elucidating).",
+   "provenance": "Converted from FeMoCo_reiher_dense.fcidump of Zenodo record 17066718 (CC BY 4.0; the FCIDUMP's SHA-256 is 8890968d443c714e7b8949caa3ea41560e72df0527cc798f7a1ff542e0707474, recorded in the array fcidump_sha256) by make_be_targets.py femoco, the converter of the block-encoding track (issue #421). Zenodo is named here as the source only: the verifier fetches this file from the data release alone."
+  }
+ ]
+}

@@ -100,6 +100,22 @@ A task or family may set `gate_set` to `clifford+rz`. Its circuits then use `RZ`
 
 A task with `"check": "bound"` in `suite/suite.json` is too large to simulate. `suite/generate/build_suite.py` writes its terms without any figure that needs the spectrum, and `verify/certified.py` judges its entries by a commutator bound. Such a task has two caps: `max_terms`, the terms of one step (the declared terms of the placed blocks included), and `max_work`, the units of work the bound may take, and an ancilla cap, `max_ancillas`, for the local blocks of `verify/certified.py`, at most 64 (50 on the 100-qubit tasks, 0 on the 36-qubit lattice). Set `max_work` so that the slowest legal entry verifies within the 10 minutes of the pull-request check on the pinned runner. `uv run --frozen python baselines/baselines.py --certified <task id> --order 4` tunes and writes its baseline. A one-dimensional task can also give `patch_windows`, `{"shape": "chain" or "ring", "width": 2 to 10}`, which `verify/certified.py` uses for the patch norm of the bound's rows; a mixed variant must give the same. The windows' cost counts towards `max_work`, and so does each block's dense check (`verify/local_blocks.py`); `calibration/calibrate_caps.py` sets the cap from the slowest of the expansion's rate, the windows' and the blocks'. The tuner still uses the Pauli norm, so a baseline tuned for such a task has a step or more to spare.
 
+## Adding a large dataset
+
+A file too large for git, such as a molecule's integrals or an entry's artifact over the git caps, is never committed. A file in git stays in every clone, even after it is deleted. Such a file goes to the repository's [`data` pre-release](https://github.com/unitaryfoundation/synthesis-challenge/releases/tag/data) under its SHA-256, and `suite/blobs.json` pins it. The design is in issue #484.
+
+1. **Convert the source** to a deterministic file: an `.npz` of plain arrays (no object arrays: the verifier loads it with `allow_pickle=False`), a JSON file, or a text artifact. Record the source file's own SHA-256 in it or in the pin.
+2. **Name it by its hash:** `f=$(sha256sum FILE | cut -d' ' -f1); cp FILE "$f.npz"` (or `.json`, `.txt`).
+3. **Upload it** as a maintainer: `gh release upload data "$f.npz"`. **Never overwrite an asset.** Leave out `--clobber`: a pinned hash always names the same bytes, and a changed file is a new hash.
+4. **Pin it** in `suite/blobs.json`: its `sha256`, `name`, `size`, `format` (`npz`, `json` or `text`), `role` (`task-data`, or `artifact` for an entry's file), its `url` in the release, a `description`, its `license`, a `citation` of the data's original publication, and its `provenance`: where the source came from and how it was converted. `schemas/blobs.schema.json` gives the fields.
+5. **Check it:** `uv run --frozen python verify/blobs.py check` downloads every pinned file afresh and checks its size and SHA-256.
+6. **Use it by hash:** a task file names its data as `"data_sha256": "<sha256>"`, and the verifier reads it through `verify.task_data`. A task without `"terms"` takes them from a JSON data file `{"terms": [...]}`. A baseline gives its artifact as `{"kind": ..., "path": "circuit.txt", "sha256": ..., "size": ..., "blob": true}` in `submission.json` and commits no `circuit.txt`.
+7. **Open one ordinary trusted pull request** with the pin and the task file or baseline. Re-pin the manifest. No binary enters git.
+
+`verify/blobs.py` takes a file from the cache (`$SYNTH_BLOB_CACHE`, by default `~/.cache/synthesis-challenge/blobs/`) or downloads it, only from `github.com` and GitHub's release-asset hosts. It refuses a file over its pinned size, and checks the SHA-256 before the file is renamed into the cache. With no network it names the missing file and the command that fetches it (`python verify/blobs.py fetch <sha256>`). CI keeps the cache in the Actions cache, keyed on `suite/blobs.json`. The weekly `reverify` workflow downloads every pinned file afresh, so a deleted asset fails loudly.
+
+Each pull request may add at most 5 MB to git across all its files (`verify/check_added_blobs.py`, `MAX_ADDED_BYTES`). A file that would break that budget belongs in the `data` release.
+
 ## Suite versions
 
 The suite version in `suite/suite.json` labels the rules entries are judged by. It does not count the tasks.

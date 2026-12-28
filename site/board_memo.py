@@ -5,7 +5,8 @@ cache) a receipt computed by an earlier build is served again when its key match
 the SHA-256 of everything its receipt depends on, worked out from what verify/verify.py reads on that entry's
 path (`dependencies`):
 
-- the entry's own files;
+- the entry's own files, of which an artifact given by hash ("blob": true) is its SHA-256: the pinned file is
+  checked against that hash before it is read;
 - the runtime (Python, numpy, scipy, the machine) and every file of `site_data.memo_key_paths` that is not one of
   the verifier's files (uv.lock, pyproject.toml, .python-version);
 - each verifier file whole (verify.VERIFIER_FILES), except four that are cut down to the part the entry reads:
@@ -14,6 +15,8 @@ path (`dependencies`):
     and every other key, except the ones no verifier module reads (UNREAD_SUITE_KEYS);
   - suite/tasks/MANIFEST.json: the entries of the entry's tasks, with the SHA-256 of each task file;
   - schemas/PINS.json: the one pin the verifier checks, that of the envelope schema;
+  - suite/blobs.json: the pins of the files kept outside git that the entry reads, its artifact if it gives it by
+    hash and the data file of each of its tasks (verify/blobs.py);
   - verify/certified.py and verify/mixtures.py (PATH_MODULES), on a path that never runs them: only the names the
     other paths read from them. certified.py runs for a task checked by a bound and for a formula file; mixtures.py
     for those, for a task with mixtures and for a circuit file with a "{" in it.
@@ -55,6 +58,7 @@ MEMO_FORMAT = 5
 SUITE_FILE = "suite/suite.json"
 MANIFEST_FILE = "suite/tasks/MANIFEST.json"
 PINS_FILE = "schemas/PINS.json"
+BLOBS_FILE = "suite/blobs.json"
 SCHEMA_NAME = "submission.schema.json"
 RUNTIME = ("python", "machine", "numpy", "scipy")
 
@@ -181,6 +185,11 @@ class Context:
         self.manifest_sha256 = verify.sha256_file(manifest_path)
         self.manifest_tasks = json.loads(manifest_path.read_text()).get("tasks", {})
         self.pins = json.loads((verify.ROOT / PINS_FILE).read_text())
+        try:  # {sha256: pin}; a pin file that cannot be read this way puts every entry's key on the whole file
+            blobs_doc = json.loads((verify.SUITE_DIR / "blobs.json").read_text())
+            self.blob_pins = {b["sha256"]: b for b in blobs_doc["blobs"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            self.blob_pins = None
         try:
             self.accepted_versions = verify.accepted_suite_versions(suite)
         except ValueError:
@@ -204,12 +213,16 @@ def _read_entry(d: pathlib.Path):
     if d.is_symlink():
         return None
     files = sorted(d.iterdir())
-    if layout.problem(p.name for p in files) or any(p.is_symlink() or not p.is_file() for p in files):
+    if any(p.is_symlink() or not p.is_file() for p in files):
+        return None
+    env = d / verify.ENVELOPE_FILE
+    blob = env in files and layout.blob_artifact(env.read_bytes()) is not None
+    if layout.problem((p.name for p in files), blob=blob):
         return None
     return {p.name: p.read_bytes() for p in files}
 
 
-def _scope(sid, env_raw, circuits, ctx):
+def _scope(sid, env_raw, circuits, ctx, blob=None):
     """What the entry reads beyond its own files: its tasks, its family and the paths it takes. None if unclear."""
     try:
         env = verify.parse_strict_json(env_raw)
@@ -227,12 +240,20 @@ def _scope(sid, env_raw, circuits, ctx):
             task_ids = [m["task_id"] for m in meta[0]["members"]]
         except (KeyError, TypeError):
             return None
+    elif blob is not None:
+        # The task is named inside the pinned file, which the key does not read: it takes the envelope's. A file
+        # that names another task is refused on its task_ids, by a reason that depends only on the two.
+        named = env.get("task_ids")
+        if not isinstance(named, list) or len(named) != 1 or not isinstance(named[0], str):
+            return None
+        task_ids = [named[0].partition("@")[0]]
     else:
         lines = circuits.get(verify.CIRCUIT_FILE, b"").split(b"\n", 2)
         if len(lines) < 3 or not lines[1].startswith(b"task "):
             return None
         task_ids = [lines[1][5:].decode("ascii", "replace")]
     tasks, bound, mixed = {}, False, False
+    read_blobs = {blob["sha256"]} if blob is not None and isinstance(blob.get("sha256"), str) else set()
     for tid in task_ids:
         if not isinstance(tid, str) or not _SAFE_TASK_ID.fullmatch(tid):
             return None
@@ -245,12 +266,14 @@ def _scope(sid, env_raw, circuits, ctx):
         if not isinstance(task, dict):
             return None
         tasks[tid] = {"manifest": ctx.manifest_tasks.get(tid), "sha256": _sha(raw) if raw is not None else None}
+        if isinstance(task.get("data_sha256"), str):
+            read_blobs.add(task["data_sha256"])
         bound |= task.get("check") == "bound"
         mixed |= bool(task.get("mixtures"))
     # Either formula format (synthesis-formula 1, or 2 with local blocks) runs certified.py, on any task.
     magics = tuple(m.encode("ascii") + b"\n" for m in verify.certified.MAGICS)
     certified = bound or any(c.startswith(magics) for c in circuits.values())
-    return {"env": env, "task_ids": task_ids, "family_id": family_id, "tasks": tasks,
+    return {"env": env, "task_ids": task_ids, "family_id": family_id, "tasks": tasks, "blobs": sorted(read_blobs),
             "runs": {"verify/certified.py": certified,
                      # certified.py imports mixtures.py, and parses the mixtures of a formula with it
                      "verify/mixtures.py": certified or mixed or any(b"{" in c for c in circuits.values())}}
@@ -289,8 +312,14 @@ def dependencies(d, sid, ctx):
     if files is None:
         return None
     env_raw = files.pop(verify.ENVELOPE_FILE)
-    circuit_sha = layout.fingerprint({name: _sha(data) for name, data in files.items()})
-    scope = _scope(sid, env_raw, files, ctx)
+    blob = layout.blob_artifact(env_raw)
+    if blob is not None:
+        if not isinstance(blob.get("sha256"), str):
+            return None
+        circuit_sha = blob["sha256"]
+    else:
+        circuit_sha = layout.fingerprint({name: _sha(data) for name, data in files.items()})
+    scope = _scope(sid, env_raw, files, ctx, blob)
     if scope is None:
         verifier = {"whole": ctx.whole}
     else:
@@ -302,6 +331,8 @@ def dependencies(d, sid, ctx):
                 verifier[f] = scope["tasks"]
             elif f == PINS_FILE:
                 verifier[f] = ["pin", ctx.pins.get(SCHEMA_NAME)]
+            elif f == BLOBS_FILE and ctx.blob_pins is not None:
+                verifier[f] = ["pins", {sha: ctx.blob_pins.get(sha) for sha in scope["blobs"]}]
             elif f in ctx.interfaces and not scope["runs"].get(f, True):
                 verifier[f] = ["interface", ctx.interfaces[f]]
             else:
@@ -418,8 +449,10 @@ class Memo:
         self.used = set()
         self.pending = {}
         self.stats = {"reused": 0, "adopted": 0, "computed": 0}
-        # The pins the key does not hold are checked here, since a reused receipt skips the verifier's own check.
+        # The pins the key does not hold are checked here, since a reused receipt skips the verifier's own check:
+        # the envelope schema's, and the pin file of the files kept outside git with its schema's.
         envelope_schema.load()
+        verify.blob_pins()
 
     def lookup(self, sid, d):
         """The memoized receipt of one entry, or None; either way a receipt passed to store() is memoized for it."""

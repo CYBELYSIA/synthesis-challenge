@@ -4,7 +4,9 @@ An entry for one task holds submission.json and circuit.txt. An entry for a
 family holds submission.json and one circuit.<member>.txt for each member of
 the family, such as circuit.8q.txt, where <member> is the label suite.json
 gives it. The verifier checks that the members are exactly the family's; the
-checks that run before it only know the shape.
+checks that run before it only know the shape. An entry for one task whose
+artifact is too large for git holds submission.json alone, which names the
+artifact by its SHA-256 (`blob_artifact`).
 
 Stdlib only: the pull-request checks import it before any environment is installed.
 """
@@ -41,9 +43,30 @@ def is_circuit(name):
     return name == CIRCUIT_FILE or is_member_file(name)
 
 
-def problem(names):
-    """None if `names` are the files of a well-formed submission directory, else a reason."""
+def blob_artifact(raw_env):
+    """The artifact of an envelope that gives it by hash, `"blob": true`, or None. Never raises.
+
+    Such an entry commits submission.json alone: its artifact is a file pinned in suite/blobs.json and kept in the
+    repository's `data` release (verify/blobs.py, issue #484). The verifier checks the rest.
+    """
+    try:
+        env = json.loads(raw_env)
+    except (ValueError, TypeError, RecursionError):
+        return None
+    art = env.get("artifact") if isinstance(env, dict) else None
+    return art if isinstance(art, dict) and art.get("blob") is True else None
+
+
+def problem(names, blob=False):
+    """None if `names` are the files of a well-formed submission directory, else a reason.
+
+    With `blob` (the envelope gives its artifact by hash, see blob_artifact) the directory holds submission.json alone.
+    """
     names = set(names)
+    if blob:
+        return None if names == {ENVELOPE_FILE} else (
+            f"must hold {ENVELOPE_FILE} alone: its artifact is given by hash (\"blob\": true), so no circuit file is "
+            "committed")
     circuits = names - {ENVELOPE_FILE}
     if ENVELOPE_FILE in names and (circuits == {CIRCUIT_FILE}
                                    or (len(circuits) > 1 and all(is_member_file(n) for n in circuits))):

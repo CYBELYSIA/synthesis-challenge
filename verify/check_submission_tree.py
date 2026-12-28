@@ -1,5 +1,8 @@
 """Sweep submissions/ for stray files: every entry is a directory holding submission.json and its circuit files.
 
+An entry whose submission.json gives its artifact by hash ("blob": true) holds submission.json alone, and two such
+entries naming one artifact are a duplicate.
+
     python3 verify/check_submission_tree.py [--root .]
 
 The pull-request scope check already enforces this for each new entry; this
@@ -34,10 +37,13 @@ def problems(root: pathlib.Path):
         else:
             children = sorted(p.iterdir())
             names = {q.name for q in children}
-            why = layout.problem(names)
+            env = p / layout.ENVELOPE_FILE
+            art = (layout.blob_artifact(env.read_bytes())
+                   if env.is_file() and not env.is_symlink() else None)
+            why = layout.problem(names, blob=art is not None)
             if why:
                 files = {layout.CIRCUIT_FILE, layout.ENVELOPE_FILE}
-                if any(layout.is_member_file(n) for n in names):
+                if art is not None or any(layout.is_member_file(n) for n in names):
                     out.append(f"{rel}: {why}; it holds {sorted(names)}")
                 else:
                     extra, missing = sorted(names - files), sorted(files - names)
@@ -50,7 +56,14 @@ def problems(root: pathlib.Path):
                 elif not q.is_file():
                     out.append(f"{qrel}: not a regular file")
             circuits = [q for q in children if layout.is_circuit(q.name) and q.is_file() and not q.is_symlink()]
-            if circuits:
+            if art is not None and not circuits:
+                # An artifact given by hash: the same pinned file twice is one circuit filed twice.
+                fp = ("blob", str(art.get("sha256")))
+                if fp in seen_circuits:
+                    out.append(f"{rel}: duplicate of {seen_circuits[fp]}: the same artifact {art.get('sha256')}")
+                else:
+                    seen_circuits[fp] = rel
+            elif circuits:
                 fp = layout.duplicate_fingerprint({q.name: q.read_bytes() for q in circuits}, unscored)
                 crel = circuits[0].relative_to(root).as_posix() if len(circuits) == 1 else rel
                 if fp in seen_circuits:

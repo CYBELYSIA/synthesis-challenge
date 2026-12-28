@@ -24,6 +24,7 @@ import site_render
 from site_ledger import changes, figure_lines, ledger_records
 from site_refs import REFS
 import references  # noqa: E402  (verify/, on the path site_data sets)
+from verify import blob_pins  # noqa: E402
 from site_render import REPO, REPO_ROOT, SITE_NAME, SITE_URL, authors_compact, authors_html, draft_banner, formulas, \
     head, json_for_html, md_to_html, page_footer, page_hero, safe_url
 
@@ -1540,7 +1541,12 @@ def entry_page(board, sid):
         P.append(f"<h2 id=write-up>Write-up</h2><div class=note>{md_to_html(e['note_md'])}</div>")
     circuits = ([layout.member_file(label) for label in r.get("members") or {}] if e.get("family_id")
                 else [layout.CIRCUIT_FILE])
-    P.append("<p>" + "".join(f"<a href='{REPO}/submissions/{esc(sid)}/{c}'>{c}</a> &middot; " for c in circuits)
+    links = {c: f"{REPO}/submissions/{sid}/{c}" for c in circuits}
+    art = env.get("artifact") if isinstance(env.get("artifact"), dict) else {}
+    if art.get("blob") is True:  # given by hash: the file is an asset of the data release (verify/blobs.py)
+        url = (blob_pins().get(art.get("sha256")) or {}).get("url") if isinstance(art.get("sha256"), str) else None
+        links = {layout.CIRCUIT_FILE: url} if url else {}
+    P.append("<p>" + "".join(f"<a href='{esc(u)}'>{c}</a> &middot; " for c, u in links.items())
              + f"<a href='{REPO}/submissions/{esc(sid)}/submission.json'>submission.json</a> &middot; "
              f"<a href='{rel}receipts/{esc(sid)}.json'>verifier receipt</a>"
              + "</p>")
