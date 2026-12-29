@@ -397,8 +397,13 @@ NAV = tuple(link for _, links in NAV_GROUPS for link in links)
 
 
 def _nav_links(rel="", path=None):
+    def label(t):
+        # A phone shows only a long label's last word (issue #569); the link keeps the whole label as its name.
+        head, _, last = t.rpartition(" ")
+        return f" aria-label='{t}'><span><span class=navlong>{head} </span>{last}</span>" if head else f">{t}"
+
     def group(name, links):
-        out = "".join(f'<a href="{rel}{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, t in links)
+        out = "".join(f'<a href="{rel}{p}"{" aria-current=page" if p == path else ""}{label(t)}</a>' for p, t in links)
         return f"<span class=navgroup><span class=navname>{name}</span>{out}</span>" if name else out
     return "".join(group(name, links) for name, links in NAV_GROUPS)
 
@@ -414,7 +419,7 @@ def page_topbar(rel="", path=None):
         f'<a class="lbcta topcta" href="{REPO}/SUBMIT.md">Submit a circuit</a>'
         "</div>"
         "<nav class=topnav aria-label=Site>"
-        f'{links}<a href="{REPO_ROOT}">{GH_ICON}GitHub</a>'
+        f'{links}<a href="{REPO_ROOT}" aria-label=GitHub>{GH_ICON}<span class=navlong>GitHub</span></a>'
         "</nav>"
         "</div></header>"
     )
@@ -451,7 +456,7 @@ def page_hero(title, lead, rel="", sub="", path=None):
            f'<button type=button class=copyid data-copy="{sub}" aria-label="Copy id">Copy</button></p>' if sub else "") +
         f"<p>{lead}</p>"
         "<nav class=topnav aria-label=Site>"
-        f'{links}<a href="{REPO_ROOT}">{GH_ICON}GitHub</a>'
+        f'{links}<a href="{REPO_ROOT}" aria-label=GitHub>{GH_ICON}<span class=navlong>GitHub</span></a>'
         "</nav>"
         "</div></header>"
     )
