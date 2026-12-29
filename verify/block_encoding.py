@@ -2744,7 +2744,7 @@ def check_entry(text, task, target, *, staged=True, log=None, **kw):
             need(tid == task["id"], f"the file is for {tid}, not {task['id']}")
             layout, data = be_recipe.read_data(recipe, task["system_qubits"])
             shift = task_shift(dec, task)
-            if staged and isinstance(target, Integrals):  # Pauli strings, for small tests, take the walk
+            if staged and isinstance(target, Integrals) and layout["builder"] == be_recipe.BUILDER:  # Pauli strings and other builders take the walk
                 import be_staged
                 res, fig, sha, roles = be_staged.certify_recipe(
                     layout, data, target, dec["alpha"], task["delta"], task_id=tid, declaration=dec, shift=shift,
