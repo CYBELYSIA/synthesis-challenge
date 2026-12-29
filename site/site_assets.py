@@ -527,4 +527,9 @@ table.board tr.capped{{display:none}}
  .copyid{{border-color:var(--ln);background:var(--soft);color:var(--ink)}}
  footer.foot{{background:linear-gradient(180deg,var(--soft),var(--bg))}}
 }}
+/* Stacked labelled metrics inside family entries table cells (issue #513). */
+.mstack{{display:inline-flex;flex-direction:column;gap:1px;min-width:10ch}}
+.mrow{{display:flex;justify-content:space-between;gap:8px;align-items:baseline}}
+.mlbl{{font-family:'Space Mono',ui-monospace,monospace;font-size:11px;color:var(--mut);font-weight:400}}
+.mval{{font-variant-numeric:tabular-nums;text-align:right}}
 """
