@@ -1323,7 +1323,7 @@ def step_context(tb, ents, rel=""):
     cliff = STEP_CLIFF_NOTES.get(tid)
     if not rows and not cliff:
         return ""
-    parts = ["<section class=step-context id=steps><h2>Step counts &amp; rounding sensitivity</h2>"]
+    parts = ["<h2 id=steps>Step counts &amp; rounding sensitivity</h2>"]
     if cliff:
         reason, slug = cliff
         parts.append(
@@ -1333,8 +1333,8 @@ def step_context(tb, ents, rel=""):
     if rows:
         parts.append("<ul>" + "".join(rows) + "</ul>")
     parts.append(
-        f"<p class=small>See <a href='{REPO}/research/STEP_SENSITIVITY.md'>research/STEP_SENSITIVITY.md</a> "
-        "for the generated cross-task report.</p></section>"
+        "<p class=small>See <a href='%s/research/STEP_SENSITIVITY.md'>research/STEP_SENSITIVITY.md</a> " % REPO
+        + "for the generated cross-task report.</p>"
     )
     return "\n".join(parts)
 
