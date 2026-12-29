@@ -1,0 +1,58 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.arcsin-16b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-arcsin-16b-ahammad-shift",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Ahammad et al.: shift-and-add slopes (guard=2, b=9, digits=4, palette=False, share=1, keep_lookup=True, keep_terms=True, fold=False, fan=16, lanes=8, spread=1)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "f7b70a1dbb9d2b85f7db4512316b0e3f8b4490447be8d9e7778172dc6d0787c6",
+  "size": 199107
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:2612.14542",
+   "arXiv:1812.00954"
+  ]
+ },
+ "training_regime": "general",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "ahammad-shift",
+  "builder": "shift",
+  "args": [
+   2,
+   9,
+   4
+  ],
+  "kwargs": {
+   "palette": false,
+   "share": 1,
+   "keep_lookup": true,
+   "keep_terms": true,
+   "fold": false,
+   "fan": 16,
+   "lanes": 8,
+   "spread": 1
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/arith_reopen_pilot.py run_task_baselines"
+ }
+}

@@ -1953,6 +1953,15 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
         rec = env["recipe"]
         suite = verify.load_suite()
         accepted_versions = verify.accepted_suite_versions(suite)
+        if rec.get("check") == "arithmetic":  # the arithmetic track's own builders, from the pilots' recipes
+            import arith_baselines
+            if rec.get("numpy") != version("numpy"):
+                raise SystemExit(f"{d.name}: recorded numpy {rec.get('numpy')!r} is not installed")
+            task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+            got = arith_baselines.reproduces(task, rec, (d / verify.CIRCUIT_FILE).read_text())
+            print(f"{d.name}: {got or 'DIFFERS'}", flush=True)
+            bad += [] if got else [d.name]
+            continue
         if rec.get("check") == "block-encoding":  # the block-encoding track's own builders
             import be_baselines
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])

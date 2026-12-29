@@ -13,33 +13,35 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SUITE_PATH = ROOT / "suite" / "suite.json"
 OUT_PATH = ROOT / "calibration" / "bound_tightness.json"
-DEFAULT_EXPANSION = 6
-LAST_CHECKED = "2026-12-29"
 
-# Lower expansion orders required to fit max_work (mirrors baselines/baselines.py CERTIFIED_EXPANSION_BY_MODEL).
-EXPANSION_BY_MODEL = {
-    "hubbard_grid": 4,
-    "schwinger_truncated": 4,
-    "schwinger_truncated_t14": 5,
-    "hubbard_honeycomb": 4,
-    "heisenberg_grid": 4,
-    "heisenberg_grid_10x10": 4,
-}
+sys.path.insert(0, str(ROOT / "baselines"))
+import baselines  # noqa: E402
 
-# Documented exact-vs-bound ratios at matched small instances from committed fieldnotes / README.
+DEFAULT_EXPANSION = baselines.CERTIFIED_EXPANSION
+EXPANSION_BY_MODEL = baselines.CERTIFIED_EXPANSION_BY_MODEL
+
+# Documented exact-vs-bound ratios at matched small instances from committed fieldnotes.
 # Tasks without a matched exact measurement are explicitly marked unknown.
 KNOWN_RATIOS = {
     "heisenberg_grid": {
         "exact_vs_bound_ratio": "132-512x",
         "reference_note": "fieldnotes/2026-12-26-heisenberg-6x6-pilot.md",
+        "ratio_source_date": "2026-12-26",
     },
     "heisenberg_chain": {
-        "exact_vs_bound_ratio": "20-80x (12q matched)",
+        "exact_vs_bound_ratio": "5.7-20x (12q, width-8 windows)",
         "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
+        "ratio_source_date": "2026-12-24",
     },
     "hubbard_chain": {
-        "exact_vs_bound_ratio": "20-80x (12q matched)",
+        "exact_vs_bound_ratio": "10-29x (12q, width-8 windows)",
         "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
+        "ratio_source_date": "2026-12-24",
+    },
+    "tfim_grid": {
+        "exact_vs_bound_ratio": "33-131x (3x4, no windows)",
+        "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
+        "ratio_source_date": "2026-12-24",
     },
 }
 
@@ -66,11 +68,10 @@ def build_report(suite=None):
             "exact_vs_bound_ratio": ratio,
             "ratio_status": "calibrated" if ratio else "unknown",
             "reference_note": known["reference_note"] if known else None,
-            "last_checked": LAST_CHECKED,
+            "ratio_source_date": known["ratio_source_date"] if known else None,
         })
     return {
         "default_expansion_order": DEFAULT_EXPANSION,
-        "last_checked": LAST_CHECKED,
         "tasks": tasks,
     }
 
@@ -91,7 +92,6 @@ def main():
         print(f"Missing {OUT_PATH.relative_to(ROOT)}; run with --write", file=sys.stderr)
         return 1
     current = json.loads(OUT_PATH.read_text(encoding="utf-8"))
-    # Compare structural fields (ignoring last_checked on drift check only if identical otherwise).
     if current != report:
         print(f"{OUT_PATH.relative_to(ROOT)} is out of date; run with --write", file=sys.stderr)
         return 1

@@ -1,11 +1,9 @@
 {
  "default_expansion_order": 6,
- "last_checked": "2026-12-29",
  "tasks": [
   {
    "cap_limits_expansion": false,
-   "exact_vs_bound_ratio": "20-80x (12q matched)",
-   "last_checked": "2026-12-29",
+   "exact_vs_bound_ratio": "5.7-20x (12q, width-8 windows)",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 120000000,
@@ -14,14 +12,14 @@
     "shape": "chain",
     "width": 8
    },
+   "ratio_source_date": "2026-12-24",
    "ratio_status": "calibrated",
    "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
    "task_id": "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3"
   },
   {
    "cap_limits_expansion": false,
-   "exact_vs_bound_ratio": "20-80x (12q matched)",
-   "last_checked": "2026-12-29",
+   "exact_vs_bound_ratio": "10-29x (12q, width-8 windows)",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 120000000,
@@ -30,6 +28,7 @@
     "shape": "chain",
     "width": 8
    },
+   "ratio_source_date": "2026-12-24",
    "ratio_status": "calibrated",
    "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
    "task_id": "lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3"
@@ -37,7 +36,6 @@
   {
    "cap_limits_expansion": false,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 120000000,
@@ -46,6 +44,7 @@
     "shape": "ring",
     "width": 8
    },
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3"
@@ -53,7 +52,6 @@
   {
    "cap_limits_expansion": false,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 120000000,
@@ -62,32 +60,33 @@
     "shape": "chain",
     "width": 8
    },
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3"
   },
   {
    "cap_limits_expansion": false,
-   "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
+   "exact_vs_bound_ratio": "33-131x (3x4, no windows)",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "tfim_grid",
    "patch_windows": null,
-   "ratio_status": "unknown",
-   "reference_note": null,
+   "ratio_source_date": "2026-12-24",
+   "ratio_status": "calibrated",
+   "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
    "task_id": "lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3"
   },
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 4,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "hubbard_grid",
    "patch_windows": null,
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3"
@@ -95,12 +94,12 @@
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 4,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "schwinger_truncated",
    "patch_windows": null,
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3"
@@ -108,12 +107,12 @@
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 5,
    "max_terms": 20000,
    "max_work": 120000000,
    "model": "schwinger_truncated_t14",
    "patch_windows": null,
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.schwinger-truncated-100q-t14-eps1e-3"
@@ -121,12 +120,12 @@
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 4,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "hubbard_honeycomb",
    "patch_windows": null,
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.hubbard-honeycomb-100q-t0.97-eps1e-3"
@@ -134,12 +133,12 @@
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": "132-512x",
-   "last_checked": "2026-12-29",
    "max_expansion_order": 4,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "heisenberg_grid",
    "patch_windows": null,
+   "ratio_source_date": "2026-12-26",
    "ratio_status": "calibrated",
    "reference_note": "fieldnotes/2026-12-26-heisenberg-6x6-pilot.md",
    "task_id": "lattice-evolution.heisenberg-6x6-36q-t0.4-eps1e-3"
@@ -147,20 +146,19 @@
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 4,
    "max_terms": 20000,
    "max_work": 159000000,
    "model": "heisenberg_grid_10x10",
    "patch_windows": null,
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.heisenberg-10x10-100q-t0.4-eps1e-3"
   },
   {
    "cap_limits_expansion": false,
-   "exact_vs_bound_ratio": "20-80x (12q matched)",
-   "last_checked": "2026-12-29",
+   "exact_vs_bound_ratio": "5.7-20x (12q, width-8 windows)",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 120000000,
@@ -169,14 +167,14 @@
     "shape": "chain",
     "width": 8
    },
+   "ratio_source_date": "2026-12-24",
    "ratio_status": "calibrated",
    "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
    "task_id": "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3-mixed"
   },
   {
    "cap_limits_expansion": false,
-   "exact_vs_bound_ratio": "20-80x (12q matched)",
-   "last_checked": "2026-12-29",
+   "exact_vs_bound_ratio": "10-29x (12q, width-8 windows)",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 120000000,
@@ -185,6 +183,7 @@
     "shape": "chain",
     "width": 8
    },
+   "ratio_source_date": "2026-12-24",
    "ratio_status": "calibrated",
    "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
    "task_id": "lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3-mixed"
@@ -192,7 +191,6 @@
   {
    "cap_limits_expansion": false,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 120000000,
@@ -201,32 +199,33 @@
     "shape": "ring",
     "width": 8
    },
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3-mixed"
   },
   {
    "cap_limits_expansion": false,
-   "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
+   "exact_vs_bound_ratio": "33-131x (3x4, no windows)",
    "max_expansion_order": 6,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "tfim_grid",
    "patch_windows": null,
-   "ratio_status": "unknown",
-   "reference_note": null,
+   "ratio_source_date": "2026-12-24",
+   "ratio_status": "calibrated",
+   "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
    "task_id": "lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3-mixed"
   },
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 4,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "hubbard_grid",
    "patch_windows": null,
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3-mixed"
@@ -234,12 +233,12 @@
   {
    "cap_limits_expansion": true,
    "exact_vs_bound_ratio": null,
-   "last_checked": "2026-12-29",
    "max_expansion_order": 4,
    "max_terms": 20000,
    "max_work": 60000000,
    "model": "schwinger_truncated",
    "patch_windows": null,
+   "ratio_source_date": null,
    "ratio_status": "unknown",
    "reference_note": null,
    "task_id": "lattice-evolution.schwinger-truncated-100q-t0.38-eps1e-3-mixed"

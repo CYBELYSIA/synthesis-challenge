@@ -972,6 +972,20 @@ def main():
         if task["track"] == "block-encoding":
             write_block_encoding_task(task, suite, out_dir, manifest)
             continue
+        if task["track"] == "arithmetic":
+            text = json.dumps(task, indent=1) + "\n"
+            (out_dir / f"{tid}.json").write_text(text)
+            manifest["tasks"][tid] = {
+                "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "track": task["track"],
+                "role": task["role"],
+                "target_qubits": task["target_qubits"],
+                "max_ancillas": task["max_ancillas"],
+                "max_ops": task["max_ops"],
+                "max_qubits": task["max_qubits"],
+                "check": "arithmetic",
+            }
+            continue
         if task.get("check") == "bound":
             write_bound_task(task, suite, out_dir, manifest)
             continue

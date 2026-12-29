@@ -178,6 +178,58 @@ def reordered(data):
     return ("\n".join(lines[:3]) + "\n" + layer_order(blocks) + "".join(runs.values())).encode("ascii")
 
 
+# The lines of an arithmetic circuit file. verify/arithmetic.py parses with the same grammar.
+ARITHMETIC_MAGIC = "synthesis-arithmetic 1"
+ARITHMETIC_HEADER_LINES = 6  # magic, task, qubits, input, output, "ops"
+_ARITH_OP_RE = re.compile(r"(X|CNOT|AND|AND_UNC)((?: (?:0|[1-9][0-9]*))+)")
+_ARITH_ARITY = {"X": 1, "CNOT": 2, "AND": 3, "AND_UNC": 3}
+
+
+def arithmetic_reordered(data):
+    """An arithmetic circuit file with its ops in one fixed order; any other bytes unchanged.
+
+    The order is by layer (one more than the last layer that touches any of the
+    op's qubits), then by smallest qubit. Ops of one layer are on disjoint
+    qubits, so ops that share a qubit keep their order, and two files that
+    differ only by swapping neighbouring ops on disjoint qubits give the same
+    text. Such ops commute, and each one's check in verify/arithmetic.py (a
+    clean AND target, an AND_UNC target equal to the AND) reads only its own
+    qubits, so the swap changes neither the map nor the verdict. Never raises:
+    bytes that are too long, not ASCII, under another first line or with an op
+    line off the grammar come back as they are. The header is kept as it is and
+    every op line is moved whole, so a file the parser refuses never comes out
+    equal to one it accepts.
+    """
+    if (len(data) > MAX_CIRCUIT_BYTES or not data.startswith(ARITHMETIC_MAGIC.encode() + b"\n")
+            or not data.endswith(b"\n") or not data.isascii()):
+        return data
+    lines = data.decode("ascii")[:-1].split("\n")
+    if len(lines) < ARITHMETIC_HEADER_LINES or lines[ARITHMETIC_HEADER_LINES - 1] != "ops":
+        return data
+    layer, ops = {}, []
+    for line in lines[ARITHMETIC_HEADER_LINES:]:
+        m = _ARITH_OP_RE.fullmatch(line)
+        if not m:
+            return data
+        qs = [int(q) for q in m.group(2).split()]
+        if len(qs) != _ARITH_ARITY[m.group(1)] or len(set(qs)) != len(qs):
+            return data
+        n = max(layer.get(q, 0) for q in qs) + 1
+        for q in qs:
+            layer[q] = n
+        ops.append((n, min(qs), line))
+    ops.sort(key=lambda op: op[:2])
+    return ("\n".join(lines[:ARITHMETIC_HEADER_LINES] + [line for _, _, line in ops]) + "\n").encode("ascii")
+
+
+def canonical(data):
+    """A circuit file in the one order the duplicate check compares: `reordered` or `arithmetic_reordered` by its
+    first line; any other bytes unchanged."""
+    if data.startswith(ARITHMETIC_MAGIC.encode() + b"\n"):
+        return arithmetic_reordered(data)
+    return reordered(data)
+
+
 def same_circuit(family):
     """How entries with one duplicate_fingerprint match, for a refusal."""
     return ("the same gates" + (" at every scored size" if family else "")
@@ -191,12 +243,13 @@ def duplicate_fingerprint(circuits, unscored, reorder=True):
     changing one does not make a new entry. The task is read from the circuit's
     second line; one that names the wrong task is refused by the verifier.
 
-    The order of two-qubit gates on disjoint qubits does not count (see
-    `reordered`), so this is not always the SHA-256 of the file, which is what
-    receipts and submission.json record. Without `reorder` the bytes are hashed
+    The order of two-qubit gates on disjoint qubits does not count, nor for an
+    arithmetic circuit the order of ops on disjoint qubits (see `canonical`),
+    so this is not always the SHA-256 of the file, which is what receipts and
+    submission.json record. Without `reorder` the bytes are hashed
     as they are.
     """
     scored = {n: d for n, d in circuits.items()
               if d.split(b"\n", 2)[1:2] not in [[b"task " + t.encode()] for t in unscored]}
-    return fingerprint({n: hashlib.sha256(reordered(d) if reorder else d).hexdigest()
+    return fingerprint({n: hashlib.sha256(canonical(d) if reorder else d).hexdigest()
                         for n, d in (scored or circuits).items()})

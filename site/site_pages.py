@@ -18,9 +18,10 @@ import site_problems
 import site_purpose
 from datetime import datetime
 
-from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, scatter_svg, size_chart_svg
-from site_data import BADGE_INFO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, layout, \
-    leading_sizes, source_status, verify
+from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, progress_table as progress_sr_table, \
+    scatter_svg, scatter_table, size_chart_svg, size_chart_table
+from site_data import BADGE_INFO, HEADROOM_RATIO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, \
+    frontmatter, is_arithmetic, layout, leading_sizes, source_status, verify
 from site_block import axis_name
 import site_render
 from site_ledger import changes, figure_lines, ledger_records
@@ -28,7 +29,7 @@ from site_refs import REFS
 import references  # noqa: E402  (verify/, on the path site_data sets)
 from verify import blob_pins  # noqa: E402
 from site_render import REPO, REPO_ROOT, SITE_NAME, SITE_URL, authors_compact, authors_html, draft_banner, formulas, \
-    head, json_for_html, md_to_html, page_footer, page_hero, safe_url
+    head, json_for_html, md_to_html, page_footer, page_hero, page_title, page_topbar, safe_url
 
 LEVEL_TEXT = {"invalid": "invalid", "valid": "valid", "record": "record", "significant_record": "significant record"}
 
@@ -73,10 +74,23 @@ MODEL_NAME = {
 }
 
 
+# The readable name of each function of the arithmetic track (verify/arithmetic.py, `targets`).
+ARITHMETIC_NAME = {"rsqrt": "Reciprocal square root", "arcsin": "Metropolis arcsin angle",
+                   "mod_mul": "Modular multiplication by a constant"}
+
+
 def task_title(task):
     """A task's readable name, such as "LiH, 8 qubits, controlled", or its id if its model has no name here."""
     if site_block.is_block_encoding(task):
         return site_block.title(task)
+    if is_arithmetic(task):
+        spec = task["spec"]
+        name = ARITHMETIC_NAME.get(spec["function"])
+        if name is None:
+            return task["id"].split(".", 1)[1]
+        if spec["input_bits"] == spec["output_bits"] and spec.get("tolerance") == 0:
+            return f"{name}, {spec['input_bits']} bits"
+        return f"{name}, {spec['output_bits']} output bits"
     name = MODEL_NAME.get(task.get("model"))
     if name is None:
         return task["id"].split(".", 1)[1]
@@ -254,7 +268,9 @@ def source_chip(e):
 
 def dense_cap_text(task):
     """The dense-op cap, or the caps for 0, 1, ... ancillas."""
-    cap = task["max_dense_ops"]
+    cap = task.get("max_dense_ops")
+    if cap is None:
+        return "\u2014"
     return f"{cap:,}" if isinstance(cap, int) else " / ".join(f"{c:,}" for c in cap)
 
 
@@ -371,13 +387,20 @@ def plain(fragment, limit=300):
 
 
 def _shell(title, path, lead, status, rel, description=None, sub=""):
-    """The head, banner and hero of a page. Its meta description is `description`, else its lead as plain text; the
-    board's own page keeps the site's."""
+    """The head, banner, header and <main> opening of a page.
+
+    The home page keeps the full hero banner; subpages use a slim sticky topbar
+    and place the page title at the top of <main>.
+    """
     if description is None and path:
         description = plain(lead)
-    return [head(f"{title} | Synthesis Challenge" if title != "Synthesis Challenge" else title, rel=rel,
-                 path=path, description=description), draft_banner(status),
-            page_hero(esc(title), lead, rel, esc(sub), path="index.html" if path == "" else path)]
+    head_html = head(f"{title} | Synthesis Challenge" if title != "Synthesis Challenge" else title, rel=rel,
+                     path=path, description=description)
+    banner = draft_banner(status)
+    main_open = "<main class=wrap id=main tabindex=-1>"
+    if path in ("", "index.html"):
+        return [head_html, banner, page_hero(esc(title), lead, rel, esc(sub), path="index.html"), main_open]
+    return [head_html, banner, page_topbar(rel, path=path), main_open, page_title(esc(title), lead, esc(sub))]
 
 
 ROW_CAP_SCRIPT = (
@@ -394,9 +417,18 @@ ROW_CAP_SCRIPT = (
     "tbl.parentNode.insertBefore(btn,tbl.nextSibling);});})();</script>"
 )
 
+COPY_ID_SCRIPT = (
+    "<script>(function(){document.addEventListener('click',function(ev){"
+    "var b=ev.target.closest('button.copyid');if(!b||!navigator.clipboard)return;"
+    "var text=b.getAttribute('data-copy')||'';"
+    "navigator.clipboard.writeText(text).then(function(){"
+    "var orig=b.textContent;b.textContent='Copied';"
+    "setTimeout(function(){b.textContent=orig;},1200);});});})();</script>"
+)
 
-def _close(rel=""):
-    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + "</body></html>"
+
+def _close(rel="", *, copy_id=False):
+    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + (COPY_ID_SCRIPT if copy_id else "") + "</body></html>"
 
 
 def family_row_figures(receipt):
@@ -439,7 +471,12 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
     ratio = ""
     target = error and (error.get("epsilon_target") or error.get("delta_target"))
     if error and error.get("achieved_error") is not None and target:
-        ratio = f"{error['achieved_error'] / target:.3f}"
+        val = error["achieved_error"] / target
+        pct = max(0.0, min(100.0, val * 100.0))
+        warn = " warn" if val > HEADROOM_RATIO else ""
+        ratio = (f"<span class=headroom><span class=hbar aria-hidden=true>"
+                 f"<span class='hfill{warn}' style='width:{pct:.1f}%'></span></span>"
+                 f"<span class=hval>{val:.3f}</span></span>")
     if r.get("track_id") == "block-encoding" and tuple(axes) != frontier.BLOCK_AXES:
         res = {}  # its figures are on other axes, shown on its task's page
     badges = badge_chips(e)
@@ -861,7 +898,7 @@ def record_target(board, tb):
     first point in board order on a tie. None for a task that is not scored or has no significance point.
     """
     task = tb["task"]
-    if task["role"] != "scored" or site_block.is_block_encoding(task):  # qubits, not ancillas: `cli/synth.py targets`
+    if task["role"] != "scored" or site_block.is_block_encoding(task) or is_arithmetic(task):  # qubits, not ancillas: `cli/synth.py targets`
         return None
     ents = {e["id"]: e for e in tb["baselines"] + tb["submissions"]}
 
@@ -915,7 +952,6 @@ def home_page(board):
     P = _shell("Synthesis Challenge", "", "Cheaper fault-tolerant circuits for Hamiltonian evolution. Every entry is "
                "a Clifford+T circuit, checked by a static verifier to &epsilon; = 10<sup>&minus;3</sup> and ranked on "
                "its task's Pareto frontier of T-count, T-depth and ancillas.", status, "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append(stat_band(board))
     P.append(dataset_markup(board))
     P.append(participate_block(board))
@@ -932,6 +968,7 @@ def home_page(board):
             is_open = not any(e["receipt"].get("passed") for e in tb["submissions"])
             target = target_text(task, record_target(board, tb))
             block = site_block.is_block_encoding(task)
+            arith = is_arithmetic(task)
             top = leader(tb) if task["role"] == "scored" else None
             P.append("<div class=taskcard>" + site_pictures.thumbnail(task) +
                      f"<h3><a href='{task_href(tid)}'>{esc(task_title(task))}</a></h3>"
@@ -940,7 +977,9 @@ def home_page(board):
                      f"<p>{problem_lead([task]) or prose(task['description'])}</p>"
                      "<dl class=facts>"
                      f"<dt>Role</dt><dd>{role}</dd>"
-                     + (f"<dt>&delta;</dt><dd>{esc(task['delta'])} Ha</dd>" if block else f"<dt>t</dt><dd>{esc(task['t'])}</dd>")
+                     + (f"<dt>&delta;</dt><dd>{esc(task['delta'])} Ha</dd>" if block
+                        else f"<dt>Bits</dt><dd>{esc(task['spec']['input_bits'])}\u2192{esc(task['spec']['output_bits'])}</dd>" if arith
+                        else f"<dt>t</dt><dd>{esc(task['t'])}</dd>")
                      + "".join(f"<dt>Best {axis_name(a)}</dt><dd>{num(best(tb, a))}</dd>"
                                for a in _task_axes(task)[:2]) +
                      f"<dt>Entries</dt><dd>{len(tb['submissions'])} submitted, {count(len(tb['baselines']), 'baseline', 'baselines')}</dd>"
@@ -1000,6 +1039,31 @@ def reference_comparison(tb, axes, rel=""):
             "general method may already be listed below.</p>")
 
 
+def general_frontier_section(b, ents, axes, rel="", *, block=False, family=False):
+    """Unranked nested frontier over baselines and entries that declare `training_regime == "general"`."""
+    gf = b.get("general_frontier") or []
+    if not gf:
+        return ""
+    heading = ("<h2 id=general-frontier>General-method frontier "
+               "<span class=hint>(unranked, self-reported)</span></h2>")
+    intro = ("<p class=reference>Computed over baselines and entries whose self-reported "
+             "<code>training_regime</code> is <code>general</code>. "
+             "This view is unranked and does not change the overall Pareto frontier or any entry's level. "
+             "Nobody checks the declared regime.</p>")
+    if gf == b["frontier"]:
+        return heading + intro + "<p>Coincides with the overall Pareto frontier above.</p>"
+    if family:
+        items = "".join(
+            f"<li><a href='{entry_href(s, rel)}'>{esc(s)}</a> "
+            f"({'baseline' if ents[s]['baseline'] else 'self-reported general'})</li>"
+            for s in gf if s in ents
+        )
+        return heading + intro + f"<ul>{items}</ul>"
+    head = block_table_head(rel) if block else table_head(axes, rel)
+    row = (lambda e: block_entry_row(e, rel)) if block else (lambda e: entry_row(e, rel, axes=axes))
+    return heading + intro + head + "".join(row(ents[s]) for s in gf if s in ents) + "</tbody></table>"
+
+
 def ancilla_budgets(tb, ents, axes, rel=""):
     """The frontier under each ancilla budget (ancillas <= k), shown only where it is not the task's own frontier.
 
@@ -1025,9 +1089,10 @@ def ancilla_budgets(tb, ents, axes, rel=""):
     return "".join(P)
 
 
-def chart_box(svg):
+def chart_box(svg, sr_table=""):
     """A chart that scrolls sideways on a narrow screen, where shrinking it would make its text too small to read."""
-    return f"<div class=chartbox tabindex=0 role=region aria-label='Chart, scrolls sideways on a narrow screen'>{svg}</div>"
+    return (f"<div class=chartbox tabindex=0 role=region aria-label='Chart, scrolls sideways on a narrow screen'>"
+            f"{svg}{sr_table}</div>")
 
 
 KIND_NAMES = {"instance_specific": "fitted to this task", "general": "general method", "baseline": "baseline",
@@ -1050,7 +1115,7 @@ def cost_scatter(ents, on_frontier, axes, rel=""):
     return (f"<h2>{y} against {x}</h2><p>Cheaper is down and to the left. The outlined, named entries are on the Pareto "
             f"frontier, which also counts {budget}.{declared} Each point links to its entry. Points can "
             f"overlap: the table of <a href='#entries'>all entries</a> lists every one.</p>"
-            f"<ul class=chartkey>{key}</ul>" + chart_box(scatter_svg(points, x, y)))
+            f"<ul class=chartkey>{key}</ul>" + chart_box(scatter_svg(points, x, y), scatter_table(points, x, y)))
 
 
 def _epoch(iso):
@@ -1126,7 +1191,8 @@ def progress(board, b, axes, sizes=None):
         if any(e["level"] != "significant_record" for e in subs):
             key.append(dot.format("pt") + "other entry" + (", in its size's shape" if sizes else ""))
         P.append(f"<h3>{f'Fewest {name}' if axis in ('ancillas', 'logical_qubits') else f'Best {name}'} so far</h3><ul class=chartkey>" + "".join(f"<li>{k}</li>" for k in key) + "</ul>"
-                 + chart_box(progress_svg(series, name, start=start, end=end, timed=timed, what=what)))
+                 + chart_box(progress_svg(series, name, start=start, end=end, timed=timed, what=what),
+                             progress_sr_table(series, name, timed=timed)))
     return "".join(P)
 
 
@@ -1144,6 +1210,8 @@ def problem_lead(tasks, family=False):
     """The plain sentence of site_problems, as HTML, or None for a model that has none."""
     if not family and site_block.is_block_encoding(tasks[0]):
         text = site_block.lead(tasks[0])
+    elif not family and is_arithmetic(tasks[0]):
+        text = tasks[0].get("scenario") or tasks[0]["description"]
     else:
         text = site_problems.lead(tasks, family)
     return text and esc(text)
@@ -1178,7 +1246,7 @@ def related_boards(board, own, rel=""):
     """The other tasks and families on the same kind of model, and what sets each apart. Empty if there are none."""
     kind = lambda model: model.split("_")[0]  # noqa: E731
     listed = {tid: ([tb["task"]], task_title(tb["task"]), task_href(tid, rel)) for tid, tb in board["tasks"].items()
-              if not site_block.is_block_encoding(tb["task"])}  # a block encoding is no evolution of the same H
+              if not site_block.is_block_encoding(tb["task"]) and not is_arithmetic(tb["task"])}  # a block encoding or arithmetic task is no evolution of H
     listed |= {fid: ([m["task"] for m in fb["family"]["members"]], family_title(fb["family"]), family_href(fid, rel))
                for fid, fb in board["families"].items()}
     if own not in listed:
@@ -1295,6 +1363,33 @@ def task_strip(board, tb, rel="../"):
                  "<a href='#frontier'>Pareto frontier</a> &middot; <a href='#entries'>all entries</a>")
     return ("<section class=figstrip aria-label='Best figures'><div class=figcells>" + "".join(cells) + "</div>"
             + "".join(f"<p>{x}</p>" for x in lines if x) + "</section>")
+
+
+def arith_task_page(board, tid):
+    """Task page for an arithmetic-track task (AND-count, AND-depth, ancillas, eps-dominance rule)."""
+    tb = board["tasks"][tid]
+    task = tb["task"]
+    suite = board["suite"]
+    status = suite.get("status")
+    rel = "../"
+    axes = frontier.ARITHMETIC_AXES
+    all_entries = tb["baselines"] + list(reversed(tb["submissions"]))
+    spec = task["spec"]
+    P = _shell(task_title(task), f"tasks/{tid}.html", prose(task["description"]), status, rel,
+               description=task["description"], sub=tid)
+    P.append("<section class=facts><dl class=facts>"
+             f"<dt>Task id</dt><dd><code>{esc(tid)}</code></dd>"
+             f"<dt>Function</dt><dd>{esc(spec['function'])}</dd>"
+             f"<dt>Bits</dt><dd>{esc(spec['input_bits'])}\u2192{esc(spec['output_bits'])}</dd>"
+             f"<dt>Tolerance</dt><dd>{esc(spec.get('tolerance', 0))}</dd>"
+             f"<dt>Caps</dt><dd>{task['max_ops']:,} ops, {task['max_qubits']:,} qubits</dd>"
+             f"<dt>Gate set</dt><dd>X, CNOT, AND, AND_UNC</dd>"
+             f"<dt>Significance rule</dt><dd>eps-dominance ({esc(suite['significance_bar'])})</dd>"
+             "</dl></section>")
+    P.append("<h2 id=entries>Entries</h2>")
+    P.append(table_head(axes, rel) + "".join(entry_row(e, axes, rel) for e in all_entries) + "</tbody></table>")
+    P.append(_close(rel))
+    return "\n".join(P)
 
 
 # Documented cap-driven method exclusions from research/OPEN_PROBLEMS.md (issue #529).
@@ -1460,9 +1555,9 @@ def bound_quality_html(task, path=BOUND_TIGHTNESS_PATH):
     data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     row = next((t for t in data.get("tasks", []) if t.get("task_id") == task.get("id")), None)
     if row is None:
-        return ("<section class=boundquality id=bound-quality><h2>Bound quality</h2>"
+        return ("<h2 id=bound-quality>Bound quality</h2>"
                 "<p class=note><b>Missing calibration:</b> this bound-checked task has no entry in "
-                "<code>calibration/bound_tightness.json</code>.</p></section>")
+                "<code>calibration/bound_tightness.json</code>.</p>")
     pw = row.get("patch_windows")
     pw_text = f"{pw['shape']}, width {pw['width']}" if isinstance(pw, dict) else "none"
     order = row.get("max_expansion_order")
@@ -1470,16 +1565,21 @@ def bound_quality_html(task, path=BOUND_TIGHTNESS_PATH):
     ratio = row.get("exact_vs_bound_ratio")
     ratio_text = (esc(ratio) if ratio else "unknown (no matched small-instance measurement)")
     ref = row.get("reference_note")
-    ref_html = f" &middot; <a href='{REPO}/{esc(ref)}'>{esc(ref)}</a>" if ref else ""
+    src_date = row.get("ratio_source_date")
+    if ref:
+        date_html = f" ({esc(src_date)})" if src_date else ""
+        source_html = f"<a href='{REPO}/{esc(ref)}'>{esc(ref)}</a>{date_html}"
+    else:
+        source_html = "none"
     return (
-        "<section class=boundquality id=bound-quality><h2>Bound quality</h2>"
+        "<h2 id=bound-quality>Bound quality</h2>"
         "<p>Rankings on this task use a certified commutator bound, not exact error.</p>"
         "<dl class=facts>"
-        f"<dt>Exact vs bound ratio</dt><dd>{ratio_text}{ref_html}</dd>"
+        f"<dt>Exact vs bound ratio</dt><dd>{ratio_text}</dd>"
+        f"<dt>Ratio source</dt><dd>{source_html}</dd>"
         f"<dt>Patch windows</dt><dd>{esc(pw_text)}</dd>"
         f"<dt>Max expansion order</dt><dd>{esc(order)}{esc(order_flag)}</dd>"
-        f"<dt>Last checked</dt><dd>{esc(row.get('last_checked') or 'unknown')}</dd>"
-        "</dl></section>"
+        "</dl>"
     )
 
 
@@ -1488,6 +1588,8 @@ def task_page(board, tid):
     task = tb["task"]
     if site_block.is_block_encoding(task):
         return block_task_page(board, tid)
+    if is_arithmetic(task):
+        return arith_task_page(board, tid)
     suite = board["suite"]
     status = suite.get("status")
     rel = "../"
@@ -1496,7 +1598,6 @@ def task_page(board, tid):
     ents = {e["id"]: e for e in all_entries}
     P = _shell(task_title(task), f"tasks/{tid}.html", problem_lead([task]) or prose(task["description"]), status, rel,
                description=task_description(tb), sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append(task_strip(board, tb, rel))
     if task.get("mixtures"):
         parent = task["mixed_variant_of"]
@@ -1531,6 +1632,7 @@ def task_page(board, tid):
     P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
+    P.append(general_frontier_section(tb, ents, axes, rel))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
     P.append(cap_headroom_html(tb))
@@ -1549,7 +1651,7 @@ def task_page(board, tid):
     P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True) for e in all_entries) + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1654,7 +1756,6 @@ def block_task_page(board, tid):
     ents = {e["id"]: e for e in all_entries}
     lead = esc(site_block.lead(task) or task["description"])
     P = _shell(task_title(task), f"tasks/{tid}.html", lead, status, rel, sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     if task["role"] == "scored":
         P.append("<section class=figstrip aria-label='Leader'><p>"
                  f"{leader_strip_line(tb, rel, fmt=lambda v: site_block.figure(axes[0], v))}</p></section>")
@@ -1675,6 +1776,7 @@ def block_task_page(board, tid):
     P.append(block_table_head(rel) + "".join(block_entry_row(ents[s], rel) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
+    P.append(general_frontier_section(tb, ents, axes, rel, block=True))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(qubit_budgets(tb, ents, rel))
     P.append(progress(board, tb, axes))
@@ -1694,7 +1796,7 @@ def block_task_page(board, tid):
              + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1794,6 +1896,8 @@ def _axis_label(axis):
 def _task_axes(task):
     if site_block.is_block_encoding(task):
         return frontier.BLOCK_AXES
+    if is_arithmetic(task):
+        return frontier.ARITHMETIC_AXES
     return frontier.AXES[task.get("gate_set", "clifford+t")]
 
 
@@ -1834,7 +1938,6 @@ def family_page(board, fid):
     lead = problem_lead([m["task"] for m in family["members"]], family=True) or prose(family["description"])
     P = _shell(family_title(family), f"families/{fid}.html", lead, board["suite"].get("status"), rel,
                description=f"{family_title(family)}: {plain(lead)}", sub=fid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     if family["status"] == "draft":
         P.append("<p><b>Draft family:</b> its members and caps can still change, and it takes no entries yet. Only the "
                  "baselines are listed.</p>")
@@ -1924,10 +2027,14 @@ def family_page(board, fid):
                 continue
             for s in series:
                 s["points"] = [(n, figures[s["id"]][n][axis]) for n in sizes]
-            P.append(f"<h3>{_axis_label(axis)}</h3>" + chart_box(size_chart_svg(series, axis, _axis_label(axis), scored)))
+            P.append(f"<h3>{_axis_label(axis)}</h3>" + chart_box(
+                size_chart_svg(series, axis, _axis_label(axis), scored),
+                size_chart_table(series, _axis_label(axis), scored)))
 
     if family["status"] != "draft":
         P.append(progress(board, fb, axes, sizes=[n for n in sizes if scored[n]]))
+    ents = {e["id"]: e for e in fb["baselines"] + fb["submissions"]}
+    P.append(general_frontier_section(fb, ents, axes, rel, family=True))
     P.append("<h2>Entries</h2>" + compiler_reference(family, rel))
     everyone = fb["baselines"] + list(reversed(fb["submissions"]))
     if not everyone:
@@ -1969,7 +2076,7 @@ def family_page(board, fid):
                      f"<td data-label='Leads at'>{', '.join(map(str, at)) + ' qubits' if at else '-'}</td>{cells}"
                      f"<td data-label=Authors><span>{authors_compact([str(a) for a in authors]) if authors else '-'}</span></td></tr>")
         P.append("</tbody></table>")
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -2025,7 +2132,6 @@ def entry_page(board, sid):
         name = family_title(board["families"][e["family_id"]]["family"]) if e["family_id"] in board["families"] else e["family_id"]
         lead = f"Entry for the family <a href='{family_href(e['family_id'], rel)}'>{esc(name)}</a>"
     P = _shell(sid, f"entries/{sid}.html", lead, status, rel, description=entry_description(board, e))
-    P.append("<main class=wrap id=main tabindex=-1>")
     badges = badge_chips(e)
     P.append(f"<p>{level_chip(e)}{' ' + badges if badges else ''}</p>")
     if not r.get("passed"):
@@ -2259,7 +2365,6 @@ def rules_page(board):
     P = _shell("Rules", "rules.html", "How entries are verified and ranked. The verifier in <code>verify/</code> "
                "is the binding implementation.", suite.get("status"), "")
     bar = esc(percent(suite["significance_bar"]))
-    P.append("<main class=wrap id=main tabindex=-1>")
     bound = [tb["task"] for tb in board["tasks"].values() if tb["task"].get("check") == "bound"]
     P.append("<h2>Valid</h2><p>The circuit uses only {H, S, Sdg, X, Y, Z, T, Tdg, CNOT, CZ}, stays within its "
              "task's qubit, gate and dense-op caps, returns every ancilla to |0&#10217;, and its phase-invariant "
@@ -2387,7 +2492,6 @@ def significant_records_page(board):
     P = _shell("Significant records", "significant-records.html", "Entries that cleared the significance bar, "
                "in merge order. A significant record keeps its level after it is beaten.",
                board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     sig = [board["entries"][s] for s in board["merged_order"]
            if board["entries"][s]["level"] == "significant_record"]
     if not sig:
@@ -2438,7 +2542,6 @@ def changes_page(board):
     """Every merge that moved a frontier, newest first, from the ledger."""
     P = _shell("Changes", "changes.html", "Every merge that moved a frontier, newest first: its figures, how far each "
                "moved and the entries it pushed off the frontier.", board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     recs, merged = changes(board), len(board["merged_order"])
     P.append(f"<p>{count(len(recs), 'merge', 'merges')} of {merged} moved the Pareto frontier of a task or a family: "
              "when each merged, no entry listed then was at least as good on every ranked axis. Each figure is followed "
@@ -2502,7 +2605,6 @@ def fieldnotes_page(board):
     """
     P = _shell("Fieldnotes", "fieldnotes.html", "Dated research notes on synthesis attempts, including approaches "
                "that did not advance the frontier.", board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     notes = board.get("fieldnotes") or []
     if not notes:
         P.append("<p>No fieldnotes yet. See <a href='" + REPO + "/SUBMIT.md'>SUBMIT.md</a> for how to add one.</p>")
@@ -2531,7 +2633,6 @@ def fieldnote_page(board, fn):
     of = f" of {meta['date']}" if meta.get("date") else ""
     P = _shell(title, f"fieldnotes/{fn['slug']}.html", f"Fieldnote{esc(of)}. <a href='{rel}fieldnotes.html'>All fieldnotes</a>",
                board["suite"].get("status"), rel, description=f"Fieldnote{of}: {title}")
-    P.append("<main class=wrap id=main tabindex=-1>")
     bits = []
     if meta.get("author"):
         bits.append(authors_html([meta["author"]]))
@@ -2662,7 +2763,6 @@ def contributors_page(board):
     """Everyone the board credits, in alphabetical order of handle, with what credits them. Nothing here is ranked."""
     P = _shell("Contributors", "contributors.html", "Everyone credited by an entry, a write-up or a fieldnote.",
                board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     people = board.get("contributors") or []
     P.append(f"<p>{count(len(people), 'contributor', 'contributors')}, in alphabetical order of handle, never ranked. "
              "An entry credits the authors in its <code>submission.json</code>. A write-up in <code>notes/</code> "
@@ -2742,7 +2842,7 @@ def faq_page(status, root=ROOT):
     P = _shell("Frequently asked questions", "faq.html", "How entries are measured, counted, submitted and cited.",
                status, "", description="Questions about the Synthesis Challenge: how error, T-count and T-depth are "
                                        "measured, and how to submit and cite a circuit.")
-    P.append("<main class=wrap id=main tabindex=-1><div class=faqpage>")
+    P.append("<div class=faqpage>")
     P.append(md_to_html(intro.split("\n", 1)[1], ugc=False))  # without the title, which the hero shows
     taken = set()
     for section in sections:
@@ -2756,6 +2856,6 @@ def not_found_page(status):
     # Served at any depth, so every link is absolute.
     rel = SITE_URL + "/"
     P = _shell("Not found", None, "That page is not on the board.", status, rel)
-    P.append(f"<main class=wrap id=main tabindex=-1><p><a href='{rel}index.html'>Back to the board</a></p>")
+    P.append(f"<p><a href='{rel}index.html'>Back to the board</a></p>")
     P.append(_close(rel))
     return "\n".join(P)

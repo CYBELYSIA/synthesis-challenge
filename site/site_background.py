@@ -17,7 +17,7 @@ import urllib.parse
 import site_problems
 from site_pages import esc, sci, task_href, task_title, term
 from site_refs import REFS
-from site_render import REPO, draft_banner, head, page_footer, page_hero, safe_url
+from site_render import REPO, draft_banner, head, page_footer, page_title, page_topbar, safe_url
 
 REF_KEYS = {e["key"] for e in REFS}
 EVOLUTION = site_problems.EVOLUTION
@@ -309,9 +309,10 @@ def background_page(board):
                           "and how a Hamiltonian becomes a Clifford+T circuit: a five-minute introduction to the "
                           "Synthesis Challenge."),
          draft_banner(status),
-         page_hero("Background", "What the board measures and why, in five minutes: Hamiltonian simulation, T gates, "
-                   "product formulas and the synthesis of rotations.", path="background.html"),
+         page_topbar(path="background.html"),
          "<main class=wrap id=main tabindex=-1>",
+         page_title("Background", "What the board measures and why, in five minutes: Hamiltonian simulation, T gates, "
+                    "product formulas and the synthesis of rotations."),
          f"<p class=goal>Every entry on the board is a circuit for one operation, {EVOLUTION}. This page says what that "
          "operation is for, why its cost is counted in T gates, and how a Hamiltonian becomes a circuit of H, S, T and "
          "CNOT gates. It assumes no background in compiling circuits.</p>",
