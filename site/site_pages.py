@@ -1344,6 +1344,157 @@ def arith_task_page(board, tid):
     P.append(table_head(axes, rel) + "".join(entry_row(e, axes, rel) for e in all_entries) + "</tbody></table>")
     P.append(_close(rel))
     return "\n".join(P)
+# Documented cap-driven method exclusions from research/OPEN_PROBLEMS.md (issue #529).
+# Keyed by substring match on task_id so revised or sibling task ids are also annotated transparently.
+DOCUMENTED_CAP_EXCLUSIONS = (
+    ("n2-", "The 2-ancilla dense-op cap (680; 730 before suite 0.13.0) is below the 1,406–1,446 needed by general layered baselines (research/OPEN_PROBLEMS.md)."),
+    ("heisenberg-2d", "Bound-checked work cap admits only low expansion orders (order 4) within the runner budget."),
+    ("schwinger", "Bound-checked work cap admits only low expansion orders (order 4) within the runner budget."),
+)
+
+CAP_NEAR_BINDING = 0.80
+
+
+def _dense_cap_for_ancillas(task, ancillas):
+    cap = task.get("max_dense_ops")
+    if isinstance(cap, int) and not isinstance(cap, bool):
+        return cap
+    if isinstance(cap, list) and cap:
+        idx = ancillas if isinstance(ancillas, int) and 0 <= ancillas < len(cap) else len(cap) - 1
+        val = cap[idx]
+        return val if isinstance(val, int) and not isinstance(val, bool) else None
+    return None
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
+    """Compute cap utilization, headroom, near-binding status and documented method exclusions for one task."""
+    task = tb.get("task") or {}
+    tid = task.get("id", "")
+    all_entries = list(tb.get("baselines") or []) + list(tb.get("submissions") or [])
+    ents = {e["id"]: e for e in all_entries}
+    frontier_ids = list(tb.get("frontier") or [])
+
+    caps = {}
+    for k in ("max_gates", "max_dense_ops", "max_terms", "max_work", "max_ancillas"):
+        if k in task and task[k] is not None:
+            caps[k] = task[k]
+
+    metrics = {}
+    max_util = None
+
+    def _record(metric_name, used, cap):
+        nonlocal max_util
+        if not (_is_int(used) and _is_int(cap) and cap > 0):
+            return
+        util = used / cap
+        headroom = cap - used
+        cur = metrics.get(metric_name)
+        if cur is None or util > cur["utilization"]:
+            metrics[metric_name] = {
+                "used": used,
+                "cap": cap,
+                "headroom": headroom,
+                "utilization": round(util, 4),
+            }
+        if max_util is None or util > max_util:
+            max_util = util
+
+    for sid in frontier_ids:
+        e = ents.get(sid)
+        if not e:
+            continue
+        r = e.get("receipt") or {}
+        if not r.get("passed"):
+            continue
+        res = r.get("resources") or {}
+        err = r.get("error") or {}
+        if "max_gates" in caps and _is_int(res.get("total_gates")):
+            _record("gates", res["total_gates"], caps["max_gates"])
+        if "max_dense_ops" in caps:
+            used_dense = res.get("dense_ops")
+            if not _is_int(used_dense):
+                used_dense = r.get("dense_ops")
+            dcap = _dense_cap_for_ancillas(task, res.get("ancillas"))
+            if _is_int(used_dense) and _is_int(dcap):
+                _record("dense_ops", used_dense, dcap)
+        if "max_terms" in caps:
+            used_terms = res.get("terms") if _is_int(res.get("terms")) else r.get("terms")
+            if _is_int(used_terms):
+                _record("terms", used_terms, caps["max_terms"])
+        if "max_work" in caps:
+            used_work = err.get("work") if _is_int(err.get("work")) else r.get("work")
+            if _is_int(used_work):
+                _record("work", used_work, caps["max_work"])
+
+    exclusions = []
+    if task.get("max_ancillas") == 0:
+        exclusions.append("Ancilla cap is 0: excludes ancilla-assisted and Hamming-weight phasing methods.")
+    for needle, note in DOCUMENTED_CAP_EXCLUSIONS:
+        if needle in tid.lower():
+            exclusions.append(note)
+
+    return {
+        "task_id": tid,
+        "caps": caps,
+        "frontier_peak": metrics,
+        "max_utilization": round(max_util, 4) if max_util is not None else None,
+        "near_binding": bool(max_util is not None and max_util >= near_threshold),
+        "exclusions": exclusions,
+    }
+
+
+def cap_pressure_report(board, near_threshold=CAP_NEAR_BINDING):
+    """Machine-readable cap-pressure and method-exclusion report across all tasks (for stats.json)."""
+    tasks_out = {}
+    near_binding = []
+    excluded = []
+    for tid, tb in sorted((board.get("tasks") or {}).items()):
+        info = task_cap_headroom(tb, near_threshold=near_threshold)
+        tasks_out[tid] = info
+        if info["near_binding"]:
+            near_binding.append(tid)
+        if info["exclusions"]:
+            excluded.append(tid)
+    return {
+        "near_binding_threshold": near_threshold,
+        "near_binding_tasks": near_binding,
+        "method_exclusion_tasks": excluded,
+        "tasks": tasks_out,
+    }
+
+
+def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
+    """Concise Cap headroom section rendered on each task page."""
+    info = task_cap_headroom(tb, near_threshold=near_threshold)
+    parts = ["<h2 id=cap-headroom>Cap headroom</h2>"]
+    peak = info["frontier_peak"]
+    if peak:
+        labels = {"gates": "Gates", "dense_ops": "Dense ops", "terms": "Terms", "work": "Bound work"}
+        rows = "".join(
+            f"<tr><td data-label=Cap>{labels.get(k, esc(k))}</td>"
+            f"<td class=num data-label='Frontier peak'>{num(v['used'])}</td>"
+            f"<td class=num data-label=Cap>{num(v['cap'])}</td>"
+            f"<td class=num data-label=Headroom>{num(v['headroom'])}</td>"
+            f"<td class=num data-label=Utilization>{v['utilization'] * 100:.1f}%</td></tr>"
+            for k, v in sorted(peak.items())
+        )
+        parts.append("<table class=board><thead><tr><th>Cap</th><th class=num>Frontier peak</th>"
+                     "<th class=num>Cap</th><th class=num>Headroom</th><th class=num>Utilization</th></tr></thead>"
+                     f"<tbody>{rows}</tbody></table>")
+    else:
+        cap_bits = ", ".join(f"{esc(k)}: {esc(v)}" for k, v in sorted(info["caps"].items()))
+        parts.append(f"<p>Configured caps: {cap_bits or 'none'}. No frontier utilization figures reported in receipts.</p>")
+    if info["near_binding"]:
+        parts.append(f"<p class=note><b>Near-binding cap:</b> at least one frontier entry uses "
+                     f"&ge;{near_threshold * 100:.0f}% of a verifier cap.</p>")
+    if info["exclusions"]:
+        items = "".join(f"<li>{esc(x)}</li>" for x in info["exclusions"])
+        parts.append(f"<p><b>Method exclusions from caps:</b></p><ul>{items}</ul>")
+    return "".join(parts)
 
 
 def task_page(board, tid):
@@ -1398,6 +1549,7 @@ def task_page(board, tid):
         P.append(reference_comparison(tb, axes, rel))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
+    P.append(cap_headroom_html(tb))
     P.append(progress(board, tb, axes))
     vocab = suite.get("method_tags") or {}
     present_tags = sorted({t for e in all_entries for t in _entry_tags(e) if t in vocab})

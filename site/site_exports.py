@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 
 from site_data import data_release, declared_source, frontier, source_status
 from site_ledger import LEDGER_FIELDS, comparison_text, figures_text, ledger_records
-from site_pages import board_health, family_title, leaders, task_title
+from site_pages import board_health, cap_pressure_report, family_title, leaders, task_title
 from site_render import REPO_ROOT, SITE_NAME, SITE_URL
 
 AXES = ("t_count", "t_depth", "ancillas", "cnot_count", "clifford_count", "total_gates",
@@ -149,6 +149,7 @@ def stats_json(board):
         "draft": board["suite"].get("status") != "frozen",
         # The files kept outside git, in the repository's release by SHA-256 (verify/blobs.py), from their pins.
         "data_release": board.get("data_release") or data_release(),
+        "cap_pressure": cap_pressure_report(board),
         **board_health(board),
     }, indent=1, sort_keys=True) + "\n"
 
