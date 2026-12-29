@@ -1,5 +1,5 @@
 {
- "suite_version": "0.16.0",
+ "suite_version": "0.17.0",
  "tasks": {
   "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3": {
    "sha256": "f92fff0ac1f98ac5977e61c97326c73f247dda60f65e82baf2e62d47a9d9ec5f",
@@ -72,13 +72,13 @@
    "expm_vs_eigh_below": 1e-12
   },
   "lattice-evolution.hubbard-2x2-8q-uncontrolled-t0.26-eps1e-3": {
-   "sha256": "1c88a8f2e9187a6046631f833ce35988ba3641eb2357e3e65eebc2817d2895fc",
+   "sha256": "25d87d059e94acde78876c42f3c8ac4d32324995f7860bff4074f9353ce3808e",
    "track": "lattice-evolution",
    "role": "scored",
    "target_qubits": 8,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 4610,
+   "max_dense_ops": 4000,
    "num_terms": 29,
    "t": 0.26,
    "epsilon": 0.001,
@@ -221,14 +221,14 @@
    "epsilon": 0.001
   },
   "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3": {
-   "sha256": "28f1894348e650f676cc29ee0289498cda370d042ea4c119b7be33fa88837d28",
+   "sha256": "fa52279a4caf36d005e200d4fb9de62730e2d745a3e2fcd6f62f0fa02663d7d7",
    "track": "molecular-evolution",
    "role": "scored",
    "target_qubits": 10,
    "max_ancillas": 2,
    "max_gates": 400000,
    "max_dense_ops": [
-    4550,
+    4500,
     1560,
     650
    ],
@@ -253,20 +253,20 @@
    "epsilon": 0.001
   },
   "lattice-evolution.heisenberg-10x10-100q-t0.4-eps1e-3": {
-   "sha256": "6186bc289034fa727823c1e1cc33850755ccaed3bc64c7a30ad09160203feaa3",
+   "sha256": "07e809f5102692726ab5d8a533d49d0345e7164512159f890b24977ad1a83d64",
    "track": "lattice-evolution",
    "role": "scored",
    "target_qubits": 100,
    "max_ancillas": 50,
    "check": "bound",
    "max_terms": 20000,
-   "max_work": 180000000,
+   "max_work": 159000000,
    "num_terms": 640,
    "t": 0.4,
    "epsilon": 0.001
   },
   "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3-mixed": {
-   "sha256": "05347a69c2187b26f8fe34bbb7db6fe4b01ba0ebe0855060d77430005afde17c",
+   "sha256": "442b478062a7fa7f041bbc9e97f7642183d0007c168a9b219cac3ad714a93ac3",
    "track": "molecular-evolution",
    "role": "scored",
    "target_qubits": 8,
@@ -277,7 +277,7 @@
     5480,
     5480,
     5480,
-    4740
+    3490
    ],
    "mixtures": true,
    "mixed_variant_of": "molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3",
@@ -379,13 +379,13 @@
    "epsilon": 0.001
   },
   "lattice-evolution.driven-heisenberg-chain-8q-t8-eps1e-3": {
-   "sha256": "be1bc5f4f4f644e175052532f06f98a0fe626f5e0a355d55bc09c0d4b4a9225d",
+   "sha256": "f12b355fe169003c4f30045f7f7c6e60552a8c68a8bee29b7acb8f48d15a21f9",
    "track": "lattice-evolution",
    "role": "scored",
    "target_qubits": 8,
    "max_ancillas": 0,
    "max_gates": 400000,
-   "max_dense_ops": 100000,
+   "max_dense_ops": 72020,
    "target": "time-ordered",
    "num_terms": 29,
    "t": 8.0,
@@ -466,13 +466,13 @@
    "max_label_bits": 21
   },
   "lattice-evolution.phi4-2x4-8q-uncontrolled-t0.081-eps1e-3": {
-   "sha256": "5e022ebcdc5fa4f3e81fa8c89fb87c176a6a006f81415a4955e009dcbef9ddc8",
+   "sha256": "29b2a63e2005ee3cfd7cce72deb40e2f854ef31d94680a8002b28526c4aa9c77",
    "track": "lattice-evolution",
    "role": "scored",
    "target_qubits": 8,
    "max_ancillas": 4,
    "max_gates": 400000,
-   "max_dense_ops": 3990,
+   "max_dense_ops": 3750,
    "num_terms": 83,
    "t": 0.081,
    "epsilon": 0.001,
