@@ -588,6 +588,58 @@ def test_decompress_gzip_checks_cap_truncation_and_trailing_bytes():
         blobs.decompress_gzip(compressed + b"junk", len(plain))
     with pytest.raises(ValueError, match="invalid"):
         blobs.decompress_gzip(b"not gzip at all", len(plain))
+    with pytest.raises(ValueError, match="trailing data"):
+        blobs.decompress_gzip(gzip.compress(plain, mtime=0) * 2, len(plain))  # a second member
+
+
+def test_decompress_gzip_refuses_trailing_junk_without_collecting_it(monkeypatch):
+    import gzip
+    import zlib
+
+    plain = b"x" * 1000
+    data = gzip.compress(plain, mtime=0) + b"\0" * (5 * blobs.CHUNK)
+    fed = []
+    real = zlib.decompressobj
+
+    class Spy:
+        def __init__(self, *a):
+            self._d = real(*a)
+
+        def decompress(self, chunk, n):
+            fed.append(len(chunk))
+            return self._d.decompress(chunk, n)
+
+        def __getattr__(self, name):
+            return getattr(self._d, name)
+
+    monkeypatch.setattr(blobs.zlib, "decompressobj", Spy)
+    with pytest.raises(ValueError, match="trailing data"):
+        blobs.decompress_gzip(data, len(plain))
+    assert len(fed) == 1  # refused on the first chunk, not after reading all of it
+
+
+def test_artifact_pin_caps_compressed_size_near_the_uncompressed_size():
+    import gzip
+    import os as _os
+
+    release = {"repository": "unitaryfoundation/synthesis-challenge", "tag": "data"}
+    url = "https://github.com/alice/fork/releases/download/v1/circuit.txt.gz"
+    size = 2_500_000
+    art = {
+        "kind": "synthesis-circuit", "path": "circuit.txt", "blob": True, "sha256": "a" * 64, "size": size,
+        "url": url, "encoding": "gzip", "compressed_sha256": "b" * 64,
+    }
+    most = blobs.max_compressed_size(size)
+    blobs.artifact_pin({**art, "compressed_size": most}, release)
+    with pytest.raises(ValueError, match="compressed_size must be an integer between 1 and"):
+        blobs.artifact_pin({**art, "compressed_size": most + 1}, release)
+    with pytest.raises(ValueError, match="compressed_size"):
+        blobs.artifact_pin({**art, "compressed_size": blobs.MAX_BLOB_BYTES}, release)
+    # The allowance covers gzip's real worst case: random bytes, which do not compress at all.
+    for n in (blobs.MIN_UNCOMPRESSED_BYTES + 1, blobs.DEFAULT_UNCOMPRESSED_CAP):
+        raw = _os.urandom(n)
+        for level in (1, 9):
+            assert len(gzip.compress(raw, compresslevel=level)) <= blobs.max_compressed_size(n)
 
 
 def test_artifact_pin_plain_and_gzip_validation():

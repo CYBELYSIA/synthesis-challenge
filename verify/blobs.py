@@ -70,6 +70,15 @@ RELEASE_URL = "https://github.com/{repository}/releases/download/{tag}/{name}"
 MAX_BLOB_BYTES = 512 * 1024 * 1024
 MAX_UNPACKED_BYTES = 2 * 1024 * 1024 * 1024
 MIN_UNCOMPRESSED_BYTES = 2_000_000
+# gzip never makes a file much larger: deflate's stored blocks add 5 bytes per block of at most 64 KiB, and the
+# header and trailer about 20 more. A gzip artifact may be declared at most this much larger than its contents, so
+# a contributor cannot make the verifier download and hold hundreds of megabytes for a circuit capped at 16 MB.
+GZIP_SLACK_BYTES = 4096
+
+
+def max_compressed_size(uncompressed_size):
+    """The largest `compressed_size` a gzip artifact of `uncompressed_size` bytes may declare."""
+    return uncompressed_size + uncompressed_size // 1000 + GZIP_SLACK_BYTES
 DEFAULT_UNCOMPRESSED_CAP = 16 * 1024 * 1024
 # When to start a new release, or think again about the store (issue #484): GitHub refuses the 1,001st asset of a
 # release, and has no cap on the bytes of one; 2 GB is where a second copy and a budget become worth deciding.
@@ -218,6 +227,9 @@ def decompress_gzip(data, expected_size, max_size=DEFAULT_UNCOMPRESSED_CAP):
         out.extend(piece)
         if len(out) > cap or dec.unconsumed_tail:
             raise ValueError(f"decompressed artifact exceeds {cap:,}-byte cap")
+        # Refuse bytes after the member at once, rather than let zlib collect the rest of the file in unused_data.
+        if dec.eof and (dec.unused_data or pos < len(data)):
+            raise ValueError("artifact gzip stream has trailing data after the member")
     try:
         tail = dec.flush(cap - len(out) + 1)
     except zlib.error as e:
@@ -273,8 +285,12 @@ def artifact_pin(art, release, *, max_uncompressed=DEFAULT_UNCOMPRESSED_CAP, min
         dl_size = art.get("compressed_size")
         if not isinstance(dl_sha, str) or not SHA256_RE.fullmatch(dl_sha):
             raise ValueError("artifact.compressed_sha256 is required for gzip encoding and must be 64 lowercase hex digits")
-        if isinstance(dl_size, bool) or not isinstance(dl_size, int) or not 0 < dl_size <= MAX_BLOB_BYTES:
-            raise ValueError(f"artifact.compressed_size must be an integer between 1 and {MAX_BLOB_BYTES:,}")
+        most = min(MAX_BLOB_BYTES, max_compressed_size(size))
+        if isinstance(dl_size, bool) or not isinstance(dl_size, int) or not 0 < dl_size <= most:
+            raise ValueError(
+                f"artifact.compressed_size must be an integer between 1 and {most:,} "
+                "(gzip adds at most about 0.1% to the size it is given)"
+            )
         name = f"{dl_sha}.txt.gz"
     else:
         if "compressed_sha256" in art or "compressed_size" in art:
