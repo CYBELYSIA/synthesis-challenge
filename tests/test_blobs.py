@@ -58,6 +58,22 @@ class Server:
                 self.end_headers()
                 self.wfile.write(data)
 
+            def do_HEAD(self):
+                server.hits.append(self.path)
+                if server.redirect_to:
+                    self.send_response(302)
+                    self.send_header("Location", server.redirect_to)
+                    self.end_headers()
+                    return
+                data = server.files.get(self.path.rsplit("/", 1)[-1])
+                if data is None:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                if not server.no_length:
+                    self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+
             def log_message(self, *args):
                 pass
 
@@ -434,7 +450,7 @@ def test_an_artifact_given_by_hash_verifies_like_its_circuit_file(tree, server):
 
 @pytest.mark.parametrize("case, reason", [
     ("unlisted", "is not listed in suite/blobs.json as an artifact"),
-    ("task-data", "is not listed in suite/blobs.json as an artifact"),
+    ("task-data", "pinned as 'task-data', not 'artifact'"),
     ("size", "artifact.size must be"),
     ("with circuit.txt", "must hold submission.json alone"),
 ])
@@ -535,4 +551,125 @@ def test_every_blob_cache_that_restores_falls_back_on_the_prefix_and_every_actio
 
 def test_reverify_downloads_every_pin_afresh():
     text = (ROOT / ".github" / "workflows" / "reverify.yml").read_text()
-    assert "run: uv run --frozen --no-dev python verify/blobs.py check" in text
+    assert "run: uv run --frozen --no-dev python verify/blobs.py check --submissions submissions" in text
+
+
+# Step 4 (#484): contributor large entries (GitHub release URL, optional gzip, mirror-first fallback).
+
+def test_github_release_url_problem():
+    ok = "https://github.com/alice/synthesis-challenge/releases/download/v1.0/circuit.txt.gz"
+    assert blobs.github_release_url_problem(ok) is None
+    for bad in (
+        "",
+        "http://github.com/alice/repo/releases/download/v1/a.txt",
+        "https://evil.example/alice/repo/releases/download/v1/a.txt",
+        "https://user:pass@github.com/alice/repo/releases/download/v1/a.txt",
+        "https://github.com/alice/repo/releases/download/v1/a.txt?token=1",
+        "https://github.com/alice/repo/releases/download/v1/a.txt#frag",
+        "https://github.com/alice/repo/raw/main/a.txt",
+        "https://github.com/alice/repo/releases/download/v1/../../etc/passwd",
+    ):
+        assert blobs.github_release_url_problem(bad) is not None, bad
+
+
+def test_decompress_gzip_checks_cap_truncation_and_trailing_bytes():
+    import gzip
+
+    plain = b"synthesis-block-encoding-recipe 1\n" * 100
+    compressed = gzip.compress(plain, mtime=0)
+    assert blobs.decompress_gzip(compressed, len(plain)) == plain
+    with pytest.raises(ValueError, match="exceeds"):
+        blobs.decompress_gzip(compressed, len(plain), max_size=10)
+    with pytest.raises(ValueError, match="exceeds"):
+        blobs.decompress_gzip(compressed, len(plain) - 1)
+    with pytest.raises(ValueError, match="truncated"):
+        blobs.decompress_gzip(compressed[:-5], len(plain))
+    with pytest.raises(ValueError, match="trailing data"):
+        blobs.decompress_gzip(compressed + b"junk", len(plain))
+    with pytest.raises(ValueError, match="invalid"):
+        blobs.decompress_gzip(b"not gzip at all", len(plain))
+
+
+def test_artifact_pin_plain_and_gzip_validation():
+    release = {"repository": "unitaryfoundation/synthesis-challenge", "tag": "data"}
+    sha_u, sha_c = "a" * 64, "b" * 64
+    url = "https://github.com/alice/fork/releases/download/v1/circuit.txt.gz"
+    plain_art = {
+        "kind": "synthesis-circuit", "path": "circuit.txt", "blob": True,
+        "sha256": sha_u, "size": 2_500_000, "url": url,
+    }
+    entry_p, upstream = blobs.artifact_pin(plain_art, release)
+    assert upstream == url and entry_p["encoding"] == "identity" and entry_p["name"] == f"{sha_u}.txt"
+    assert entry_p["url"] == f"https://github.com/unitaryfoundation/synthesis-challenge/releases/download/data/{sha_u}.txt"
+
+    gz_art = {
+        **plain_art, "encoding": "gzip", "compressed_sha256": sha_c, "compressed_size": 250_000, "tag": "artifacts-1",
+    }
+    entry_g, _ = blobs.artifact_pin(gz_art, release)
+    assert entry_g["encoding"] == "gzip" and entry_g["name"] == f"{sha_c}.txt.gz"
+    assert entry_g["sha256"] == sha_c and entry_g["size"] == 250_000
+    assert entry_g["uncompressed_sha256"] == sha_u and entry_g["uncompressed_size"] == 2_500_000
+    assert "/releases/download/artifacts-1/" in entry_g["url"]
+
+    with pytest.raises(ValueError, match="at or under the"):
+        blobs.artifact_pin({**plain_art, "size": blobs.MIN_UNCOMPRESSED_BYTES}, release)
+    with pytest.raises(ValueError, match="only allowed when encoding is 'gzip'"):
+        blobs.artifact_pin({**plain_art, "compressed_sha256": sha_c, "compressed_size": 250_000}, release)
+    with pytest.raises(ValueError, match="compressed_sha256 is required"):
+        blobs.artifact_pin({**plain_art, "encoding": "gzip"}, release)
+    with pytest.raises(ValueError, match="encoding must be one of"):
+        blobs.artifact_pin({**plain_art, "encoding": "zstd"}, release)
+    with pytest.raises(ValueError, match="over the"):
+        blobs.artifact_pin({**plain_art, "size": blobs.DEFAULT_UNCOMPRESSED_CAP + 1}, release)
+
+
+def test_contributor_gzip_entry_mirror_first_and_upstream_fallback(tree, server, monkeypatch):
+    import gzip
+
+    d = tree / "submissions" / H2_ENTRY
+    data = (d / "circuit.txt").read_bytes()
+    before = verify.verify_submission_dir(d)
+    gz_data = gzip.compress(data, mtime=0)
+    sha_u = hashlib.sha256(data).hexdigest()
+    sha_c = hashlib.sha256(gz_data).hexdigest()
+    pin_in_tree(tree, server)  # empty suite/blobs.json on local test server
+    upstream_url = f"https://github.com/alice/fork/releases/download/v1/{sha_c}.txt.gz"
+
+    env = json.loads((d / "submission.json").read_text())
+    env["artifact"] = {
+        "kind": "synthesis-circuit", "path": "circuit.txt", "blob": True,
+        "sha256": sha_u, "size": len(data), "url": upstream_url,
+        "encoding": "gzip", "compressed_sha256": sha_c, "compressed_size": len(gz_data),
+    }
+    (d / "submission.json").write_text(json.dumps(env, indent=1) + "\n")
+    (d / "circuit.txt").unlink()
+
+    # Without lowering the cap, a small circuit given by hash is refused so it cannot bypass gate-order dedup.
+    small_receipt = verify.verify_submission_dir(d, new_entry=False)
+    assert not small_receipt["passed"] and "at or under" in small_receipt["reason"]
+
+    # With min_uncompressed lowered for the small H2 test fixture, test mirror-first & upstream fallback.
+    monkeypatch.setattr(blobs, "MIN_UNCOMPRESSED_BYTES", 0)
+    # Mirror has not been uploaded yet: main (new_entry=False) raises BlobError on HTTP 404.
+    with pytest.raises(blobs.BlobError, match="HTTP 404"):
+        verify.verify_submission_dir(d, new_entry=False)
+
+    # Read from upstream fallback (PR verification path).
+    release = {"repository": "unitaryfoundation/synthesis-challenge", "tag": "data"}
+    entry_g, _ = blobs.artifact_pin(env["artifact"], release, min_uncompressed=0)
+    entry_g["url"] = blobs.RELEASE_URL.format(repository=release["repository"], tag="data", name="missing.txt.gz")
+    assert blobs.check_mirror_exists(entry_g) is False
+    local_upstream = blobs.RELEASE_URL.format(repository=release["repository"], tag="data", name=f"{sha_c}.txt.gz")
+    server.files[f"{sha_c}.txt.gz"] = gz_data
+    got = blobs.read_artifact_bytes(entry_g, upstream_url=local_upstream)
+    assert got == data
+    assert hashlib.sha256(got).hexdigest() == before["artifact_sha256"]
+    entry_g["url"] = local_upstream
+    assert blobs.check_mirror_exists(entry_g) is True
+
+    # load_submission_pins finds the contributor entry and skips suite/blobs.json entries.
+    found, errors = blobs.load_submission_pins(tree / "submissions", release)
+    assert errors == [] and sha_c in found
+    found_excl, _ = blobs.load_submission_pins(tree / "submissions", release, exclude_shas={sha_u})
+    assert found_excl == {}
+

@@ -236,6 +236,26 @@ def _restore_timeout_handlers(prev_term, prev_alrm, timeout_seconds):
     signal.signal(signal.SIGTERM, prev_term)
 
 
+def _unmirrored_reason(directory):
+    """Reason string if `directory` is a contributor 'blob': true entry not yet mirrored to this repo's release."""
+    env_path = pathlib.Path(directory) / verify.ENVELOPE_FILE
+    try:
+        art = verify.layout.blob_artifact(env_path.read_bytes())
+    except OSError:
+        return None
+    if art is None or art.get("sha256") in verify.blob_pins():
+        return None
+    release = verify.blobs.default_release(verify.SUITE_DIR / "blobs.json")
+    try:
+        entry, _ = verify.blobs.artifact_pin(art, release, max_uncompressed=verify.MAX_RECIPE_BYTES)
+    except ValueError as e:
+        return str(e)
+    if verify.blobs.check_mirror_exists(entry):
+        return None
+    return (f"artifact {entry['name']} is not yet mirrored to {entry['url']}; a maintainer must run the "
+            "mirror-blob workflow for this pull request before merging")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", required=True, help="the submitted tree")
@@ -305,6 +325,11 @@ def main(argv=None):
                 print(f"ok    {sid}: {verify.figures(res)}"
                       + (" (a new baseline: circuit only, the tests job checks its submission.json)"
                          if sid in circuits else ""), flush=True)
+                if not args.all and sid not in circuits:
+                    mirror_why = _unmirrored_reason(root / "submissions" / sid)
+                    if mirror_why:
+                        failed += 1
+                        print(f"FAIL  {sid}: {mirror_why}", flush=True)
                 better = [] if args.all or sid in circuits else matched_or_beaten_by(res, verify.ROOT / "submissions")
                 if out and not args.all and sid not in circuits:
                     (out / f"{sid}.summary.json").write_text(json.dumps(pr_summary(res, better), indent=1) + "\n")
