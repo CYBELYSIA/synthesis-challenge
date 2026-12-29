@@ -553,7 +553,7 @@ def test_the_headline_survives_a_board_without_its_entries_or_its_task(board):
 def test_the_home_cards_lead_with_the_plain_sentence(board):
     home = site_pages.home_page(board)
     for tasks, family in PAGES.values():
-        assert f"<p>{html.escape(site_problems.lead(tasks, bool(family)))}</p>" in home
+        assert f"<p class=cardlead>{html.escape(site_problems.lead(tasks, bool(family)))}</p>" in home
 
 
 # ---- The first command of each page ----
