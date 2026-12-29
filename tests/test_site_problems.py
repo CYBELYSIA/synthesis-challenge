@@ -228,7 +228,7 @@ def test_every_page_opens_with_its_problem(pages):
         assert page.index("<section class=problem>") < page.index("</section>") < after, i
         assert f"href='#{'cost' if family else 'frontier'}'" in block, i
         assert problem.formula in block and problem.qubits in block and html.escape(
-            site_problems.lead(tasks, bool(family))) in page.split("<main")[0], i
+            site_problems.lead(tasks, bool(family))) in page.split("<section class=problem>")[0], i
         assert f"t = {tasks[0]['t']}" in block and site_problems.pass_condition(tasks[0]) in block, i
         small = "do not carry over to useful sizes" in block
         assert small == (tasks[0] not in BOUND), i

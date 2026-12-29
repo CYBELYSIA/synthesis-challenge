@@ -29,7 +29,7 @@ from site_refs import REFS
 import references  # noqa: E402  (verify/, on the path site_data sets)
 from verify import blob_pins  # noqa: E402
 from site_render import REPO, REPO_ROOT, SITE_NAME, SITE_URL, authors_compact, authors_html, draft_banner, formulas, \
-    head, json_for_html, md_to_html, page_footer, page_hero, safe_url
+    head, json_for_html, md_to_html, page_footer, page_hero, page_title, page_topbar, safe_url
 
 LEVEL_TEXT = {"invalid": "invalid", "valid": "valid", "record": "record", "significant_record": "significant record"}
 
@@ -387,13 +387,20 @@ def plain(fragment, limit=300):
 
 
 def _shell(title, path, lead, status, rel, description=None, sub=""):
-    """The head, banner and hero of a page. Its meta description is `description`, else its lead as plain text; the
-    board's own page keeps the site's."""
+    """The head, banner, header and <main> opening of a page.
+
+    The home page keeps the full hero banner; subpages use a slim sticky topbar
+    and place the page title at the top of <main>.
+    """
     if description is None and path:
         description = plain(lead)
-    return [head(f"{title} | Synthesis Challenge" if title != "Synthesis Challenge" else title, rel=rel,
-                 path=path, description=description), draft_banner(status),
-            page_hero(esc(title), lead, rel, esc(sub), path="index.html" if path == "" else path)]
+    head_html = head(f"{title} | Synthesis Challenge" if title != "Synthesis Challenge" else title, rel=rel,
+                     path=path, description=description)
+    banner = draft_banner(status)
+    main_open = "<main class=wrap id=main tabindex=-1>"
+    if path in ("", "index.html"):
+        return [head_html, banner, page_hero(esc(title), lead, rel, esc(sub), path="index.html"), main_open]
+    return [head_html, banner, page_topbar(rel, path=path), main_open, page_title(esc(title), lead, esc(sub))]
 
 
 ROW_CAP_SCRIPT = (
@@ -945,7 +952,6 @@ def home_page(board):
     P = _shell("Synthesis Challenge", "", "Cheaper fault-tolerant circuits for Hamiltonian evolution. Every entry is "
                "a Clifford+T circuit, checked by a static verifier to &epsilon; = 10<sup>&minus;3</sup> and ranked on "
                "its task's Pareto frontier of T-count, T-depth and ancillas.", status, "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append(stat_band(board))
     P.append(dataset_markup(board))
     P.append(participate_block(board))
@@ -1346,7 +1352,6 @@ def arith_task_page(board, tid):
     spec = task["spec"]
     P = _shell(task_title(task), f"tasks/{tid}.html", prose(task["description"]), status, rel,
                description=task["description"], sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append("<section class=facts><dl class=facts>"
              f"<dt>Task id</dt><dd><code>{esc(tid)}</code></dd>"
              f"<dt>Function</dt><dd>{esc(spec['function'])}</dd>"
@@ -1530,7 +1535,6 @@ def task_page(board, tid):
     ents = {e["id"]: e for e in all_entries}
     P = _shell(task_title(task), f"tasks/{tid}.html", problem_lead([task]) or prose(task["description"]), status, rel,
                description=task_description(tb), sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append(task_strip(board, tb, rel))
     if task.get("mixtures"):
         parent = task["mixed_variant_of"]
@@ -1687,7 +1691,6 @@ def block_task_page(board, tid):
     ents = {e["id"]: e for e in all_entries}
     lead = esc(site_block.lead(task) or task["description"])
     P = _shell(task_title(task), f"tasks/{tid}.html", lead, status, rel, sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     if task["role"] == "scored":
         P.append("<section class=figstrip aria-label='Leader'><p>"
                  f"{leader_strip_line(tb, rel, fmt=lambda v: site_block.figure(axes[0], v))}</p></section>")
@@ -1869,7 +1872,6 @@ def family_page(board, fid):
     lead = problem_lead([m["task"] for m in family["members"]], family=True) or prose(family["description"])
     P = _shell(family_title(family), f"families/{fid}.html", lead, board["suite"].get("status"), rel,
                description=f"{family_title(family)}: {plain(lead)}", sub=fid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     if family["status"] == "draft":
         P.append("<p><b>Draft family:</b> its members and caps can still change, and it takes no entries yet. Only the "
                  "baselines are listed.</p>")
@@ -2062,7 +2064,6 @@ def entry_page(board, sid):
         name = family_title(board["families"][e["family_id"]]["family"]) if e["family_id"] in board["families"] else e["family_id"]
         lead = f"Entry for the family <a href='{family_href(e['family_id'], rel)}'>{esc(name)}</a>"
     P = _shell(sid, f"entries/{sid}.html", lead, status, rel, description=entry_description(board, e))
-    P.append("<main class=wrap id=main tabindex=-1>")
     badges = badge_chips(e)
     P.append(f"<p>{level_chip(e)}{' ' + badges if badges else ''}</p>")
     if not r.get("passed"):
@@ -2296,7 +2297,6 @@ def rules_page(board):
     P = _shell("Rules", "rules.html", "How entries are verified and ranked. The verifier in <code>verify/</code> "
                "is the binding implementation.", suite.get("status"), "")
     bar = esc(percent(suite["significance_bar"]))
-    P.append("<main class=wrap id=main tabindex=-1>")
     bound = [tb["task"] for tb in board["tasks"].values() if tb["task"].get("check") == "bound"]
     P.append("<h2>Valid</h2><p>The circuit uses only {H, S, Sdg, X, Y, Z, T, Tdg, CNOT, CZ}, stays within its "
              "task's qubit, gate and dense-op caps, returns every ancilla to |0&#10217;, and its phase-invariant "
@@ -2424,7 +2424,6 @@ def significant_records_page(board):
     P = _shell("Significant records", "significant-records.html", "Entries that cleared the significance bar, "
                "in merge order. A significant record keeps its level after it is beaten.",
                board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     sig = [board["entries"][s] for s in board["merged_order"]
            if board["entries"][s]["level"] == "significant_record"]
     if not sig:
@@ -2475,7 +2474,6 @@ def changes_page(board):
     """Every merge that moved a frontier, newest first, from the ledger."""
     P = _shell("Changes", "changes.html", "Every merge that moved a frontier, newest first: its figures, how far each "
                "moved and the entries it pushed off the frontier.", board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     recs, merged = changes(board), len(board["merged_order"])
     P.append(f"<p>{count(len(recs), 'merge', 'merges')} of {merged} moved the Pareto frontier of a task or a family: "
              "when each merged, no entry listed then was at least as good on every ranked axis. Each figure is followed "
@@ -2539,7 +2537,6 @@ def fieldnotes_page(board):
     """
     P = _shell("Fieldnotes", "fieldnotes.html", "Dated research notes on synthesis attempts, including approaches "
                "that did not advance the frontier.", board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     notes = board.get("fieldnotes") or []
     if not notes:
         P.append("<p>No fieldnotes yet. See <a href='" + REPO + "/SUBMIT.md'>SUBMIT.md</a> for how to add one.</p>")
@@ -2568,7 +2565,6 @@ def fieldnote_page(board, fn):
     of = f" of {meta['date']}" if meta.get("date") else ""
     P = _shell(title, f"fieldnotes/{fn['slug']}.html", f"Fieldnote{esc(of)}. <a href='{rel}fieldnotes.html'>All fieldnotes</a>",
                board["suite"].get("status"), rel, description=f"Fieldnote{of}: {title}")
-    P.append("<main class=wrap id=main tabindex=-1>")
     bits = []
     if meta.get("author"):
         bits.append(authors_html([meta["author"]]))
@@ -2699,7 +2695,6 @@ def contributors_page(board):
     """Everyone the board credits, in alphabetical order of handle, with what credits them. Nothing here is ranked."""
     P = _shell("Contributors", "contributors.html", "Everyone credited by an entry, a write-up or a fieldnote.",
                board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     people = board.get("contributors") or []
     P.append(f"<p>{count(len(people), 'contributor', 'contributors')}, in alphabetical order of handle, never ranked. "
              "An entry credits the authors in its <code>submission.json</code>. A write-up in <code>notes/</code> "
@@ -2779,7 +2774,7 @@ def faq_page(status, root=ROOT):
     P = _shell("Frequently asked questions", "faq.html", "How entries are measured, counted, submitted and cited.",
                status, "", description="Questions about the Synthesis Challenge: how error, T-count and T-depth are "
                                        "measured, and how to submit and cite a circuit.")
-    P.append("<main class=wrap id=main tabindex=-1><div class=faqpage>")
+    P.append("<div class=faqpage>")
     P.append(md_to_html(intro.split("\n", 1)[1], ugc=False))  # without the title, which the hero shows
     taken = set()
     for section in sections:
@@ -2793,6 +2788,6 @@ def not_found_page(status):
     # Served at any depth, so every link is absolute.
     rel = SITE_URL + "/"
     P = _shell("Not found", None, "That page is not on the board.", status, rel)
-    P.append(f"<main class=wrap id=main tabindex=-1><p><a href='{rel}index.html'>Back to the board</a></p>")
+    P.append(f"<p><a href='{rel}index.html'>Back to the board</a></p>")
     P.append(_close(rel))
     return "\n".join(P)
