@@ -1352,7 +1352,6 @@ def arith_task_page(board, tid):
     spec = task["spec"]
     P = _shell(task_title(task), f"tasks/{tid}.html", prose(task["description"]), status, rel,
                description=task["description"], sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append("<section class=facts><dl class=facts>"
              f"<dt>Task id</dt><dd><code>{esc(tid)}</code></dd>"
              f"<dt>Function</dt><dd>{esc(spec['function'])}</dd>"
