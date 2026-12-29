@@ -36,44 +36,46 @@ MEASUREMENT_NOTE = (
     "Figures here use no measurement: every uncomputation is unitary, so a logical AND costs 4 T "
     "[[gidney2018halving]] and its inverse 4 more. Published Toffoli counts, such as those of "
     "[[vonburg2021quantum|von Burg et al.]] and [[lee2021even|Lee et al.]], often uncompute by measurement, which costs "
-    "no T; they are not comparable one for one. The unranked 'T (meas. eq.)' column estimates the equivalent T per use "
-    "by subtracting 2 T per AND/AND_UNC gadget reported in the receipt (assuming every forward AND is paired with one "
-    "unitary AND_UNC replaced by X-basis measurement + classically controlled Clifford fix-up at 0 T, while non-AND T "
-    "gates are unchanged).")
+    "no T; they are not comparable one for one. The unranked 'T (meas. eq.)' column gives the equivalent T per use "
+    "under measurement-assisted uncomputation by subtracting 4 T per AND_UNC operation reported in the receipt "
+    "(replacing each unitary AND_UNC with X-basis measurement and classically controlled Clifford fix-up at 0 T, while "
+    "forward ANDs, non-AND T gates, and phase-gradient preparation are unchanged).")
 
 
 def measurement_assisted_estimate(res):
     """Unranked measurement-assisted equivalent T count per use from a block-encoding receipt's resources.
 
-    Returns a dict with t_per_use_meas_eq, saved_t, alpha_x_t_meas_eq (or None if alpha is missing), and assumptions,
-    or None if the receipt lacks t_per_use or and_gadgets. Never used for ranking.
+    Uses the exact `and_unc_gadgets` count reported by the verifier (each AND_UNC costs 4 T unitarily and 0 T with
+    measurement-assisted uncomputation). Returns a dict with t_per_use_meas_eq, saved_t, and_unc_gadgets,
+    alpha_x_t_meas_eq (or None if alpha is missing), and basis, or None if the receipt lacks t_per_use or
+    and_unc_gadgets. Never used for ranking.
     """
     if not isinstance(res, dict):
         return None
     t_use = res.get("t_per_use")
-    ands = res.get("and_gadgets")
+    and_uncs = res.get("and_unc_gadgets")
     if not isinstance(t_use, (int, float)) or isinstance(t_use, bool):
         return None
-    if not isinstance(ands, int) or isinstance(ands, bool) or ands < 0:
+    if not isinstance(and_uncs, int) or isinstance(and_uncs, bool) or and_uncs < 0:
         return None
-    # Each AND and AND_UNC gadget costs 4 T in the unitary model. Assuming balanced (AND, AND_UNC) pairs,
-    # half of `and_gadgets` are uncomputations replaced by measurement + Clifford fix-up (0 T), saving 2 * ands T.
-    and_t = 4 * ands
-    saved_t = min(2 * ands, max(0, t_use))
-    non_and_t = max(0, t_use - and_t)
+    saved_t = min(4 * and_uncs, max(0, t_use))
     t_meas = t_use - saved_t
+    ands = res.get("and_gadgets")
+    non_and_t = (max(0, t_use - 4 * ands)
+                 if isinstance(ands, int) and not isinstance(ands, bool) and ands >= 0 else None)
     alpha = res.get("alpha")
     alpha_x_t_meas = (alpha * t_meas) if isinstance(alpha, (int, float)) and not isinstance(alpha, bool) else None
     return {
         "t_per_use_meas_eq": t_meas,
         "saved_t": saved_t,
         "non_and_t": non_and_t,
-        "and_gadgets": ands,
+        "and_unc_gadgets": and_uncs,
+        "and_gadgets": ands if isinstance(ands, int) and not isinstance(ands, bool) and ands >= 0 else None,
         "alpha_x_t_meas_eq": alpha_x_t_meas,
         "assumptions": (
-            "Assumes balanced (AND, AND_UNC) pairs where each 4 T unitary AND_UNC is replaced by X-basis "
-            "measurement and classically controlled Clifford fix-up at 0 T; non-AND T gates and phase gradient "
-            "state preparation are unchanged. Unranked estimate only."
+            "Replaces each unitary AND_UNC (4 T) counted in the receipt with X-basis measurement and classically "
+            "controlled Clifford fix-up (0 T); forward ANDs (4 T), non-AND T gates, and phase-gradient state "
+            "preparation are unchanged. Unranked figure only."
         ),
     }
 

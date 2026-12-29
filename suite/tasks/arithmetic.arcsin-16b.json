@@ -1,0 +1,22 @@
+{
+ "id": "arithmetic.arcsin-16b",
+ "track": "arithmetic",
+ "role": "scored",
+ "model": "arcsin_exp_fixed_point",
+ "system_qubits": 32,
+ "target_qubits": 32,
+ "controlled": false,
+ "check": "arithmetic",
+ "max_ancillas": 8160,
+ "max_ops": 1000000,
+ "max_qubits": 8192,
+ "spec": {
+  "function": "arcsin",
+  "input_bits": 16,
+  "output_bits": 16,
+  "tolerance": 1
+ },
+ "scenario": "Metropolis-step rotation angle (2/pi) arcsin(e^(-z/2)) from Sanders et al. (arXiv:2007.07391), steep slope near z = 0.",
+ "description": "Input Z on 16 qubits (z = Z / 2^12 in [0, 16)). Output Y on 16 qubits accepted when |Y - 2^16 (2/pi) arcsin(e^(-z/2))| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
+ "suite_version": "0.17.0"
+}

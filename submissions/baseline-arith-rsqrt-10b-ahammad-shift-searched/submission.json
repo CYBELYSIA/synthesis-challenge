@@ -1,0 +1,88 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-10b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-rsqrt-10b-ahammad-shift-searched",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Ahammad et al.: shift-and-add slopes, digit palette searched by the earlier pilot (guard=2, b=11, digits=4, share=0, keep_lookup=9, keep_terms=True, fold=False, spread=1)",
+  "tags": [
+   "qrom-lookup",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "68b69f9f041d4ef820b8ff0543ce847059d4a6b51671484a314be2f6ba272c9d",
+  "size": 15691
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:2612.14542",
+   "arXiv:1812.00954"
+  ]
+ },
+ "training_regime": "instance_specific",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "ahammad-shift-searched",
+  "builder": "shift-flags",
+  "args": [
+   2,
+   11,
+   4,
+   [
+    [
+     0,
+     -9,
+     11
+    ],
+    [
+     0,
+     -7,
+     11
+    ],
+    [
+     0,
+     -6,
+     11
+    ],
+    [
+     1,
+     -8,
+     11
+    ],
+    [
+     1,
+     -5,
+     11
+    ],
+    [
+     3,
+     -4,
+     11
+    ]
+   ]
+  ],
+  "kwargs": {
+   "share": 0,
+   "keep_lookup": 9,
+   "keep_terms": true,
+   "fold": false,
+   "spread": 1
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/shift_pilot.py HEADLINES"
+ }
+}

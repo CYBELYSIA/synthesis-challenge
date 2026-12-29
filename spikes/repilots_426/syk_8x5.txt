@@ -1,0 +1,14 @@
+commit 90e396d00c5894c9b8625db5c7fb33f13573e8ed, part: syk85
+$ spikes/syk_dots.py census --size 8 5
+(p, q) = (8, 5), 40 qubits: 5604 terms, lambda_1 t = 198.5121092, first coefficients [0.068062, 0.072084, -0.037478]
+  halves: 141 groups, sizes 4 to 40
+    order 2: 281 factors, 11,204 rotations a step (within the term cap of 20,000)
+    order 4: 1401 factors, 55,860 rotations a step (over the term cap of 20,000)
+    order bm4: 1681 factors, 67,024 rotations a step (over the term cap of 20,000)
+  greedy: 77 groups, sizes 1 to 228
+    order 2: 153 factors, 11,207 rotations a step (within the term cap of 20,000)
+    order 4: 761 factors, 55,727 rotations a step (over the term cap of 20,000)
+    order bm4: 913 factors, 66,527 rotations a step (over the term cap of 20,000)
+$ spikes/syk_dots.py work --size 8 5 --grouping halves greedy --order 2 --expansion 2 --t 0.4 --cap 240000000
+(8,5) t=0.4 halves order 2 expansion 2 middle 0 windows none: 281 factors, 11,204 rotations a step, work 182,881,420 (304.8% of the cap), 1871 s, peak 121 MB; steps for eps/2: 2182 (T estimate 2.702e+09), 0.98 eps: 1559; rows ['0', '7.65e-14', '7.14e+03']
+(8,5) t=0.4 greedy order 2 expansion 2 middle 0 windows none: 153 factors, 11,207 rotations a step, work 223,272,660 (372.1% of the cap), 1513 s, peak 148 MB; steps for eps/2: 2380 (T estimate 2.958e+09), 0.98 eps: 1700; rows ['0', '8.4e-14', '8.49e+03']

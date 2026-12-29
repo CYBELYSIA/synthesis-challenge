@@ -75,7 +75,7 @@ def test_the_task_page_shows_the_frontier_with_the_unranked_figures_beside_it(bu
         cells = [_text(c).strip() for c in re.findall(r"<td class='?num[^>]*>(.*?)</td>", row)]
         assert cells[:6] == [f"{res['alpha_x_t']:,.2f}", f"{res['t_depth']:,}", f"{res['logical_qubits']:,}",
                              f"{res['alpha']:.4f}", f"{res['t_per_use']:,}", f"{res['qpe_uses']:,}"], e["id"]
-        assert cells[6] == f"{res['t_per_use'] - 2 * res['and_gadgets']:,}", e["id"]
+        assert cells[6] == f"{res['t_per_use'] - 4 * res['and_unc_gadgets']:,}", e["id"]
         assert cells[7] == f"{e['receipt']['error']['achieved_error'] / BLOCK[H4]['delta']:.3f}", e["id"]
     text = _text(page)
     assert "certified upper bound" in text and "never ranked" in text and "e\u2212iHt" not in text

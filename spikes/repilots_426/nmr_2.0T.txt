@@ -1,0 +1,92 @@
+commit 90e396d00c5894c9b8625db5c7fb33f13573e8ed, part: nmr 2.0
+$ spikes/nmr_spins.py checks
+offsets, Hz: {8: np.float64(-55.853), 9: np.float64(-55.853), 10: 0.0, 11: np.float64(189.938), 12: np.float64(-69.478), 13: np.float64(-64.607), 17: np.float64(189.938), 18: 0.0, 19: np.float64(-69.478), 20: np.float64(-64.607)}
+  alpha 8-11: 0.0409
+  alpha 9-17: 0.0409
+  alpha 8-17: 0.0089
+  alpha 9-11: 0.0089
+  alpha 11-12: 0.0175
+  alpha 17-19: 0.0175
+  alpha 11-13: 0.0298
+  alpha 17-20: 0.0298
+  alpha 12-13: 2.9646
+  alpha 19-20: 2.9646
+largest proton offset difference: 259.4 Hz
+54 terms, sha256 0d5d292559b53f4a09432e2a7af77248d6208c5da87c8e5172c260f079a4459c
+$ spikes/nmr_spins.py census
+54 terms; spread 0.809163 (2 pi kHz); pi / spread 3.88252 ms; t = 3.9 ms
+lambda_1 = 0.524269; lambda_1 t = 2.0446
+file-2 groups [22, 10, 8, 4, 6, 4]
+  steps 1: error 2.512e-03, 104 rotations, estimated T None
+  steps 2: error 6.140e-04, 186 rotations, estimated T 8214
+  steps 3: error 2.717e-04, 268 rotations, estimated T 11804
+file-4 groups [22, 10, 8, 4, 6, 4]
+  steps 1: error 1.642e-05, 432 rotations, estimated T 19400
+  steps 2: error 9.993e-07, 842 rotations, estimated T 39027
+size-2 groups [30, 8, 4, 4, 4, 4]
+  steps 1: error 2.515e-03, 104 rotations, estimated T None
+  steps 2: error 6.147e-04, 178 rotations, estimated T 7844
+  steps 3: error 2.721e-04, 252 rotations, estimated T 11066
+size-4 groups [30, 8, 4, 4, 4, 4]
+  steps 1: error 1.644e-05, 400 rotations, estimated T 17896
+  steps 2: error 1.000e-06, 770 rotations, estimated T 35541
+pair-2 groups [5, 5, 16, 10, 4, 4, 6, 4]
+  steps 1: error 2.512e-03, 112 rotations, estimated T None
+  steps 2: error 6.140e-04, 217 rotations, estimated T 9655
+  steps 3: error 2.718e-04, 322 rotations, estimated T 14311
+pair-4 groups [5, 5, 16, 10, 4, 4, 6, 4]
+  steps 1: error 1.642e-05, 532 rotations, estimated T 24130
+  steps 2: error 9.993e-07, 1057 rotations, estimated T 49513
+$ spikes/nmr_spins.py search file-2 2
+file-2, t = 3.9, 2 steps: error 6.1051e-04 with order [0, 5, 4, 1, 3, 2]
+$ spikes/nmr_spins.py search size-2 2
+size-2, t = 3.9, 2 steps: error 6.1317e-04 with order [0, 3, 4, 5, 2, 1]
+$ spikes/nmr_spins.py search pair-2 2
+pair-2, t = 3.9, 2 steps: error 6.1051e-04 with order [0, 5, 4, 1, 3, 2]
+$ spikes/nmr_spins.py tune file-2 plain 0
+    steps=2: precision=2.295e-05 T=9040 D=2770 trotter/eps=0.614
+    steps=3: precision=2.357e-05 T=13096 D=4074 trotter/eps=0.272
+{"command": "tune file-2 plain 0", "formula": "file-2", "layout": "plain", "ancillas": 0, "steps": 2, "precision": 2.2947717404507886e-05, "passed": true, "t_count": 9040, "t_depth": 2770, "error": 0.0008612, "dense_ops": 380, "gates": 24007}
+$ spikes/nmr_spins.py tune size-2 single 0
+    steps=2: precision=2.150e-05 T=8712 D=1342 trotter/eps=0.615
+    steps=3: precision=2.649e-05 T=12304 D=1940 trotter/eps=0.272
+{"command": "tune size-2 single 0", "formula": "size-2", "layout": "single", "ancillas": 0, "steps": 2, "precision": 2.1499654498781217e-05, "passed": true, "t_count": 8712, "t_depth": 1342, "error": 0.0009635, "dense_ops": 256, "gates": 22737}
+{"command": "one size-2 single 2 1 2.1499654498781217e-05", "formula": "size-2", "layout": "single", "ancillas": 1, "steps": 2, "precision": 2.1499654498781217e-05, "passed": true, "t_count": 8712, "t_depth": 1342, "error": 0.0009635, "dense_ops": 256, "gates": 22737}
+{"command": "one size-2 single 2 2 2.1499654498781217e-05", "formula": "size-2", "layout": "single", "ancillas": 2, "steps": 2, "precision": 2.1499654498781217e-05, "passed": true, "t_count": 8712, "t_depth": 1342, "error": 0.0009635, "dense_ops": 256, "gates": 22737}
+$ spikes/nmr_spins.py tune size-2 pair 0
+    steps=2: precision=2.786e-05 T=5474 D=1702 trotter/eps=0.615
+    steps=3: precision=3.432e-05 T=7528 D=2378 trotter/eps=0.272
+{"command": "tune size-2 pair 0", "formula": "size-2", "layout": "pair", "ancillas": 0, "steps": 2, "precision": 2.785681633526965e-05, "passed": true, "t_count": 5474, "t_depth": 1702, "error": 0.0009735, "dense_ops": 220, "gates": 15687}
+{"command": "one size-2 pair 2 1 2.785681633526965e-05", "formula": "size-2", "layout": "pair", "ancillas": 1, "steps": 2, "precision": 2.785681633526965e-05, "passed": true, "t_count": 5474, "t_depth": 1638, "error": 0.0009747, "dense_ops": 220, "gates": 15615}
+{"command": "one size-2 pair 2 2 2.785681633526965e-05", "formula": "size-2", "layout": "pair", "ancillas": 2, "steps": 2, "precision": 2.785681633526965e-05, "passed": true, "t_count": 5474, "t_depth": 1638, "error": 0.0009747, "dense_ops": 220, "gates": 15615}
+$ spikes/nmr_spins.py tune size-2 pair 2
+    steps=2: precision=2.786e-05 T=5474 D=1638 trotter/eps=0.615
+    steps=3: precision=3.432e-05 T=7528 D=2330 trotter/eps=0.272
+{"command": "tune size-2 pair 2", "formula": "size-2", "layout": "pair", "ancillas": 2, "steps": 2, "precision": 2.785681633525005e-05, "passed": true, "t_count": 5474, "t_depth": 1638, "error": 0.0009747, "dense_ops": 220, "gates": 15615}
+$ spikes/nmr_spins.py tune pair-2 single 0
+    steps=2: precision=2.124e-05 T=10576 D=2544 trotter/eps=0.614
+    steps=3: precision=1.809e-05 T=16008 D=3846 trotter/eps=0.272
+{"command": "tune pair-2 single 0", "formula": "pair-2", "layout": "single", "ancillas": 0, "steps": 2, "precision": 2.1244980045094956e-05, "passed": true, "t_count": 10576, "t_depth": 2544, "error": 0.0008697, "dense_ops": 335, "gates": 27787}
+{"command": "one pair-2 single 2 1 2.1244980045094956e-05", "formula": "pair-2", "layout": "single", "ancillas": 1, "steps": 2, "precision": 2.1244980045094956e-05, "passed": true, "t_count": 10576, "t_depth": 2344, "error": 0.0008553, "dense_ops": 332, "gates": 27795}
+{"command": "one pair-2 single 2 2 2.1244980045094956e-05", "formula": "pair-2", "layout": "single", "ancillas": 2, "steps": 2, "precision": 2.1244980045094956e-05, "passed": true, "t_count": 10576, "t_depth": 2344, "error": 0.0008553, "dense_ops": 332, "gates": 27795}
+$ spikes/nmr_spins.py tune size-4 pair 0
+    steps=1: precision=2.836e-05 T=12104 D=3884 trotter/eps=0.016
+    steps=2: precision=1.720e-05 T=24540 D=7986 trotter/eps=0.001
+{"command": "tune size-4 pair 0", "formula": "size-4", "layout": "pair", "ancillas": 0, "steps": 1, "precision": 2.8355347385154268e-05, "passed": true, "t_count": 12104, "t_depth": 3884, "error": 0.0009312, "dense_ops": 505, "gates": 35274}
+{"command": "one size-4 pair 1 1 2.8355347385154268e-05", "formula": "size-4", "layout": "pair", "ancillas": 1, "steps": 1, "precision": 2.8355347385154268e-05, "passed": true, "t_count": 12104, "t_depth": 3798, "error": 0.0009271, "dense_ops": 505, "gates": 35130}
+{"command": "one size-4 pair 1 2 2.8355347385154268e-05", "formula": "size-4", "layout": "pair", "ancillas": 2, "steps": 1, "precision": 2.8355347385154268e-05, "passed": true, "t_count": 12104, "t_depth": 3798, "error": 0.0009271, "dense_ops": 505, "gates": 35130}
+$ spikes/nmr_spins.py report
+* size-2   pair    steps 2 anc 1 T   5474 T-depth   1638 error 9.747e-04 dense   220 gates  15615 passed True
+  size-2   pair    steps 2 anc 2 T   5474 T-depth   1638 error 9.747e-04 dense   220 gates  15615 passed True
+  size-2   pair    steps 2 anc 2 T   5474 T-depth   1638 error 9.747e-04 dense   220 gates  15615 passed True
+* size-2   pair    steps 2 anc 0 T   5474 T-depth   1702 error 9.735e-04 dense   220 gates  15687 passed True
+* size-2   single  steps 2 anc 0 T   8712 T-depth   1342 error 9.635e-04 dense   256 gates  22737 passed True
+  size-2   single  steps 2 anc 1 T   8712 T-depth   1342 error 9.635e-04 dense   256 gates  22737 passed True
+  size-2   single  steps 2 anc 2 T   8712 T-depth   1342 error 9.635e-04 dense   256 gates  22737 passed True
+  file-2   plain   steps 2 anc 0 T   9040 T-depth   2770 error 8.612e-04 dense   380 gates  24007 passed True
+  pair-2   single  steps 2 anc 1 T  10576 T-depth   2344 error 8.553e-04 dense   332 gates  27795 passed True
+  pair-2   single  steps 2 anc 2 T  10576 T-depth   2344 error 8.553e-04 dense   332 gates  27795 passed True
+  pair-2   single  steps 2 anc 0 T  10576 T-depth   2544 error 8.697e-04 dense   335 gates  27787 passed True
+  size-4   pair    steps 1 anc 1 T  12104 T-depth   3798 error 9.271e-04 dense   505 gates  35130 passed True
+  size-4   pair    steps 1 anc 2 T  12104 T-depth   3798 error 9.271e-04 dense   505 gates  35130 passed True
+  size-4   pair    steps 1 anc 0 T  12104 T-depth   3884 error 9.312e-04 dense   505 gates  35274 passed True

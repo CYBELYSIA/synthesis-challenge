@@ -5,6 +5,7 @@ Uses only numpy and the Python standard library so `site/build.py` runs under
 """
 
 import math
+import re
 import struct
 import zlib
 
@@ -74,6 +75,38 @@ _GLYPHS = {
 }
 
 
+# The Unitary Foundation wordmark, as drawn by src/assets/svg/logo.svg in the source of the foundation's website,
+# unitary.foundation
+# (viewBox 295 x 69): a yellow block, then the black letters. Absolute M, H, V, L and Z commands only.
+_UF_LOGO_SIZE = (295.0, 69.0)
+_UF_LOGO_PATHS = (
+    ("yellow", (
+        "M197.618 0.5H0.166016V68.5H294.833V35.2556H197.618V0.5Z"
+    )),
+    ("black", (
+        "M30.4623 32.9741H0.166992V2.67886H6.36507V27.0078H24.4959V2.67886H30.4623V32.9741ZM60.977 8.87694V32"
+        ".9741H55.0106V14.8433H42.8462V32.9741H36.8798V8.87694H60.977ZM73.1668 1.11486V5.80686H67.2004V1.1148"
+        "6H73.1668ZM67.2004 9.22449H73.1668V32.9741H67.2004V9.22449ZM85.329 14.8433V27.0078H97.4934V32.9741H7"
+        "9.3626V0.999007H85.329V8.87694H97.4934V14.8433H85.329ZM127.959 8.81901V32.9162H103.63V18.4347H121.76"
+        "1V14.4958H103.63V8.81901H127.959ZM121.761 27.5291V23.3584H109.828V27.5291H121.761ZM153.007 8.87694V2"
+        "0.8097H146.809V14.8433H140.206V32.9741H134.008V8.87694H153.007ZM182.542 32.9741L172.463 42.9374H167."
+        "771V39.0563L174.085 32.9741H158.445V8.87694H164.411V27.0078H176.576V8.87694H182.542V32.9741Z"
+    )),
+    ("black", (
+        "M6.13336 44.4082V50.6062H30.2306V56.5726H6.13336V68.7371H0.166992V38.4418H30.2306V44.4082H6.13336ZM6"
+        "1.2087 44.6399V68.7371H36.8798V44.6399H61.2087ZM55.0106 50.6062H43.0779V62.7707H55.0106V50.6062ZM91."
+        "5239 68.7371H67.4267V44.6399H73.3931V62.7707H85.5575V44.6399H91.5239V68.7371ZM121.731 44.6399V68.737"
+        "1H115.765V50.6062H103.601V68.7371H97.6342V44.6399H121.731ZM152.284 36.5882V68.7371H127.955V44.6399H1"
+        "46.086V36.5882H152.284ZM146.086 62.7707V50.6062H133.921V62.7707H146.086ZM182.604 44.5819V68.6791H158"
+        ".275V54.1977H176.406V50.2587H158.275V44.5819H182.604ZM176.406 63.292V59.1214H164.473V63.292H176.406Z"
+        "M194.619 50.6062V62.7707H206.783V68.7371H188.653V36.7619H194.619V44.6399H206.783V50.6062H194.619ZM21"
+        "8.887 36.8778V41.5698H212.92V36.8778H218.887ZM212.92 44.9874H218.887V68.7371H212.92V44.9874ZM249.411"
+        " 44.6399V68.7371H225.083V44.6399H249.411ZM243.213 50.6062H231.281V62.7707H243.213V50.6062ZM279.727 4"
+        "4.6399V68.7371H273.76V50.6062H261.596V68.7371H255.629V44.6399H279.727Z"
+    )),
+)
+
+
 def _hex_rgb(code: str):
     code = code.lstrip("#")
     return np.array([int(code[0:2], 16), int(code[2:4], 16), int(code[4:6], 16)], dtype=np.float32)
@@ -84,7 +117,7 @@ def _blend(canvas, mask, color, alpha=1.0):
     canvas[:] = canvas * (1.0 - a) + color[None, None, :] * a
 
 
-def _draw_segment(canvas, x0, y0, x1, y1, radius, color, alpha=1.0):
+def _draw_segment(canvas, x0, y0, x1, y1, radius, color, alpha=1.0, square=False):
     pad = int(math.ceil(radius + 2.0))
     xmin = max(0, int(math.floor(min(x0, x1))) - pad)
     xmax = min(canvas.shape[1], int(math.ceil(max(x0, x1))) + pad + 1)
@@ -96,7 +129,17 @@ def _draw_segment(canvas, x0, y0, x1, y1, radius, color, alpha=1.0):
     ys = np.arange(ymin, ymax, dtype=np.float32)[:, None]
     dx, dy = x1 - x0, y1 - y0
     l2 = dx * dx + dy * dy
-    if l2 < 1e-6:
+    # Square caps, as in the foundation's blocky lettering, on horizontal and vertical strokes only: on a slanted
+    # stroke a square cap would stick out past the joint as a spike.
+    if square and (abs(dx) < 1e-6 or abs(dy) < 1e-6):
+        # The distance is the larger of the distance across the stroke and how far past an end the pixel lies.
+        length = math.sqrt(l2) if l2 > 1e-6 else 0.0
+        ux, uy = (dx / length, dy / length) if length else (1.0, 0.0)
+        along = (xs - x0) * ux + (ys - y0) * uy
+        across = np.abs(-(xs - x0) * uy + (ys - y0) * ux)
+        past = np.maximum(np.maximum(-along, along - length), 0.0)
+        dist = np.maximum(across, past)
+    elif l2 < 1e-6:
         dist = np.hypot(xs - x0, ys - y0)
     else:
         t = np.clip(((xs - x0) * dx + (ys - y0) * dy) / l2, 0.0, 1.0)
@@ -105,29 +148,88 @@ def _draw_segment(canvas, x0, y0, x1, y1, radius, color, alpha=1.0):
     _blend(canvas[ymin:ymax, xmin:xmax], cov, color, alpha)
 
 
-def _draw_circle(canvas, cx, cy, r, color, alpha=1.0):
-    _draw_segment(canvas, cx, cy, cx, cy, r, color, alpha)
-
-
-def _draw_rounded_rect(canvas, x, y, w, h, r, fill, fill_alpha=1.0, stroke=None, stroke_w=1.5, stroke_alpha=1.0):
-    pad = int(math.ceil(stroke_w + 3.0))
-    xmin = max(0, int(math.floor(x)) - pad)
-    xmax = min(canvas.shape[1], int(math.ceil(x + w)) + pad + 1)
-    ymin = max(0, int(math.floor(y)) - pad)
-    ymax = min(canvas.shape[0], int(math.ceil(y + h)) + pad + 1)
-    if xmin >= xmax or ymin >= ymax:
+def _fill_rect(canvas, x, y, w, h, color, alpha=1.0):
+    """Fill an axis-aligned rectangle with square corners, anti-aliased on fractional edges."""
+    x0, x1 = max(0, int(math.floor(x))), min(canvas.shape[1], int(math.ceil(x + w)))
+    y0, y1 = max(0, int(math.floor(y))), min(canvas.shape[0], int(math.ceil(y + h)))
+    if x0 >= x1 or y0 >= y1:
         return
-    xs = np.arange(xmin, xmax, dtype=np.float32)[None, :] - (x + w * 0.5)
-    ys = np.arange(ymin, ymax, dtype=np.float32)[:, None] - (y + h * 0.5)
-    qx = np.abs(xs) - (w * 0.5 - r)
-    qy = np.abs(ys) - (h * 0.5 - r)
-    sdf = np.hypot(np.maximum(qx, 0.0), np.maximum(qy, 0.0)) + np.minimum(np.maximum(qx, qy), 0.0) - r
-    if fill is not None:
-        cov = np.clip(0.75 - sdf, 0.0, 1.5) / 1.5
-        _blend(canvas[ymin:ymax, xmin:xmax], cov, fill, fill_alpha)
-    if stroke is not None:
-        ring = np.clip(stroke_w * 0.5 + 0.75 - np.abs(sdf), 0.0, 1.5) / 1.5
-        _blend(canvas[ymin:ymax, xmin:xmax], ring, stroke, stroke_alpha)
+    ys = np.arange(y0, y1, dtype=np.float32)[:, None]
+    xs = np.arange(x0, x1, dtype=np.float32)[None, :]
+    cov_x = np.clip(np.minimum(xs + 1.0, x + w) - np.maximum(xs, x), 0.0, 1.0)
+    cov_y = np.clip(np.minimum(ys + 1.0, y + h) - np.maximum(ys, y), 0.0, 1.0)
+    _blend(canvas[y0:y1, x0:x1], cov_y * cov_x, color, alpha)
+
+
+def _frame(canvas, x, y, w, h, width, color, alpha=1.0):
+    """A square-cornered outline `width` pixels thick, drawn inside the rectangle."""
+    _fill_rect(canvas, x, y, w, width, color, alpha)
+    _fill_rect(canvas, x, y + h - width, w, width, color, alpha)
+    _fill_rect(canvas, x, y + width, width, h - 2 * width, color, alpha)
+    _fill_rect(canvas, x + w - width, y + width, width, h - 2 * width, color, alpha)
+
+
+def _path_polygons(d):
+    """The closed polygons of an SVG path that uses only absolute M, H, V, L and Z commands."""
+    polys, cur, pos = [], [], (0.0, 0.0)
+    for cmd, args in re.findall(r"([MHVLZ])([^MHVLZ]*)", d):
+        nums = [float(v) for v in re.findall(r"-?\d*\.?\d+(?:e-?\d+)?", args)]
+        if cmd == "M":
+            if cur:
+                polys.append(cur)
+            pos = (nums[0], nums[1])
+            cur = [pos]
+            nums = nums[2:]
+            cmd = "L"  # further pairs after M are line-tos
+        if cmd == "L":
+            for i in range(0, len(nums), 2):
+                pos = (nums[i], nums[i + 1])
+                cur.append(pos)
+        elif cmd == "H":
+            for v in nums:
+                pos = (v, pos[1])
+                cur.append(pos)
+        elif cmd == "V":
+            for v in nums:
+                pos = (pos[0], v)
+                cur.append(pos)
+        elif cmd == "Z" and cur:
+            polys.append(cur)
+            pos, cur = cur[0], []
+    if cur:
+        polys.append(cur)
+    return polys
+
+
+def _fill_path(canvas, d, x, y, scale, color, alpha=1.0, samples=4):
+    """Fill an M/H/V/L/Z path, even-odd, at (x, y) and `scale`, with `samples`^2 supersampling."""
+    polys = [[(x + px * scale, y + py * scale) for px, py in poly] for poly in _path_polygons(d)]
+    xs_all = [p[0] for poly in polys for p in poly]
+    ys_all = [p[1] for poly in polys for p in poly]
+    x0, x1 = max(0, int(math.floor(min(xs_all)))), min(canvas.shape[1], int(math.ceil(max(xs_all))) + 1)
+    y0, y1 = max(0, int(math.floor(min(ys_all)))), min(canvas.shape[0], int(math.ceil(max(ys_all))) + 1)
+    offs = (np.arange(samples, dtype=np.float64) + 0.5) / samples
+    sx = (np.arange(x0, x1, dtype=np.float64)[:, None] + offs[None, :]).ravel()
+    sy = (np.arange(y0, y1, dtype=np.float64)[:, None] + offs[None, :]).ravel()
+    px, py = sx[None, :], sy[:, None]
+    inside = np.zeros((sy.size, sx.size), dtype=bool)
+    for poly in polys:
+        for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
+            if ay == by:
+                continue
+            crosses = (ay > py) != (by > py)
+            xcross = ax + (py - ay) * (bx - ax) / (by - ay)
+            inside ^= crosses & (px < xcross)
+    cov = inside.reshape(y1 - y0, samples, x1 - x0, samples).mean(axis=(1, 3)).astype(np.float32)
+    _blend(canvas[y0:y1, x0:x1], cov, color, alpha)
+
+
+def _draw_uf_logo(canvas, x, y, height, yellow, black):
+    """The Unitary Foundation wordmark with its top-left corner at (x, y), `height` pixels tall."""
+    scale = height / _UF_LOGO_SIZE[1]
+    for fill, parts in _UF_LOGO_PATHS:
+        _fill_path(canvas, "".join(parts), x, y, scale, yellow if fill == "yellow" else black)
+    return _UF_LOGO_SIZE[0] * scale
 
 
 def _measure_text(text, char_w, tracking=0.34):
@@ -139,7 +241,7 @@ def _measure_text(text, char_w, tracking=0.34):
     return total
 
 
-def _draw_text(canvas, text, x, y, char_w, char_h, stroke_r, color, alpha=1.0, tracking=0.34):
+def _draw_text(canvas, text, x, y, char_w, char_h, stroke_r, color, alpha=1.0, tracking=0.34, square=False):
     cur_x = float(x)
     for ch in text.upper():
         if ch not in _GLYPHS:
@@ -157,6 +259,7 @@ def _draw_text(canvas, text, x, y, char_w, char_h, stroke_r, color, alpha=1.0, t
                     stroke_r,
                     color,
                     alpha,
+                    square,
                 )
         cur_x += advance + char_w * tracking
     return cur_x
@@ -186,138 +289,91 @@ def render_og_image_png(epsilon, site_url) -> bytes:
     ``epsilon`` is the suite's target error and ``site_url`` the board's public
     URL; both are drawn on the card, and a character with no glyph fails the build.
     """
-    bg = _hex_rgb("#111111")
-    purple = _hex_rgb("#36006c")
-    purple_hi = _hex_rgb("#5b19a6")
-    yellow = _hex_rgb("#ffff00")
-    green = _hex_rgb("#059669")
+    # The palette of unitary.foundation (its tailwind.config.cjs): white, black, the brand yellow #FFFF00,
+    # and its greys. Flat colour, square corners and black outlines, as on the foundation's own cards.
     white = _hex_rgb("#ffffff")
-    muted = _hex_rgb("#d4d4d8")
-    subtle = _hex_rgb("#9ca3af")
-    card = _hex_rgb("#18181f")
+    black = _hex_rgb("#000000")
+    yellow = _hex_rgb("#ffff00")
+    grey = _hex_rgb("#5c5c5c")  # gray-700
+    light = _hex_rgb("#b8b8b8")  # gray-400
 
     canvas = np.empty((HEIGHT, WIDTH, 3), dtype=np.float32)
-    canvas[:] = bg
+    canvas[:] = white
 
-    # Ambient deep-purple radial glows matching the board hero.
-    yy, xx = np.mgrid[0:HEIGHT, 0:WIDTH].astype(np.float32)
-    g1 = np.exp(-(((xx - 980.0) / 420.0) ** 2 + ((yy - 140.0) / 300.0) ** 2))
-    g2 = np.exp(-(((xx - 160.0) / 360.0) ** 2 + ((yy - 560.0) / 260.0) ** 2))
-    _blend(canvas, g1, purple_hi, 0.45)
-    _blend(canvas, g2, purple, 0.55)
+    # The foundation's wordmark, top left.
+    _draw_uf_logo(canvas, 72, 52, 60, yellow, black)
 
-    # Subtle background grid lines on the right half.
-    for gx in range(740, WIDTH, 48):
-        _draw_segment(canvas, gx, 40, gx, HEIGHT - 40, 0.6, white, 0.04)
-    for gy in range(60, HEIGHT - 40, 48):
-        _draw_segment(canvas, 720, gy, WIDTH - 40, gy, 0.6, white, 0.04)
-
-    # Top UF yellow accent bar.
-    _draw_rounded_rect(canvas, 72, 56, 76, 8, 4, yellow, 1.0)
-
-    # Hexagon cyclic mark (matching site_assets.MARK) in top-left header.
-    mx, my = 104.0, 128.0
-    _draw_rounded_rect(canvas, mx - 38, my - 38, 76, 76, 16, card, 0.95, stroke=white, stroke_w=1.6, stroke_alpha=0.22)
-    hex_pts = [
-        (mx, my - 22),
-        (mx - 20, my - 11),
-        (mx - 20, my + 11),
-        (mx, my + 22),
-        (mx + 20, my + 11),
-        (mx + 20, my - 11),
-    ]
-    for a, b in zip(hex_pts, hex_pts[1:] + hex_pts[:1]):
-        _draw_segment(canvas, a[0], a[1], b[0], b[1], 2.2, white, 0.88)
-    for px, py in hex_pts[1:]:
-        _draw_circle(canvas, px, py, 5.2, white, 1.0)
-    _draw_circle(canvas, hex_pts[0][0], hex_pts[0][1], 6.0, yellow, 1.0)
-
-    # Eyebrow next to mark.
-    _draw_text(canvas, "UNITARY FOUNDATION", 162, 114, 15.0, 22.0, 2.0, yellow, 0.95, tracking=0.45)
-
-    # Main two-line title.
-    _draw_text(canvas, "SYNTHESIS", 72, 206, 46.0, 68.0, 5.0, white, 1.0, tracking=0.34)
-    _draw_text(canvas, "CHALLENGE", 72, 294, 46.0, 68.0, 5.0, white, 1.0, tracking=0.34)
+    # Title: black block letters on yellow bars, as in the foundation's own share image.
+    tw, th, tr = 44.0, 64.0, 5.5
+    for k, word in enumerate(("SYNTHESIS", "CHALLENGE")):
+        ty = 168 + k * 96
+        w = _measure_text(word, tw, tracking=0.30)
+        _fill_rect(canvas, 60, ty - 14, w + 30, th + 28, yellow)
+        _draw_text(canvas, word, 74, ty, tw, th, tr, black, tracking=0.30, square=True)
 
     # Subtitle.
-    _draw_text(canvas, "VERIFIED CLIFFORD+T CIRCUITS FOR", 74, 398, 13.5, 21.0, 1.7, muted, 0.92, tracking=0.36)
-    _draw_text(canvas, "HAMILTONIAN EVOLUTION", 74, 432, 13.5, 21.0, 1.7, muted, 0.92, tracking=0.36)
+    for k, line in enumerate(("VERIFIED CLIFFORD+T CIRCUITS FOR", "HAMILTONIAN EVOLUTION")):
+        _draw_text(canvas, line, 74, 384 + k * 34, 13.5, 21.0, 1.8, black, tracking=0.36, square=True)
 
-    # Bottom metric pills (width measured from text so labels never clip).
-    pill_x = 72.0
-    for label, dot_color in (
-        (f"EPSILON = {format_epsilon(epsilon)}", green),
-        ("T-COUNT / T-DEPTH / ANCILLAS", yellow),
-    ):
-        text_w = _measure_text(label, 9.5, tracking=0.32)
-        pw = text_w + 66.0
-        _draw_rounded_rect(canvas, pill_x, 502, pw, 48, 24, card, 0.92, stroke=white, stroke_w=1.4, stroke_alpha=0.18)
-        _draw_circle(canvas, pill_x + 24, 526, 5.5, dot_color, 1.0)
-        _draw_text(canvas, label, pill_x + 42, 519, 9.5, 14.5, 1.35, white, 0.92, tracking=0.32)
-        pill_x += pw + 16.0
+    # Two solid black labels with white mono text, like the headings on unitary.foundation.
+    lx = 72.0
+    for label in (f"EPSILON = {format_epsilon(epsilon)}", "T-COUNT / T-DEPTH / ANCILLAS"):
+        w = _measure_text(label, 9.5, tracking=0.32)
+        _fill_rect(canvas, lx, 494, w + 36, 42, black)
+        _draw_text(canvas, label, lx + 18, 508, 9.5, 14.5, 1.4, white, tracking=0.32, square=True)
+        lx += w + 36 + 14
 
     # Footer URL.
     footer = site_url.split("://", 1)[-1].rstrip("/")
-    _draw_text(canvas, footer, 74, 578, 8.8, 13.0, 1.1, subtle, 0.85,
-               tracking=0.34)
+    _draw_text(canvas, footer, 74, 568, 8.8, 13.0, 1.15, grey, tracking=0.34, square=True)
 
-    # Right panel: Pareto frontier card + Clifford+T schematic.
+    # Right panel: a black-framed box with a black title bar, the Pareto frontier and a Clifford+T schematic.
     rx, ry, rw, rh = 758, 92, 376, 456
-    _draw_rounded_rect(canvas, rx, ry, rw, rh, 22, card, 0.90, stroke=white, stroke_w=1.5, stroke_alpha=0.16)
-    _draw_text(canvas, "PARETO FRONTIER", rx + 28, ry + 28, 11.0, 16.0, 1.5, yellow, 0.95, tracking=0.38)
+    _fill_rect(canvas, rx, ry, rw, rh, white)
+    _frame(canvas, rx, ry, rw, rh, 4, black)
+    _fill_rect(canvas, rx, ry, rw, 52, black)
+    _draw_text(canvas, "PARETO FRONTIER", rx + 26, ry + 18, 11.0, 16.0, 1.6, yellow, tracking=0.38, square=True)
 
-    # Axes inside right panel.
-    ax0, ay0 = rx + 36, ry + 264
-    ax1, ay1 = rx + rw - 32, ry + 84
-    _draw_segment(canvas, ax0, ay0, ax1, ay0, 1.3, white, 0.35)
-    _draw_segment(canvas, ax0, ay0, ax0, ay1, 1.3, white, 0.35)
-    _draw_text(canvas, "T-COUNT", rx + rw - 116, ay0 + 14, 8.2, 12.0, 1.1, subtle, 0.9, tracking=0.32)
-    _draw_text(canvas, "T-DEPTH", ax0 + 10, ay1 - 4, 8.2, 12.0, 1.1, subtle, 0.9, tracking=0.32)
+    # Axes.
+    ax0, ay0 = rx + 40, ry + 280
+    ax1, ay1 = rx + rw - 32, ry + 96
+    _draw_segment(canvas, ax0, ay0, ax1, ay0, 1.6, black, square=True)
+    _draw_segment(canvas, ax0, ay0, ax0, ay1, 1.6, black, square=True)
+    _draw_text(canvas, "T-COUNT", rx + rw - 112, ay0 + 14, 8.2, 12.0, 1.1, grey, tracking=0.32, square=True)
+    _draw_text(canvas, "T-DEPTH", ax0 + 12, ay1 - 4, 8.2, 12.0, 1.1, grey, tracking=0.32, square=True)
 
-    # Dominated points (dim, strictly above/right of the frontier).
-    dominated = [(ax0 + 150, ay1 + 48), (ax0 + 215, ay1 + 78), (ax0 + 250, ay1 + 36), (ax0 + 278, ay1 + 108)]
-    for dx, dy in dominated:
-        _draw_circle(canvas, dx, dy, 4.5, subtle, 0.45)
+    # Dominated points: small grey squares, strictly above or right of the frontier.
+    for dx, dy in ((ax0 + 150, ay1 + 50), (ax0 + 215, ay1 + 80), (ax0 + 250, ay1 + 38), (ax0 + 278, ay1 + 110)):
+        _fill_rect(canvas, dx - 5, dy - 5, 10, 10, light)
 
-    # Lower-left minimization Pareto frontier curve & glowing yellow record points.
-    frontier_pts = [
-        (ax0 + 48, ay1 + 34),
-        (ax0 + 108, ay1 + 96),
-        (ax0 + 186, ay1 + 136),
-        (ax0 + 268, ay1 + 154),
-    ]
+    # The frontier: a black staircase through yellow squares outlined in black.
+    frontier_pts = [(ax0 + 48, ay1 + 36), (ax0 + 108, ay1 + 98), (ax0 + 186, ay1 + 138), (ax0 + 268, ay1 + 158)]
     # Each step runs across at the higher depth, then down, so every corner sits
     # at a dominated point (the next count, the previous depth), never below the frontier.
     for a, b in zip(frontier_pts, frontier_pts[1:]):
-        _draw_segment(canvas, a[0], a[1], b[0], a[1], 2.2, yellow, 0.78)
-        _draw_segment(canvas, b[0], a[1], b[0], b[1], 2.2, yellow, 0.78)
+        _draw_segment(canvas, a[0], a[1], b[0], a[1], 1.8, black, square=True)
+        _draw_segment(canvas, b[0], a[1], b[0], b[1], 1.8, black, square=True)
     for fx, fy in frontier_pts:
-        _draw_circle(canvas, fx, fy, 12.0, yellow, 0.22)
-        _draw_circle(canvas, fx, fy, 5.8, yellow, 1.0)
+        _fill_rect(canvas, fx - 9, fy - 9, 18, 18, black)
+        _fill_rect(canvas, fx - 6, fy - 6, 12, 12, yellow)
 
-    # Compact Clifford+T circuit schematic below the chart.
-    cy_top = ry + 322
-    wire_xs = (rx + 36, rx + rw - 36)
-    for i in range(3):
-        wy = cy_top + i * 38
-        _draw_segment(canvas, wire_xs[0], wy, wire_xs[1], wy, 1.2, white, 0.32)
-    # Gate boxes: H, T, T on wires + CNOTs.
-    for gx, gy, lbl, col in (
-        (rx + 68, cy_top, "H", white),
-        (rx + 158, cy_top + 38, "T", yellow),
-        (rx + 252, cy_top + 76, "T", yellow),
-    ):
-        _draw_rounded_rect(canvas, gx - 16, gy - 15, 32, 30, 6, bg, 1.0, stroke=col, stroke_w=1.6, stroke_alpha=0.9)
-        _draw_text(canvas, lbl, gx - 5, gy - 7, 10.0, 14.0, 1.4, col, 1.0, tracking=0.2)
-    # Two CNOT connectors.
-    for cx, y_ctrl, y_tgt in ((rx + 118, cy_top, cy_top + 38), (rx + 206, cy_top + 38, cy_top + 76)):
-        _draw_segment(canvas, cx, y_ctrl, cx, y_tgt, 1.6, white, 0.85)
-        _draw_circle(canvas, cx, y_ctrl, 4.5, white, 1.0)
-        _draw_circle(canvas, cx, y_tgt, 9.5, bg, 1.0)
-        _draw_rounded_rect(canvas, cx - 9.5, y_tgt - 9.5, 19, 19, 9.5, None, 0.0, stroke=white, stroke_w=1.6,
-                           stroke_alpha=0.9)
-        _draw_segment(canvas, cx - 6, y_tgt, cx + 6, y_tgt, 1.3, white, 0.9)
-        _draw_segment(canvas, cx, y_tgt - 6, cx, y_tgt + 6, 1.3, white, 0.9)
+    # Compact Clifford+T circuit below the chart: black wires, an H box, yellow T boxes, two CNOTs.
+    cy_top = ry + 338
+    for k in range(3):
+        wy = cy_top + k * 36
+        _draw_segment(canvas, rx + 36, wy, rx + rw - 36, wy, 1.2, black, square=True)
+    for gx, gy, lbl, fill in ((rx + 68, cy_top, "H", white), (rx + 158, cy_top + 36, "T", yellow),
+                              (rx + 252, cy_top + 72, "T", yellow)):
+        _fill_rect(canvas, gx - 16, gy - 15, 32, 30, black)
+        _fill_rect(canvas, gx - 13, gy - 12, 26, 24, fill)
+        _draw_text(canvas, lbl, gx - 5, gy - 7, 10.0, 14.0, 1.5, black, tracking=0.2, square=True)
+    for cx, y_ctrl, y_tgt in ((rx + 118, cy_top, cy_top + 36), (rx + 206, cy_top + 36, cy_top + 72)):
+        _draw_segment(canvas, cx, y_ctrl, cx, y_tgt, 1.5, black, square=True)
+        _fill_rect(canvas, cx - 5, y_ctrl - 5, 10, 10, black)
+        _fill_rect(canvas, cx - 10, y_tgt - 10, 20, 20, black)
+        _fill_rect(canvas, cx - 7, y_tgt - 7, 14, 14, white)
+        _draw_segment(canvas, cx - 5, y_tgt, cx + 5, y_tgt, 1.2, black, square=True)
+        _draw_segment(canvas, cx, y_tgt - 5, cx, y_tgt + 5, 1.2, black, square=True)
 
     rgb = np.clip(np.rint(canvas), 0, 255).astype(np.uint8)
     return _encode_png(rgb)
