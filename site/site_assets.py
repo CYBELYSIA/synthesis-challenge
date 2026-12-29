@@ -490,6 +490,14 @@ table.board tr.capped{{display:none}}
  border:1px solid var(--ln);background:var(--soft);color:var(--ac);font-size:13px;
  font-weight:600;cursor:pointer}}
 .showmore:hover{{border-color:var(--ac)}}
+/* Inline error headroom bar in the ε_op/ε column (issue #512). */
+.headroom{{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+ font-variant-numeric:tabular-nums}}
+.hbar{{display:inline-block;width:42px;height:6px;border-radius:999px;
+ background:var(--ln);overflow:hidden;vertical-align:middle}}
+.hfill{{display:block;height:100%;background:{EXACT};border-radius:999px}}
+.hfill.warn{{background:#d97706}}
+.hval{{min-width:4ch;text-align:right}}
 /* Site polish: uniform tabular-nums, screen-reader helper, copyable ids, and dark mode (issue #515). */
 .statcard p.statfig,.statdl dd b,table.trace td{{font-variant-numeric:tabular-nums}}
 .sr-only{{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
