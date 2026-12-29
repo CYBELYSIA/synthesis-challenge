@@ -493,6 +493,46 @@
    "identity_circuit_error": 1.994591484,
    "expm_vs_eigh_below": 1e-12
   },
+  "arithmetic.rsqrt-10b": {
+   "sha256": "485944139fb09142d36cd57c049d9c50334f4a535e8992720da25978e34c4e8a",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 26,
+   "max_ancillas": 8166,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
+  },
+  "arithmetic.rsqrt-16b": {
+   "sha256": "ed2acda65a8100d24d5cb85ca0ae34778bb156e7e81016baf104da3c5c0133b5",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 32,
+   "max_ancillas": 8160,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
+  },
+  "arithmetic.arcsin-16b": {
+   "sha256": "4152a483a805a81683958d90bbe4bbc6fe6320e76cfc15ca4123e03db7aa417e",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 32,
+   "max_ancillas": 8160,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
+  },
+  "arithmetic.mod-mul-12b": {
+   "sha256": "c24aa226cf10d84e35fda46dca32c895f55a042626586e7854d8111937ee9463",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 24,
+   "max_ancillas": 8168,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
+  },
   "lattice-evolution.heisenberg-chain-4q-t0.4-eps1e-3": {
    "sha256": "83c343ffcf073bf0b7849d9389ea7ac2d50605e248e2b456ad1ff0445c1788e2",
    "track": "lattice-evolution",
@@ -877,46 +917,6 @@
    "ground_state_energy": -1.77226611,
    "identity_circuit_error": 1.9982260594,
    "expm_vs_eigh_below": 1e-11
-  },
-  "arithmetic.rsqrt-10b": {
-   "sha256": "485944139fb09142d36cd57c049d9c50334f4a535e8992720da25978e34c4e8a",
-   "track": "arithmetic",
-   "role": "scored",
-   "target_qubits": 26,
-   "max_ancillas": 8166,
-   "max_ops": 1000000,
-   "max_qubits": 8192,
-   "check": "arithmetic"
-  },
-  "arithmetic.rsqrt-16b": {
-   "sha256": "ed2acda65a8100d24d5cb85ca0ae34778bb156e7e81016baf104da3c5c0133b5",
-   "track": "arithmetic",
-   "role": "scored",
-   "target_qubits": 32,
-   "max_ancillas": 8160,
-   "max_ops": 1000000,
-   "max_qubits": 8192,
-   "check": "arithmetic"
-  },
-  "arithmetic.arcsin-16b": {
-   "sha256": "4152a483a805a81683958d90bbe4bbc6fe6320e76cfc15ca4123e03db7aa417e",
-   "track": "arithmetic",
-   "role": "scored",
-   "target_qubits": 32,
-   "max_ancillas": 8160,
-   "max_ops": 1000000,
-   "max_qubits": 8192,
-   "check": "arithmetic"
-  },
-  "arithmetic.mod-mul-12b": {
-   "sha256": "c24aa226cf10d84e35fda46dca32c895f55a042626586e7854d8111937ee9463",
-   "track": "arithmetic",
-   "role": "scored",
-   "target_qubits": 24,
-   "max_ancillas": 8168,
-   "max_ops": 1000000,
-   "max_qubits": 8192,
-   "check": "arithmetic"
   }
  }
 }
