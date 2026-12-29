@@ -71,7 +71,7 @@ def test_the_and_expansion_is_exact_and_costs_4_t_each_way():
         assert {g[0] for g in gates} <= {"H", "S", "Sdg", "T", "Tdg", "CNOT"}
     c = {"n": 3, "pg": (), "ops": [("AND", 0, 1, 2), ("AND_UNC", 0, 1, 2)]}
     fig = be.resources(c)
-    assert fig["t_per_use"] == 8 and fig["and_gadgets"] == 2 and fig["t_depth"] == 4
+    assert fig["t_per_use"] == 8 and fig["and_gadgets"] == 2 and fig["and_unc_gadgets"] == 1 and fig["t_depth"] == 4
 
 
 def test_a_broken_expansion_is_caught(monkeypatch):
