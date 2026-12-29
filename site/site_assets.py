@@ -490,4 +490,12 @@ dl.facts dd{{min-width:0;margin-left:0}}
 .mdtable code{{overflow-wrap:normal}}
 .mdtable .r{{text-align:right;font-variant-numeric:tabular-nums}}
 .mdtable .c{{text-align:center}}
+/* Inline error headroom bar in the ε_op/ε column (issue #512). */
+.headroom{{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+ font-variant-numeric:tabular-nums}}
+.hbar{{display:inline-block;width:42px;height:6px;border-radius:999px;
+ background:var(--ln);overflow:hidden;vertical-align:middle}}
+.hfill{{display:block;height:100%;background:{EXACT};border-radius:999px}}
+.hfill.warn{{background:#d97706}}
+.hval{{min-width:4ch;text-align:right}}
 """
