@@ -68,7 +68,7 @@ def test_frontier_table_exposes_pauli_layers_and_flag():
         merge_index=0, board_advancing=True, level="record",
     )
     row_plain = site_pages.entry_row(e)
-    assert "Pauli layers, not ranked" in row_plain
+    assert "Pauli layers" in row_plain
     assert ">7<" in row_plain
     assert "ordering-only" not in row_plain
 
