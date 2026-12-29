@@ -915,6 +915,32 @@ def test_share_card_text_comes_from_the_suite_and_site_url():
         assert canvas.max() > 0, d
 
 
+def test_share_card_uses_the_foundation_palette_and_wordmark():
+    import struct
+    import zlib
+
+    import numpy as np
+    import site_og_image as og
+
+    png = og.render_og_image_png(0.001, "https://example.org/board")
+    w, h = struct.unpack(">II", png[16:24])
+    raw = np.frombuffer(zlib.decompress(png[png.index(b"IDAT") + 4:png.index(b"IEND") - 8]), dtype=np.uint8)
+    rgb = raw.reshape(h, 1 + 3 * w)[:, 1:].reshape(h, w, 3).astype(int)
+    assert (rgb[5, 5] == 255).all()  # white ground, as on unitary.foundation
+    yellow = (rgb[..., 0] > 250) & (rgb[..., 1] > 250) & (rgb[..., 2] < 5)
+    assert yellow.mean() > 0.05  # the brand yellow #FFFF00 carries the wordmark and the title
+    # No colour outside white, black, greys and the yellow: no purple glow or green dot left over.
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    grey = (np.abs(r - g) < 8) & (np.abs(g - b) < 8)
+    yellowish = (np.abs(r - g) < 8) & (b < r)
+    assert (grey | yellowish).all()
+    # The wordmark's path data parses into closed polygons inside its 295 x 69 box.
+    for _, parts in og._UF_LOGO_PATHS:
+        for poly in og._path_polygons("".join(parts)):
+            assert len(poly) >= 3
+            assert all(0 <= x <= 295 and 0 <= y <= 69 for x, y in poly)
+
+
 def test_share_card_fails_on_a_character_with_no_glyph():
     import numpy as np
     import site_og_image as og
