@@ -59,7 +59,8 @@ from block_encoding import Refused, need
 
 MAGIC = "synthesis-block-encoding-recipe 1"
 BUILDER = "reflected-df-one-orbital-1"
-BUILDERS = (BUILDER,)
+PAULI_LCU_BUILDER = "pauli-lcu-select-swap-1"
+BUILDERS = (BUILDER, PAULI_LCU_BUILDER)
 MAX_FILE_BYTES = 16 * 1024 * 1024  # a recipe; a gate list keeps block_encoding.MAX_FILE_BYTES, 8 MiB
 INVERSE = {"S": "Sdg", "Sdg": "S", "T": "Tdg", "Tdg": "T", "AND": "AND_UNC", "AND_UNC": "AND",
            "BEGIN": "END", "END": "BEGIN"}  # a COMPARE mark is its own inverse: the second on a coin undoes the first
@@ -542,17 +543,53 @@ def rotations_by_adder(planes, angle, pg, carry, system, forward):
 
 # --- the recipe ---
 
+class RecipeBuilder:
+    """Explicit extension point for deterministic block-encoding recipe constructions."""
+
+    def __init__(self, name, schema_version, data_names, data_shapes, check_layout, build):
+        self.name = name
+        self.schema_version = schema_version
+        self.data_names = tuple(data_names)
+        self.data_shapes = data_shapes
+        self.check_layout = check_layout
+        self.build = build
+
+
+REGISTRY = {}
+
+
+def register_builder(spec):
+    """Register a RecipeBuilder by name."""
+    need(isinstance(spec, RecipeBuilder), "builder must be a RecipeBuilder")
+    need(spec.name not in REGISTRY, f"builder {spec.name!r} is already registered")
+    REGISTRY[spec.name] = spec
+    return spec
+
+
+def get_builder(name):
+    """Look up a registered RecipeBuilder by name, raising Refused if unknown."""
+    if not isinstance(name, str) or name not in REGISTRY:
+        raise Refused(f"layout: builder must be one of {list(REGISTRY)}")
+    return REGISTRY[name]
+
+
 LAYOUT_KEYS = {"builder", "orbitals", "bases", "outer_coin_bits", "inner_coin_bits", "angle_bits", "basis_bits",
                "lookups", "gradient"}
 DATA = ("outer_alt", "outer_keep", "inner_alt", "inner_keep", "coef_negative", "active", "factor_negative", "basis")
+
+LAYOUT_KEYS_LCU = {"builder", "schema_version", "system_qubits", "terms", "coin_bits", "lookups"}
+DATA_LCU = ("alt", "keep", "sign", "pauli_x", "pauli_z")
 
 
 def index_bits(T, n):
     return max(2, math.ceil(math.log2(T))), max(2, math.ceil(math.log2(2 * n)))
 
 
-def data_shapes(layout):
-    """{name: (count, bits)} of every data array the layout needs."""
+def lcu_index_bits(L):
+    return max(2, math.ceil(math.log2(L)))
+
+
+def _df_data_shapes(layout):
     n, T = layout["orbitals"], layout["bases"]
     kt, ki = index_bits(T, n)
     per = T << (ki - 1)
@@ -560,6 +597,19 @@ def data_shapes(layout):
             "inner_alt": (per, ki - 1), "inner_keep": (per, layout["inner_coin_bits"]),
             "coef_negative": (per, 1), "active": (per, 1), "factor_negative": (T, 1),
             "basis": (T * n * (n - 1) // 2, layout["basis_bits"])}
+
+
+def _lcu_data_shapes(layout):
+    L, N, mu = layout["terms"], layout["system_qubits"], layout["coin_bits"]
+    k = lcu_index_bits(L)
+    return {"alt": (1 << k, k), "keep": (1 << k, mu), "sign": (L, 1),
+            "pauli_x": (L * N, 1), "pauli_z": (L * N, 1)}
+
+
+def data_shapes(layout):
+    """{name: (count, bits)} of every data array the layout needs."""
+    spec = get_builder(layout.get("builder", BUILDER))
+    return spec.data_shapes(layout)
 
 
 def pack(values, bits):
@@ -585,10 +635,10 @@ def unpack(text, count, bits, what):
     return [int(x) for x in (m << shifts).sum(axis=1, dtype=np.uint64)]
 
 
-def check_layout(layout, system_qubits):
+def _check_df_layout(layout, system_qubits):
     need(isinstance(layout, dict) and set(layout) == LAYOUT_KEYS,
          f"layout: needs exactly the keys {sorted(LAYOUT_KEYS)}")
-    need(layout["builder"] in BUILDERS, f"layout: builder must be one of {list(BUILDERS)}")
+    need(layout["builder"] == BUILDER, f"layout: builder must be one of {list(REGISTRY)}")
     ints = ("orbitals", "bases", "outer_coin_bits", "inner_coin_bits", "angle_bits", "basis_bits")
     need(all(type(layout[k]) is int for k in ints), "layout: the sizes must be integers")
     need(2 * layout["orbitals"] == system_qubits, f"layout: {layout['orbitals']} orbitals for {system_qubits} system qubits")
@@ -606,19 +656,45 @@ def check_layout(layout, system_qubits):
     return layout
 
 
+def _check_lcu_layout(layout, system_qubits):
+    need(isinstance(layout, dict) and set(layout) == LAYOUT_KEYS_LCU,
+         f"layout: needs exactly the keys {sorted(LAYOUT_KEYS_LCU)}")
+    need(layout["builder"] == PAULI_LCU_BUILDER, f"layout: builder must be one of {list(REGISTRY)}")
+    need(type(layout["schema_version"]) is int and layout["schema_version"] == 1,
+         "layout: schema_version must be 1")
+    ints = ("system_qubits", "terms", "coin_bits")
+    need(all(type(layout[k]) is int for k in ints), "layout: the sizes must be integers")
+    need(layout["system_qubits"] == system_qubits,
+         f"layout: {layout['system_qubits']} system_qubits for {system_qubits} system qubits")
+    need(1 <= layout["system_qubits"] <= 256, "layout: system_qubits out of range")
+    need(1 <= layout["terms"] <= 1 << 20, "layout: terms out of range")
+    need(1 <= layout["coin_bits"] <= 32, "layout: coin_bits are 1 to 32")
+    look = layout["lookups"]
+    need(isinstance(look, dict) and set(look) == {"prepare", "select"} and all(
+        isinstance(v, list) and len(v) == 2 and type(v[0]) is int and v[1] in SWAP_T for v in look.values()),
+        "layout: lookups gives [block bits, 'clean' or 'kept'] for prepare and select")
+    return layout
+
+
+def check_layout(layout, system_qubits):
+    need(isinstance(layout, dict), "layout: must be an object")
+    spec = get_builder(layout.get("builder"))
+    return spec.check_layout(layout, system_qubits)
+
+
 def parse(text):
-    """{"task", "declaration", "layout", "data"} from a recipe file. Raises Refused.
+    """{"task", "declaration", "layout", "data_lines"} from a recipe file. Raises Refused.
 
         synthesis-block-encoding-recipe 1
         task <task id>
         declare <the declaration, JSON on one line, as for a gate list>
         layout <the layout, JSON on one line>
-        data <name> <count> <bits> <base64>      one line per array, in the order of DATA
+        data <name> <count> <bits> <base64>      one line per array, in the builder's data order
     """
     need(isinstance(text, str) and len(text.encode()) <= MAX_FILE_BYTES, f"the file is over {MAX_FILE_BYTES} bytes")
     need(text.isascii() and "\r" not in text and text.endswith("\n"), "the file must be ASCII with LF line endings")
     lines = text[:-1].split("\n")
-    need(len(lines) == 4 + len(DATA), f"a recipe has {4 + len(DATA)} lines")
+    need(len(lines) >= 4, "a recipe needs at least 4 header lines")
     need(lines[0] == MAGIC, f"the first line must be {MAGIC!r}")
     f = lines[1].split(" ")
     need(len(f) == 2 and f[0] == "task" and re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,127}", f[1]), "line 2: task <id>")
@@ -627,14 +703,17 @@ def parse(text):
     need(lines[3].startswith("layout "), "line 4: layout <JSON>")
     layout = be._strict_json(lines[3][7:], "line 4")
     need(isinstance(layout, dict), "line 4: the layout is an object")
+    spec = get_builder(layout.get("builder"))
+    need(len(lines) == 4 + len(spec.data_names), f"a {spec.name} recipe has {4 + len(spec.data_names)} lines")
     return {"task": f[1], "declaration": dec, "layout": layout, "data_lines": lines[4:]}
 
 
 def read_data(recipe, system_qubits):
     layout = check_layout(recipe["layout"], system_qubits)
-    shapes = data_shapes(layout)
+    spec = get_builder(layout["builder"])
+    shapes = spec.data_shapes(layout)
     data = {}
-    for i, (line, name) in enumerate(zip(recipe["data_lines"], DATA), start=5):
+    for i, (line, name) in enumerate(zip(recipe["data_lines"], spec.data_names), start=5):
         f = line.split(" ")
         count, bits = shapes[name]
         need(len(f) == 5 and f[0] == "data" and f[1] == name and f[2] == str(count) and f[3] == str(bits),
@@ -645,11 +724,12 @@ def read_data(recipe, system_qubits):
 
 def dumps(task_id, declaration, layout, data):
     """The canonical text of a recipe."""
+    spec = get_builder(layout.get("builder", BUILDER))
     out = [MAGIC, f"task {task_id}",
            "declare " + json.dumps(declaration, sort_keys=True, separators=(",", ":"), allow_nan=False),
            "layout " + json.dumps(layout, sort_keys=True, separators=(",", ":"), allow_nan=False)]
-    shapes = data_shapes(layout)
-    for name in DATA:
+    shapes = spec.data_shapes(layout)
+    for name in spec.data_names:
         count, bits = shapes[name]
         assert len(data[name]) == count, name
         out.append(f"data {name} {count} {bits} {pack(data[name], bits)}")
@@ -683,7 +763,7 @@ def derived_angles(layout, data, chunk=128):
     return out
 
 
-def build(layout, data, sink, angles=None, items=False):
+def _build_df(layout, data, sink, angles=None, items=False):
     """Emits the circuit of `reflected-df-one-orbital-1` to sink(op). Returns its roles: n, block, system, pg.
 
     `angles`, if given, are those of `derived_angles` (computed once by the caller). items=True emits each
@@ -764,6 +844,83 @@ def build(layout, data, sink, angles=None, items=False):
     B.add(("H", q) for q in oi + oc)
     B.add(reverse(op for w in words for op in w))
     return {"n": B.n, "block": tuple(oi + oc + ii + ic), "system": tuple(system), "pg": tuple(pg)}
+
+
+def _build_pauli_lcu(layout, data, sink, angles=None, items=False):
+    """Emits the circuit of `pauli-lcu-select-swap-1` to sink(op). Returns its roles: n, block, system, pg.
+
+    Implements a Pauli linear combination of unitaries using coherent alias sampling (prepare)
+    and a select-swap lookup table of packed Pauli descriptors (sign, X bits, Z bits).
+    For each system qubit q, CNOT(x_q, s_q) followed by CZ(z_q, s_q) applies Z^{z_q} X^{x_q};
+    for real-symmetric Hamiltonians (even number of Y factors per term), the resulting
+    (-1)^{#Y / 2} sign is carried in `sign`.
+    """
+    L, N, mu = layout["terms"], layout["system_qubits"], layout["coin_bits"]
+    k = lcu_index_bits(L)
+    look = {name: tuple(v) for name, v in layout["lookups"].items()}
+    B = Builder(sink, items)
+    index = B.take(k)
+    coin = B.take(mu)
+    system = B.take(N)
+
+    prepare_table = [a << mu | v for a, v in zip(data["alt"], data["keep"])]
+    width = 1 + 2 * N
+    px = data["pauli_x"]
+    pz = data["pauli_z"]
+    sg = data["sign"]
+    pauli_table = []
+    for j in range(L):
+        off = j * N
+        word = int(bool(sg[j])) << (2 * N)
+        for q in range(N):
+            bit = N - 1 - q
+            if px[off + q]:
+                word |= 1 << (N + bit)
+            if pz[off + q]:
+                word |= 1 << bit
+        pauli_table.append(word)
+    while pauli_table and not pauli_table[-1]:
+        pauli_table.pop()
+
+    B.add(("H", q) for q in index + coin)
+    unprepare = alias_sample(B, index, coin, index, prepare_table, look["prepare"])
+    B.add([("SCOPE", tuple(index))])
+    loaded = B.lookup(index, pauli_table, width, look["select"])
+    sign_q = loaded[0]
+    x_qs = loaded[1:1 + N]
+    z_qs = loaded[1 + N:]
+    B.add([("Z", sign_q)])
+    for q in range(N):
+        B.add([("CNOT", x_qs[q], system[q]), ("CZ", z_qs[q], system[q])])
+    B.erase(index, loaded, pauli_table)
+    B.add([("ENDSCOPE",)])
+    unprepare()
+    B.add(("H", q) for q in index + coin)
+    return {"n": B.n, "block": tuple(index + coin), "system": tuple(system), "pg": ()}
+
+
+register_builder(RecipeBuilder(
+    name=BUILDER,
+    schema_version=None,
+    data_names=DATA,
+    data_shapes=_df_data_shapes,
+    check_layout=_check_df_layout,
+    build=_build_df,
+))
+register_builder(RecipeBuilder(
+    name=PAULI_LCU_BUILDER,
+    schema_version=1,
+    data_names=DATA_LCU,
+    data_shapes=_lcu_data_shapes,
+    check_layout=_check_lcu_layout,
+    build=_build_pauli_lcu,
+))
+
+
+def build(layout, data, sink, angles=None, items=False):
+    """Emits the circuit for layout['builder'] to sink(op). Returns its roles: n, block, system, pg."""
+    spec = get_builder(layout.get("builder", BUILDER))
+    return spec.build(layout, data, sink, angles=angles, items=items)
 
 
 def circuit(text, system_qubits):
