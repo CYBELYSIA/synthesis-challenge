@@ -405,11 +405,23 @@ def _workflow_flags(tmp_path, change):
 def test_the_workflow_flags_exactly_the_paths_the_scope_check_calls_trusted(tmp_path, path):
     """trusted_changed gates the sweep; tests/test_sweep_scope.py checks which of these run it."""
     flags = _workflow_flags(tmp_path, {path: "changed\n"})
-    assert flags == {"data_only": "false", "trusted_changed": "true" if S.is_critical(path) else "false"}
+    want_slow = "true" if (
+        path.startswith(("baselines/", "verify/", "suite/"))
+        or path in ("tests/test_verifier.py", "tests/test_family_baselines.py", "conftest.py")
+    ) else "false"
+    assert flags == {
+        "data_only": "false",
+        "trusted_changed": "true" if S.is_critical(path) else "false",
+        "slow_baselines": want_slow,
+    }
 
 
 def test_a_submission_alone_is_data_only_in_the_workflow(tmp_path):
-    assert _workflow_flags(tmp_path, _entry("alice-1")) == {"data_only": "true", "trusted_changed": "false"}
+    assert _workflow_flags(tmp_path, _entry("alice-1")) == {
+        "data_only": "true",
+        "trusted_changed": "false",
+        "slow_baselines": "false",
+    }
 
 
 def test_trusted_changed_prints_the_tier(tmp_path, capsys):

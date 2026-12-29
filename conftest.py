@@ -13,6 +13,13 @@ import shards  # noqa: E402
 DURATIONS = ROOT / "tests" / "durations.json"
 
 
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "slow_baseline: verifies or rebuilds committed baselines (skipped in PR unit checks when baseline/verdict inputs did not change)",
+    )
+
+
 def pytest_addoption(parser):
     parser.addoption("--shard", type=shards.shard_arg, metavar="K/N",
                      help="run only part K of the N parts the tests are split into")

@@ -517,18 +517,24 @@ class Memo:
 # other field is compared exactly, the verdict (`passed`) and every integer figure among them, so a change that moves
 # an entry across epsilon or changes its counts is always found.
 FLOAT_TOL = 1e-6
+# Certified local-block formulas multiply each block's proven error bound (from LAPACK eigh) by the step count and the
+# number of occurrences on the lattice (e.g. 4240 steps across 100 qubits), so cross-runner last-bit drift in eigh can
+# reach a few times 1e-6 * epsilon (2.2e-9 on ring100-paired-singlets in reverify run 52459315552).
+BLOCK_FLOAT_TOL = 1e-5
 # A block-encoding receipt's error block has its delta_target in place of an epsilon_target, and the same rule.
 EXACT_ERROR_KEYS = frozenset({"epsilon_target", "delta_target"})
 
 
-def _same(a, b, path="", scale=None):
-    """Where two receipts differ, verify_seconds aside. Floats of an error block are compared within FLOAT_TOL of
-    the larger of their size and its epsilon (`scale`, set on entering a block with an epsilon_target); every other
-    value exactly, type included."""
+def _same(a, b, path="", scale=None, tol=FLOAT_TOL):
+    """Where two receipts differ, verify_seconds aside. Floats of an error block are compared within FLOAT_TOL
+    (BLOCK_FLOAT_TOL for local-block certified receipts) of the larger of their size and its epsilon (`scale`, set on
+    entering a block with an epsilon_target or delta_target and inherited by nested dicts); every other value exactly,
+    type included."""
     if isinstance(a, dict) and isinstance(b, dict):
         key = "epsilon_target" if "epsilon_target" in a else "delta_target"
         eps = a.get(key)
-        inner = eps if isinstance(eps, float) and eps == b.get(key) else None
+        inner = eps if isinstance(eps, float) and eps == b.get(key) else scale
+        inner_tol = BLOCK_FLOAT_TOL if "block_error" in a and "block_error" in b else tol
         out = []
         for k in sorted(set(a) | set(b)):
             if k == "verify_seconds":
@@ -536,14 +542,14 @@ def _same(a, b, path="", scale=None):
             if k not in a or k not in b:
                 out.append(f"{path}/{k}: only in one")
             else:
-                out += _same(a[k], b[k], f"{path}/{k}", None if k in EXACT_ERROR_KEYS else inner)
+                out += _same(a[k], b[k], f"{path}/{k}", None if k in EXACT_ERROR_KEYS else inner, inner_tol)
         return out
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             return [f"{path}: lengths {len(a)} and {len(b)}"]
-        return [d for i, (x, y) in enumerate(zip(a, b)) for d in _same(x, y, f"{path}/{i}")]
+        return [d for i, (x, y) in enumerate(zip(a, b)) for d in _same(x, y, f"{path}/{i}", scale, tol)]
     if scale is not None and type(a) is float and type(b) is float and math.isfinite(a) and math.isfinite(b):
-        ok = abs(a - b) <= FLOAT_TOL * max(abs(a), abs(b), scale)
+        ok = abs(a - b) <= tol * max(abs(a), abs(b), scale)
         return [] if ok else [f"{path}: {a!r} and {b!r}"]
     return [] if a == b and type(a) is type(b) else [f"{path}: {a!r} and {b!r}"]
 

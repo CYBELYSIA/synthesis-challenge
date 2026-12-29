@@ -475,6 +475,7 @@ def test_structural_rejections_carry_the_full_envelope():
     assert res["task_role"] == "smoke"
 
 
+@pytest.mark.slow_baseline
 @needs_baselines
 def test_receipts_carry_the_task_role(valid_h2_circuit, baseline_receipts):
     assert verify.verify_circuit(valid_h2_circuit)["task_role"] == "smoke"
@@ -926,6 +927,7 @@ def test_significance_follows_the_ancilla_cells():
     assert levels["z"]["level"] == "significant_record" and levels["z"]["significance_witness"] == "b0"
 
 
+@pytest.mark.slow_baseline
 @needs_baselines
 def test_baseline_cells_cover_each_ancilla_budget(baseline_receipts):
     for t in SIMULATED:
@@ -1122,6 +1124,7 @@ def test_commuting_groups_are_mutually_commuting():
         assert all(baselines._commute(a[0], b[0]) for a in g for b in g)
 
 
+@pytest.mark.slow_baseline
 @needs_baselines
 def test_baseline_submissions_verify_and_fit_their_caps(baseline_receipts):
     assert {r["task_id"] for r in baseline_receipts.values()} == {t["id"] for t in SUITE["tasks"]} - HEAVY
@@ -1286,6 +1289,7 @@ def test_heisenberg_has_no_ancillas():
     assert task["max_ancillas"] == 0
 
 
+@pytest.mark.slow_baseline
 @needs_baselines
 def test_baselines_rebuild_byte_for_byte_from_their_recipes():
     baselines.rebuild(skip_mixed=True)  # the mixed ones: tests/test_mixtures.py, on a sample of their rotations
