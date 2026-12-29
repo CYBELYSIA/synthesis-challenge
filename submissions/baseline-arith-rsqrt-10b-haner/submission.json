@@ -1,0 +1,58 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-10b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-rsqrt-10b-haner",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Haener, Roetteler and Svore: degree-2 piecewise polynomial, unmasked, no SelectSwap (degree=2, F=12, guard=1, b=10, mask=False, joint=False, cap=0, share=0, mult=rows, keep_lookup=True, keep_arith=True, fan=1)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "7bd9cf15c90a7e85cb08cb9f7575566890a5fb2efe716f661517d3aff0379429",
+  "size": 22348
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:1805.12445"
+  ]
+ },
+ "training_regime": "general",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "haner",
+  "builder": "poly",
+  "args": [
+   2,
+   12,
+   1,
+   10
+  ],
+  "kwargs": {
+   "mask": false,
+   "joint": false,
+   "cap": 0,
+   "share": 0,
+   "mult": "rows",
+   "keep_lookup": true,
+   "keep_arith": true,
+   "fan": 1
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/arith_reopen_pilot.py run_task_baselines"
+ }
+}

@@ -1,0 +1,58 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-10b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-rsqrt-10b-ahammad-mult-2",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Ahammad et al.: piecewise linear, SelectSwap coefficients, local coefficient search (degree=1, F=11, guard=1, b=11, mask=False, joint=True, cap=0, share=0, fan=32, lanes=8, mult=tree)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "a61298f9afe2654cb259357df4df564b72543afafb4e46aaa1a579f40bfb4695",
+  "size": 13970
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:2612.14542",
+   "arXiv:1812.00954"
+  ]
+ },
+ "training_regime": "general",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "ahammad-mult",
+  "builder": "poly",
+  "args": [
+   1,
+   11,
+   1,
+   11
+  ],
+  "kwargs": {
+   "mask": false,
+   "joint": true,
+   "cap": 0,
+   "share": 0,
+   "fan": 32,
+   "lanes": 8,
+   "mult": "tree"
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/shift_pilot.py HEADLINES"
+ }
+}
