@@ -45,7 +45,7 @@
   "molecular-evolution": "Molecular Hamiltonians: many non-local terms with a wide spread of coefficients.",
   "lattice-evolution": "Lattice Hamiltonians: few, geometrically local terms.",
   "block-encoding": "Block encodings of molecular Hamiltonians: alpha x T per use, logical qubits and T-depth, with a pinned encoding error delta and an electron-number shift allowed.",
-  "arithmetic": "Reversible arithmetic subroutines (fixed-point special functions and small modular-arithmetic primitives at exhaustive widths) over X, CNOT, AND and measured AND uncomputation. Ranked by AND-count, AND-depth and ancillas under eps-dominance. Large cryptanalytic oracles (Shor RSA/ECC modular exponentiation, AES, SHA) are out of scope."
+  "arithmetic": "Reversible arithmetic subroutines over X, CNOT, AND and measured AND uncomputation, at widths an exhaustive check reaches: fixed-point special functions and small modular kernels, such as the multiplication by a constant mod N that Shor's modular exponentiation repeats. Ranked by AND-count, AND-depth and ancillas under eps-dominance. Circuits at cryptographic size (RSA- or ECC-size modular exponentiation, AES, SHA) are out of scope."
  },
  "smoke_task": "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3",
  "tasks": [
@@ -1301,7 +1301,7 @@
    },
    "scenario": "Fixed-point reciprocal square root at 10 output bits (e.g. amplitude weighting and state preparation).",
    "description": "Input X on 16 qubits (x = X / 2^14, domain 2^14 < X < 2^16). Output Y on 10 qubits accepted when |Y - 2^17 / sqrt(X)| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
-   "suite_version": "0.16.0"
+   "suite_version": "0.17.0"
   },
   {
    "id": "arithmetic.rsqrt-16b",
@@ -1324,7 +1324,7 @@
    },
    "scenario": "Fixed-point reciprocal square root at 16 output bits (e.g. Coulomb/distance scaling and state preparation).",
    "description": "Input X on 16 qubits (x = X / 2^14, domain 2^14 < X < 2^16). Output Y on 16 qubits accepted when |Y - 2^23 / sqrt(X)| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
-   "suite_version": "0.16.0"
+   "suite_version": "0.17.0"
   },
   {
    "id": "arithmetic.arcsin-16b",
@@ -1346,7 +1346,7 @@
    },
    "scenario": "Metropolis-step rotation angle (2/pi) arcsin(e^(-z/2)) from Sanders et al. (arXiv:2007.07391), steep slope near z = 0.",
    "description": "Input Z on 16 qubits (z = Z / 2^12 in [0, 16)). Output Y on 16 qubits accepted when |Y - 2^16 (2/pi) arcsin(e^(-z/2))| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
-   "suite_version": "0.16.0"
+   "suite_version": "0.17.0"
   },
   {
    "id": "arithmetic.mod-mul-12b",
@@ -1370,11 +1370,11 @@
    },
    "scenario": "Exact out-of-place modular multiplication by a fixed constant (1337 * x mod 4093); scientific non-polynomial subroutine comparison (shift-and-add vs windowed lookup-and-add).",
    "description": "Input X on 12 qubits (domain 0 <= X < 4093). Output Y on 12 qubits exact: Y = (1337 * X) mod 4093. Ancillas must return to 0 on all 2^12 inputs.",
-   "suite_version": "0.16.0"
+   "suite_version": "0.17.0"
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "ef7730c9fa25cc352d575d2be81a3cf833c295ae26b9d2097a8ea1185d6362bb",
+ "tasks_manifest_sha256": "f982a85730c45bca36d200c0484503a542c9c1e7513e92ea327f2101217dbc45",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1456,24 +1456,29 @@
   "baseline-be-h8-chain-16q-df-reflected",
   "baseline-be-femoco-reiher-108q-df-reflected",
   "baseline-be-femoco-reiher-108q-delta8e-4-df-reflected",
+  "baseline-arith-arcsin-16b-ahammad-mult",
+  "baseline-arith-arcsin-16b-ahammad-shift",
+  "baseline-arith-arcsin-16b-ahammad-shift-searched-1",
+  "baseline-arith-arcsin-16b-ahammad-shift-searched-2",
+  "baseline-arith-arcsin-16b-combined",
   "baseline-arith-arcsin-16b-haner",
   "baseline-arith-arcsin-16b-sanders",
-  "baseline-arith-rsqrt-10b-ahammad-mult",
-  "baseline-arith-rsqrt-10b-ahammad-shift-2d",
-  "baseline-arith-rsqrt-10b-ahammad-shift-4d",
+  "baseline-arith-mod-mul-12b-shift-add",
+  "baseline-arith-mod-mul-12b-win4",
+  "baseline-arith-rsqrt-10b-ahammad-mult-1",
+  "baseline-arith-rsqrt-10b-ahammad-mult-2",
+  "baseline-arith-rsqrt-10b-ahammad-shift",
+  "baseline-arith-rsqrt-10b-ahammad-shift-searched",
+  "baseline-arith-rsqrt-10b-combined",
   "baseline-arith-rsqrt-10b-haner",
-  "baseline-arith-rsqrt-10b-lookup-selectswap",
+  "baseline-arith-rsqrt-10b-lookup",
   "baseline-arith-rsqrt-10b-sanders",
   "baseline-arith-rsqrt-16b-ahammad-mult",
-  "baseline-arith-rsqrt-16b-ahammad-shift-4d",
+  "baseline-arith-rsqrt-16b-ahammad-shift",
+  "baseline-arith-rsqrt-16b-combined-1",
+  "baseline-arith-rsqrt-16b-combined-2",
   "baseline-arith-rsqrt-16b-haner",
-  "baseline-arith-rsqrt-16b-sanders",
-  "baseline-arith-arcsin-16b-ahammad-shift-4d",
-  "baseline-arith-arcsin-16b-ahammad-mult",
-  "baseline-arith-mod-mul-12b-shift-add",
-  "baseline-arith-mod-mul-12b-win2",
-  "baseline-arith-mod-mul-12b-win3",
-  "baseline-arith-mod-mul-12b-win4"
+  "baseline-arith-rsqrt-16b-sanders"
  ],
  "baselines_status": "the only submission ids that are baselines; a submission's \"baseline\" flag must agree with this list",
  "evolution_time_rule": "t = pi / (lambda_max - lambda_min) of the task Hamiltonian on the full qubit space, rounded to two significant figures",

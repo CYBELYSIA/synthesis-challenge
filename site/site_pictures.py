@@ -641,14 +641,21 @@ def graph_svg(task, graph, *, on=(), small=False):
         bottom = top + rows * pitch
     dot = min(1.6, pitch * 0.3) if small else min(4.5, pitch * 0.3)
     box = (min(10, pitch * 0.5), min(16, pitch * 0.75))  # width and height of a site's box, for fermions
+    merged = {}  # on a thumbnail, the straight bonds of a group as one path: a 10 x 10 grid's card is a third the size
     for a, b in drawn:
         (xa, ya), (xb, yb) = at[a], at[b]
         cls = f'"link {GROUP_CLASS[group(graph, a, b)]}"'
         if graph.layout == "row" and xa == xb and ya != yb:  # where a long row turns back
             bend = 1 if xa > width / 2 else 0
             out.append(f"<path class={cls} d=\"M{_n(xa)},{_n(ya)}A{_n(pitch / 2)},{_n(pitch / 2)} 0 0 {bend} {_n(xb)},{_n(yb)}\" />")
+        elif small:
+            if cls not in merged:
+                merged[cls] = []
+                out.append(cls)  # its place in the drawing order, filled in below
+            merged[cls].append(f"M{_n(xa)},{_n(ya)}L{_n(xb)},{_n(yb)}")
         else:
             out.append(_line(xa, ya, xb, yb, cls))
+    out = [f"<path class={x} d=\"{''.join(merged[x])}\" />" if x in merged else x for x in out]
     if field and not small:
         biggest = max(abs(h) for h in field.values())
         reach = 18 if numbered else 16 if graph.layout == "ring" else min(16, pitch * 0.4)

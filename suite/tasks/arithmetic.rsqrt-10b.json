@@ -19,5 +19,5 @@
  },
  "scenario": "Fixed-point reciprocal square root at 10 output bits (e.g. amplitude weighting and state preparation).",
  "description": "Input X on 16 qubits (x = X / 2^14, domain 2^14 < X < 2^16). Output Y on 10 qubits accepted when |Y - 2^17 / sqrt(X)| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
- "suite_version": "0.16.0"
+ "suite_version": "0.17.0"
 }

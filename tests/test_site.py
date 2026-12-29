@@ -131,7 +131,7 @@ def test_every_page_carries_the_draft_banner_until_freeze_and_none_after(built):
 def test_pages_stay_small(built):
     out, _ = built
     for p in out.rglob("*.html"):
-        assert p.stat().st_size < 250_000, p
+        assert p.stat().st_size < 200_000, p
 
 
 def test_a_build_outside_git_falls_back_to_id_order(tmp_path, smoke_circuit, monkeypatch):

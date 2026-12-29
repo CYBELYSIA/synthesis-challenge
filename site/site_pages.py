@@ -73,18 +73,23 @@ MODEL_NAME = {
 }
 
 
+# The readable name of each function of the arithmetic track (verify/arithmetic.py, `targets`).
+ARITHMETIC_NAME = {"rsqrt": "Reciprocal square root", "arcsin": "Metropolis arcsin angle",
+                   "mod_mul": "Modular multiplication by a constant"}
+
+
 def task_title(task):
     """A task's readable name, such as "LiH, 8 qubits, controlled", or its id if its model has no name here."""
     if site_block.is_block_encoding(task):
         return site_block.title(task)
     if is_arithmetic(task):
-        titles = {
-            "arithmetic.rsqrt-10b": "Reciprocal square root, 10 output bits",
-            "arithmetic.rsqrt-16b": "Reciprocal square root, 16 output bits",
-            "arithmetic.arcsin-16b": "Metropolis arcsin angle, 16 output bits",
-            "arithmetic.mod-mul-12b": "Modular multiplication, 12 bits",
-        }
-        return titles.get(task["id"], task["id"].split(".", 1)[1])
+        spec = task["spec"]
+        name = ARITHMETIC_NAME.get(spec["function"])
+        if name is None:
+            return task["id"].split(".", 1)[1]
+        if spec["input_bits"] == spec["output_bits"] and spec.get("tolerance") == 0:
+            return f"{name}, {spec['input_bits']} bits"
+        return f"{name}, {spec['output_bits']} output bits"
     name = MODEL_NAME.get(task.get("model"))
     if name is None:
         return task["id"].split(".", 1)[1]
@@ -1143,13 +1148,7 @@ def problem_lead(tasks, family=False):
     if not family and site_block.is_block_encoding(tasks[0]):
         text = site_block.lead(tasks[0])
     elif not family and is_arithmetic(tasks[0]):
-        leads = {
-            "arithmetic.rsqrt-10b": "Fixed-point reciprocal square root, 10 bits.",
-            "arithmetic.rsqrt-16b": "Fixed-point reciprocal square root, 16 bits.",
-            "arithmetic.arcsin-16b": "Metropolis arcsin angle, 16 output bits.",
-            "arithmetic.mod-mul-12b": "Exact 12-bit modular multiplication (mod 4093).",
-        }
-        text = leads.get(tasks[0]["id"], tasks[0]["description"])
+        text = tasks[0].get("scenario") or tasks[0]["description"]
     else:
         text = site_problems.lead(tasks, family)
     return text and esc(text)

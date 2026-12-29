@@ -18,5 +18,5 @@
  },
  "scenario": "Metropolis-step rotation angle (2/pi) arcsin(e^(-z/2)) from Sanders et al. (arXiv:2007.07391), steep slope near z = 0.",
  "description": "Input Z on 16 qubits (z = Z / 2^12 in [0, 16)). Output Y on 16 qubits accepted when |Y - 2^16 (2/pi) arcsin(e^(-z/2))| <= 1. Ancillas must return to 0 on all 2^16 inputs.",
- "suite_version": "0.16.0"
+ "suite_version": "0.17.0"
 }
