@@ -1,5 +1,5 @@
 {
- "version": "0.17.0",
+ "version": "0.18.0",
  "compatible_versions": [
   "0.1.0-draft",
   "0.1.0",
@@ -15,7 +15,8 @@
   "0.13.0",
   "0.14.0",
   "0.15.0",
-  "0.16.0"
+  "0.16.0",
+  "0.17.0"
  ],
  "status": "frozen",
  "gate_set": [
@@ -1374,7 +1375,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "f982a85730c45bca36d200c0484503a542c9c1e7513e92ea327f2101217dbc45",
+ "tasks_manifest_sha256": "000cead996343c9fa95ce1157e629519b15823d44dc3218ec006ebbd670e6722",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
