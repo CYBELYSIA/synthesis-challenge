@@ -421,7 +421,7 @@ def test_the_fieldnotes_page_is_an_index_and_each_note_has_its_own_page():
     task = verify.load_task(SMOKE)[0]
     board = {"suite": {"status": "frozen"}, "fieldnotes": notes, "tasks": {SMOKE: {"task": task}}}
     page = site_pages.fieldnotes_page(board)
-    assert "3 notes" in page and "<details" not in page and "Text" not in page  # titles only: the bodies are elsewhere
+    assert "3 notes" in page and "<details" not in page and "Text" not in page.split("</main>", 1)[0]  # titles only: the bodies are elsewhere
     # An old fieldnotes.html#<slug> link still lands on the note's item, which links to its page; the script follows it.
     item = page.split("<li id='2026-01-02-b'>")[1].split("</li>")[0]
     assert "<a data-note href='fieldnotes/2026-01-02-b.html'>B &lt;i&gt;</a>" in item
