@@ -490,4 +490,41 @@ dl.facts dd{{min-width:0;margin-left:0}}
 .mdtable code{{overflow-wrap:normal}}
 .mdtable .r{{text-align:right;font-variant-numeric:tabular-nums}}
 .mdtable .c{{text-align:center}}
+/* Site polish: uniform tabular-nums, screen-reader helper, copyable ids, and dark mode (issue #515). */
+.statcard p.statfig,.statdl dd b,table.trace td{{font-variant-numeric:tabular-nums}}
+.sr-only{{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip:rect(0,0,0,0);white-space:nowrap;border:0}}
+.copyid{{margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.32);
+ background:rgba(255,255,255,.1);color:#e4e4e7;font-family:'Space Mono',ui-monospace,monospace;
+ font-size:11px;cursor:pointer;vertical-align:middle}}
+.copyid:hover{{background:{HILITE};color:{DARK};border-color:{HILITE}}}
+@media(prefers-color-scheme:dark){{
+ :root{{--ink:#e2e8f0;--mut:#94a3b8;--ln:#2d3748;--ac:#c4b5fd;--bg:#0b0f17;--soft:#131926}}
+ body{{background:var(--bg);color:var(--ink)}}
+ .statcard,.figstrip,.taskcard,.participate,.problem,.note,.fnbody{{
+  background:var(--soft);border-color:var(--ln)}}
+ .statcard p.statfig,.statcard p.statlabel,.figname,.fignum,.fignote,
+ .statdl dt,.statrule,.participate p.hint,.problem p.hint,.fnmeta,.census,
+ .taskcard p.target,.taskcard p.leader,.reference,.selfrep{{color:var(--ink)}}
+ .statrule,.participate p.hint,.problem p.hint,.fnmeta,.statdl dt,.fignote,.selfrep{{color:var(--mut)}}
+ .board thead th{{background:var(--bg)}}
+ .board tbody tr:hover{{background:#1e2636}}
+ .board th,.board td,.mdtable th,.mdtable td,table.trace th,table.trace td,
+ .fnindex li,.ref{{border-bottom-color:var(--ln)}}
+ pre.quickstart,pre.cite,.problem pre{{background:#0f172a;border-color:var(--ln);color:var(--ink)}}
+ .tagpill{{background:#1e2636;color:var(--ink);border-color:var(--ln)}}
+ .tagfilter button{{background:var(--soft);color:var(--ink);border-color:var(--ln)}}
+ .tagfilter button.active{{background:var(--ac);color:#0b0f17;border-color:var(--ac)}}
+ .badge{{background:#064e3b;color:#a7f3d0;border-color:#047857}}
+ .lvl.baseline{{background:#1e2636;color:var(--ink)}}
+ .chart text{{fill:var(--mut)}}
+ .chart .grid{{stroke:var(--ln)}}
+ .chart .ax,.scatter .leader{{stroke:var(--mut)}}
+ .scatter text.name{{fill:var(--ink);stroke:var(--bg)}}
+ .chart .pt{{stroke:var(--bg)}}
+ .scatter .mark{{stroke:var(--bg)}}
+ .scatter .mark.front{{stroke:{HILITE}}}
+ .copyid{{border-color:var(--ln);background:var(--soft);color:var(--ink)}}
+ footer.foot{{background:linear-gradient(180deg,var(--soft),var(--bg))}}
+}}
 """

@@ -62,7 +62,9 @@ def size_chart_svg(series, axis, label, scored, width=640, height=260):
         return pad_t + h * (1 - v / top)
 
     out = [f'<svg class="chart sizechart" viewBox="0 0 {width} {height}" role=img '
-           f'aria-label="{html.escape(label)} against number of qubits">']
+           f'aria-label="{html.escape(label)} against number of qubits">'
+           f'<desc>{html.escape(label)} against system size ({sizes[0]} to {sizes[-1]} qubits) '
+           f'for {len(series)} {"entry" if len(series) == 1 else "entries"}.</desc>']
     for tick in sorted({0, top // 2, top}):
         out.append(f'<line class={"ax" if not tick else "grid"} x1={pad_l} y1={sy(tick):.1f} x2={pad_l + w} y2={sy(tick):.1f} />'
                    f'<text x={pad_l - 8} y={sy(tick) + 4:.1f} text-anchor=end>{tick:,}</text>')
@@ -81,6 +83,19 @@ def size_chart_svg(series, axis, label, scored, width=640, height=260):
                        f"{v:,} at {n} qubits{'' if scored[n] else ' (not scored)'}</title></circle>")
     out.append("</svg>")
     return "".join(out)
+
+
+def size_chart_table(series, label, scored):
+    """Visually hidden data table mirroring size_chart_svg for screen readers."""
+    sizes = sorted(scored)
+    head = "".join(f"<th>{n} qubits{'' if scored[n] else ' (not scored)'}</th>" for n in sizes)
+    rows = []
+    for s in series:
+        by_n = dict(s["points"])
+        cells = "".join(f"<td>{by_n[n]:,}</td>" if n in by_n else "<td>-</td>" for n in sizes)
+        rows.append(f"<tr><td>{html.escape(s['id'])}</td>{cells}</tr>")
+    return (f"<table class=sr-only><caption>{html.escape(label)} against number of qubits</caption>"
+            f"<thead><tr><th>Entry</th>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>")
 
 
 def _axis(values):
@@ -138,8 +153,11 @@ def scatter_svg(points, x_label, y_label, width=720, height=380):
     def sy(v):
         return pad_t + 10 + (h - 20) * (1 - fy(v))
 
+    n_front = sum(1 for p in points if p["frontier"])
     out = [f'<svg class="chart scatter" viewBox="0 0 {width} {height}" role=group '
-           f'aria-label="{html.escape(y_label)} against {html.escape(x_label)} of every valid entry">']
+           f'aria-label="{html.escape(y_label)} against {html.escape(x_label)} of every valid entry">'
+           f'<desc>{len(points)} valid entries plotted by {html.escape(x_label)} and {html.escape(y_label)}; '
+           f'{n_front} on the Pareto frontier. Cheaper is down and to the left.</desc>']
     for t in y_ticks:
         out.append(f"<line class=grid x1={pad_l} y1={sy(t):.1f} x2={pad_l + w} y2={sy(t):.1f} />"
                    f"<text x={pad_l - 8} y={sy(t) + 4:.1f} text-anchor=end>{t:,}</text>")
@@ -174,6 +192,20 @@ def scatter_svg(points, x_label, y_label, width=720, height=380):
         out.append(f'<a href="{html.escape(p["href"])}" aria-label="{text}"><path class="mark{" front" if p["frontier"] else ""}" '
                    f'transform="translate({sx(p["x"]):.1f},{sy(p["y"]):.1f})" d="{shape}" fill="{colour}"><title>{text}</title></path></a>')
     return "".join(out + marks) + "</svg>"
+
+
+def scatter_table(points, x_label, y_label):
+    """Visually hidden data table mirroring scatter_svg for screen readers."""
+    rows = "".join(
+        f"<tr><td>{html.escape(p['id'])}</td><td>{_figure(p['x'])}</td><td>{_figure(p['y'])}</td>"
+        f"<td>{p['ancillas']}</td><td>{'yes' if p['frontier'] else 'no'}</td></tr>"
+        for p in points
+    )
+    budget = points[0].get("budget", "ancillas") if points else "ancillas"
+    return (f"<table class=sr-only><caption>{html.escape(y_label)} against {html.escape(x_label)}</caption>"
+            f"<thead><tr><th>Entry</th><th>{html.escape(x_label)}</th><th>{html.escape(y_label)}</th>"
+            f"<th>{html.escape(budget.capitalize())}</th><th>Frontier</th></tr></thead>"
+            f"<tbody>{rows}</tbody></table>")
 
 
 def _figure(v):
@@ -264,8 +296,12 @@ def progress_svg(series, label, *, start, end, timed, what="task", width=720, he
     def sy(v):
         return pad_t + 8 + (h - 16) * (1 - f(v))
 
+    n_pts = sum(len(s["points"]) for s in series)
     out = [f'<svg class="chart progress" viewBox="0 0 {width} {height}" role=img '
-           f'aria-label="Best {html.escape(label)} so far, against {"the date of each merge" if timed else "merge order"}">']
+           f'aria-label="Best {html.escape(label)} so far, against {"the date of each merge" if timed else "merge order"}">'
+           f'<desc>Best {html.escape(label)} over {n_pts} {"entry" if n_pts == 1 else "entries"} '
+           f'in {"time" if timed else "merge"} order across {len(series)} '
+           f'{"series" if len(series) == 1 else "series"}.</desc>']
     for t in ticks:
         out.append(f"<line class=grid x1={pad_l} y1={sy(t):.1f} x2={pad_l + w} y2={sy(t):.1f} />"
                    f"<text x={pad_l - 8} y={sy(t) + 4:.1f} text-anchor=end>{t:,}</text>")
@@ -301,3 +337,19 @@ def progress_svg(series, label, *, start, end, timed, what="task", width=720, he
                               f"{', a significant record' if sig else ''}</title>"))
     out.append("</svg>")
     return "".join(out)
+
+
+def progress_table(series, label, *, timed):
+    """Visually hidden data table mirroring progress_svg for screen readers."""
+    rows = []
+    multi = len(series) > 1
+    for s in series:
+        for x, v, sid, sig in s["points"]:
+            ser_cell = f"<td>{html.escape(s['name'])}</td>" if multi else ""
+            rows.append(f"<tr>{ser_cell}<td>{html.escape(sid)}</td><td>{html.escape(_when(x, timed))}</td>"
+                        f"<td>{_figure(v)}</td><td>{'yes' if sig else 'no'}</td></tr>")
+    ser_head = "<th>Series</th>" if multi else ""
+    return (f"<table class=sr-only><caption>Best {html.escape(label)} so far</caption>"
+            f"<thead><tr>{ser_head}<th>Entry</th><th>{'Merged' if timed else 'Order'}</th>"
+            f"<th>{html.escape(label)}</th><th>Significant</th></tr></thead>"
+            f"<tbody>{''.join(rows)}</tbody></table>")
