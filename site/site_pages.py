@@ -1039,6 +1039,31 @@ def reference_comparison(tb, axes, rel=""):
             "general method may already be listed below.</p>")
 
 
+def general_frontier_section(b, ents, axes, rel="", *, block=False, family=False):
+    """Unranked nested frontier over baselines and entries that declare `training_regime == "general"`."""
+    gf = b.get("general_frontier") or []
+    if not gf:
+        return ""
+    heading = ("<h2 id=general-frontier>General-method frontier "
+               "<span class=hint>(unranked, self-reported)</span></h2>")
+    intro = ("<p class=reference>Computed over baselines and entries whose self-reported "
+             "<code>training_regime</code> is <code>general</code>. "
+             "This view is unranked and does not change the overall Pareto frontier or any entry's level. "
+             "Nobody checks the declared regime.</p>")
+    if gf == b["frontier"]:
+        return heading + intro + "<p>Coincides with the overall Pareto frontier above.</p>"
+    if family:
+        items = "".join(
+            f"<li><a href='{entry_href(s, rel)}'>{esc(s)}</a> "
+            f"({'baseline' if ents[s]['baseline'] else 'self-reported general'})</li>"
+            for s in gf if s in ents
+        )
+        return heading + intro + f"<ul>{items}</ul>"
+    head = block_table_head(rel) if block else table_head(axes, rel)
+    row = (lambda e: block_entry_row(e, rel)) if block else (lambda e: entry_row(e, rel, axes=axes))
+    return heading + intro + head + "".join(row(ents[s]) for s in gf if s in ents) + "</tbody></table>"
+
+
 def ancilla_budgets(tb, ents, axes, rel=""):
     """The frontier under each ancilla budget (ancillas <= k), shown only where it is not the task's own frontier.
 
@@ -1569,6 +1594,7 @@ def task_page(board, tid):
     P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
+    P.append(general_frontier_section(tb, ents, axes, rel))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
     P.append(cap_headroom_html(tb))
@@ -1711,6 +1737,7 @@ def block_task_page(board, tid):
     P.append(block_table_head(rel) + "".join(block_entry_row(ents[s], rel) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
+    P.append(general_frontier_section(tb, ents, axes, rel, block=True))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(qubit_budgets(tb, ents, rel))
     P.append(progress(board, tb, axes))
@@ -1967,6 +1994,8 @@ def family_page(board, fid):
 
     if family["status"] != "draft":
         P.append(progress(board, fb, axes, sizes=[n for n in sizes if scored[n]]))
+    ents = {e["id"]: e for e in fb["baselines"] + fb["submissions"]}
+    P.append(general_frontier_section(fb, ents, axes, rel, family=True))
     P.append("<h2>Entries</h2>" + compiler_reference(family, rel))
     everyone = fb["baselines"] + list(reversed(fb["submissions"]))
     if not everyone:
