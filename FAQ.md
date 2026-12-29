@@ -48,6 +48,8 @@ The fieldnote gives the estimator's numbers for each frontier entry it ran, and 
 
 **What are the ancilla rules?** Any qubit above the target qubits is an ancilla. It starts in |0⟩ and must return to |0⟩, and leakage counts towards the error. There is no measurement, so ancillas are uncomputed unitarily. Each task sets its own ancilla cap.
 
+**Why are block-encoding T counts higher than published Toffoli counts (e.g. FeMoco or hamming-weight phasing)?** That gap is a rules difference, not a circuit inefficiency. The board forbids measurement and feed-forward, so uncomputation is unitary: a forward logical AND costs 4 T (Gidney, [arXiv:1709.06648](https://arxiv.org/abs/1709.06648)) and its unitary inverse (`AND_UNC`) costs 4 more (8 T per pair). Literature estimates that uncompute by X-basis measurement and classically controlled Clifford fix-up pay 0 T for the inverse (4 T per pair). On the block-encoding track, the board shows an unranked `T (meas. eq.)` estimate next to the ranked unitary figure: it subtracts `2 * and_gadgets` T gates (assuming balanced `AND`/`AND_UNC` pairs while keeping non-AND T gates and phase-gradient preparation unchanged).
+
 **What is a dense op, and will I hit the cap?** A maximal run of single-qubit gates on one qubit that contains at least one H. The cap bounds verification time. Product formulas usually stay well inside it, but Clifford-heavy circuits can come close, so check the receipt.
 
 ## Submitting

@@ -1541,6 +1541,8 @@ def block_entry_row(e, rel="", *, show_tags=False):
     tag_attr = f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'" if show_tags else ""
     tag_cell = (f"<td data-label='Method tags'><span>{''.join(f'<span class=tagpill>{esc(t)}</span>' for t in tags) or '-'}</span></td>"
                 if show_tags else "")
+    meas = site_block.measurement_assisted_estimate(res)
+    meas_val = site_block.figure("t_per_use", meas["t_per_use_meas_eq"]) if meas is not None else ""
     return (f"<tr{tag_attr}>"
             f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}</td>"
             f"<td data-label=Level><span>{lvl_cell}</span></td>"
@@ -1548,6 +1550,7 @@ def block_entry_row(e, rel="", *, show_tags=False):
                       for a in frontier.BLOCK_AXES)
             + "".join(f"<td class='num unranked' data-label='{site_block.UNRANKED_LABEL[a]}, not ranked'>"
                       f"{site_block.figure(a, res.get(a))}</td>" for a in site_block.UNRANKED)
+            + f"<td class='num unranked' data-label='T per use (meas. eq.), not ranked'>{meas_val}</td>"
             + f"<td class=num data-label='Certified bound / delta'>{ratio}</td>{tag_cell}"
             f"<td data-label=Authors><span>{authors_compact([str(a) for a in authors])}</span></td></tr>")
 
@@ -1556,6 +1559,10 @@ def block_table_head(rel="", *, show_tags=False):
     """The head of a table of block_entry_row rows."""
     unranked = "".join(f"<th class='num unranked' title='{esc(site_block.UNRANKED_HINT[a])}'>"
                        f"{site_block.UNRANKED_LABEL[a]}<br><small>not ranked</small></th>" for a in site_block.UNRANKED)
+    unranked += ("<th class='num unranked' title='unranked estimate: t_per_use minus 2 T per AND/AND_UNC gadget, "
+                 "assuming balanced pairs where unitary AND_UNC (4 T) is replaced by measurement + Clifford fix-up "
+                 "(0 T); non-AND T gates unchanged'>"
+                 "T (meas. eq.)<br><small>not ranked</small></th>")
     return (f"<table class=board{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th>"
             f"<th>{term('level', 'Level', rel)}</th>"
             + "".join(f"<th class=num>{site_block.AXIS_LABEL[a]}</th>" for a in frontier.BLOCK_AXES) + unranked
