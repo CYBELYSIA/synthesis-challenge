@@ -21,7 +21,7 @@ SUITE = verify.load_suite()
 ALL_TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
 # The evolution tasks. The block-encoding track (issue 381) states its problem in site_block, tested in
 # tests/test_site_block.py.
-TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] != "block-encoding"}
+TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] not in ("block-encoding", "arithmetic")}
 FAMILIES = {f["id"]: verify.load_family(SUITE, f["id"]) for f in SUITE["families"]}
 MEMBERS = {m["task_id"]: m["task"] for f in FAMILIES.values() for m in f["members"]}
 HUBBARD_2X2 = "lattice-evolution.hubbard-2x2-8q-uncontrolled-t0.26-eps1e-3"
@@ -49,7 +49,7 @@ def test_the_rules_page_says_which_tasks_follow_the_spectral_rule(board):
     ruled = {i for i, t in {**TASKS, **MEMBERS}.items() if site_problems.follows_spectral_rule(t)}
     # 0.2.0 added the families' models, and no task checked by a bound has a spectrum to follow the rule with
     assert ruled == {t["id"] for t in SUITE["tasks"] if t["suite_version"] != "0.2.0" and t.get("check") != "bound"
-                     and t["track"] != "block-encoding"  # a block encoding has no time
+                     and t["track"] not in ("block-encoding", "arithmetic")  # a block encoding or arithmetic task has no time
                      and t["model"] not in site_problems.DRIVEN_MODEL_NAME
                      and t["model"] not in site_problems.FIXED_TIME_MODEL_NAME}
     assert all(site_problems.follows_spectral_rule(t) is None for t in BOUND)
@@ -182,7 +182,7 @@ def test_a_family_entry_shows_its_largest_scored_size_in_a_mixed_table(board):
                        {"size": 10, "scored": True, "members": ["10a", "8b"], "resources": axes(200)},
                        {"size": 12, "scored": False, "members": ["12a"], "resources": axes(300)}])
     row = site_pages.entry_row(e, about=site_pages.entry_about(board, e))
-    assert re.findall(r"<td class=num [^>]*>([^<]*)", row) == ["200", "201", "2", "110", "11", "0.110"]
+    assert [_text(c) for c in re.findall(r"<td class=num [^>]*>(.*?)</td>", row)] == ["200", "201", "2", "110", "11", "0.110"]
     assert "Heisenberg chain, 4 to 10 qubits: figures at 10 qubits</span>" in row
     # A refused entry has no figures to show, and says what it was for.
     refused = _family_entry([])
@@ -228,7 +228,7 @@ def test_every_page_opens_with_its_problem(pages):
         assert page.index("<section class=problem>") < page.index("</section>") < after, i
         assert f"href='#{'cost' if family else 'frontier'}'" in block, i
         assert problem.formula in block and problem.qubits in block and html.escape(
-            site_problems.lead(tasks, bool(family))) in page.split("<main")[0], i
+            site_problems.lead(tasks, bool(family))) in page.split("<section class=problem>")[0], i
         assert f"t = {tasks[0]['t']}" in block and site_problems.pass_condition(tasks[0]) in block, i
         small = "do not carry over to useful sizes" in block
         assert small == (tasks[0] not in BOUND), i

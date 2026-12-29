@@ -10,7 +10,7 @@ import os
 import re
 import urllib.parse
 
-from site_render import MAIN_OPEN, REPO, draft_banner, head, page_footer, page_hero, safe_url
+from site_render import MAIN_OPEN, REPO, draft_banner, head, page_footer, page_title, page_topbar, safe_url
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -248,9 +248,9 @@ def references_page(status):
     P = [head("References | Synthesis Challenge", rel="", path="references.html",
               description="The papers and tools the Synthesis Challenge cites.")]
     P.append(draft_banner(status))
-    P.append(page_hero("References", "The papers and tools the challenge's tasks, baselines and rules rest on.",
-                       path="references.html"))
+    P.append(page_topbar(path="references.html"))
     P.append(MAIN_OPEN)
+    P.append(page_title("References", "The papers and tools the challenge's tasks, baselines and rules rest on."))
     P.append('<p style="color:var(--mut);max-width:60ch">The machine-readable source is '
              f'<a href="{REPO}/refs.bib">refs.bib</a>.</p>')
     for e in sorted(REFS, key=lambda e: e["key"].lower()):

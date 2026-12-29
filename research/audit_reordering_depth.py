@@ -1,4 +1,4 @@
-"""Audit frontier movements that disappear under schedule-independent Pauli layers.
+"""Audit frontier moves that are weakly dominated under schedule-independent Pauli layers.
 
 Usage:
     uv run --frozen python research/audit_reordering_depth.py [--json] [--check]
@@ -13,7 +13,11 @@ This script replays each single-task board in merge order on both:
 
 It reports entries that were `board_advancing` under submitted depth but are
 weakly dominated by an earlier entry under `pauli_layers`, as well as pairs that
-match on (count, ancillas, pauli_layers) while differing only in submitted depth.
+match on (count, ancillas, pauli_layers) while differing in submitted depth.
+Note: equal Pauli layers does not imply pure gate reordering—two circuits with
+different CNOT/Clifford networks around the same rotations share the same Pauli
+layers. Pure reorderings on disjoint qubits are already refused by the duplicate
+check.
 """
 
 from __future__ import annotations
@@ -36,19 +40,19 @@ def _sort_key(entry: dict):
 
 
 def audit_task_entries(task_id: str, entries: list[dict]) -> dict:
-    """Audit one task's entries for reordering-only frontier moves.
+    """Audit one task's entries for frontier moves dominated under Pauli layers.
 
     Returns a dict with:
       - `task_id`
       - `checked`: number of passed entries with numeric `pauli_layers`
-      - `reordering_only`: list of dicts for board-advancing non-baseline entries
-        weakly dominated under (count, pauli_layers, ancillas)
+      - `dominated_under_pauli_layers`: list of dicts for board-advancing
+        non-baseline entries weakly dominated under (count, pauli_layers, ancillas)
       - `same_canonical_depth_pairs`: list of dicts where two entries share
-        (count, ancillas, pauli_layers) and the later improves only submitted depth
+        (count, ancillas, pauli_layers) and the later improves submitted depth
     """
     ordered = sorted(entries, key=_sort_key)
     earlier: list[tuple[dict, tuple[int, int, int], tuple[int, int, int]]] = []
-    reordering_only = []
+    dominated = []
     same_canon_pairs = []
     checked = 0
 
@@ -71,7 +75,7 @@ def audit_task_entries(task_id: str, entries: list[dict]) -> dict:
         if e.get("board_advancing") and not e.get("baseline"):
             dom_by = [prev_e["id"] for prev_e, _, prev_c in earlier if frontier.weakly_dominates(prev_c, canon_vec)]
             if dom_by:
-                reordering_only.append({
+                dominated.append({
                     "submission_id": e["id"],
                     "level": e.get("level"),
                     "submitted": list(sub_vec),
@@ -96,13 +100,13 @@ def audit_task_entries(task_id: str, entries: list[dict]) -> dict:
     return {
         "task_id": task_id,
         "checked": checked,
-        "reordering_only": reordering_only,
+        "dominated_under_pauli_layers": dominated,
         "same_canonical_depth_pairs": same_canon_pairs,
     }
 
 
 def audit_board(board: dict) -> dict:
-    """Run the reordering-only depth audit across every single-task board."""
+    """Run the Pauli-layers depth audit across every single-task board."""
     tasks_report = []
     total_flagged = 0
     total_pairs = 0
@@ -111,11 +115,11 @@ def audit_board(board: dict) -> dict:
         rep = audit_task_entries(tid, entries)
         if rep["checked"] > 0:
             tasks_report.append(rep)
-            total_flagged += len(rep["reordering_only"])
+            total_flagged += len(rep["dominated_under_pauli_layers"])
             total_pairs += len(rep["same_canonical_depth_pairs"])
     return {
         "tasks_checked": len(tasks_report),
-        "total_reordering_only": total_flagged,
+        "total_dominated_under_pauli_layers": total_flagged,
         "total_same_canonical_depth_pairs": total_pairs,
         "tasks": tasks_report,
     }
@@ -131,7 +135,7 @@ def _load_board_from_repo(cache_dir: pathlib.Path | None = None) -> dict:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Emit JSON report.")
-    parser.add_argument("--check", action="store_true", help="Exit 1 if any reordering-only frontier move is found.")
+    parser.add_argument("--check", action="store_true", help="Exit 1 if any move is dominated under Pauli layers.")
     parser.add_argument("--cache-dir", type=pathlib.Path, default=None, help="Optional board memo cache dir.")
     args = parser.parse_args(argv)
 
@@ -142,21 +146,21 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2, sort_keys=True))
     else:
         print(f"Checked {report['tasks_checked']} tasks with pauli_layers.")
-        print(f"Reordering-only frontier moves: {report['total_reordering_only']}")
-        print(f"Same-(count, ancillas, pauli_layers) depth-only pairs: {report['total_same_canonical_depth_pairs']}")
+        print(f"Frontier moves dominated under Pauli layers: {report['total_dominated_under_pauli_layers']}")
+        print(f"Same-(count, ancillas, pauli_layers) submitted-depth pairs: {report['total_same_canonical_depth_pairs']}")
         for t in report["tasks"]:
-            if t["reordering_only"] or t["same_canonical_depth_pairs"]:
+            if t["dominated_under_pauli_layers"] or t["same_canonical_depth_pairs"]:
                 print(f"\nTask: {t['task_id']}")
-                for item in t["reordering_only"]:
-                    print(f"  [ordering-only] {item['submission_id']} "
+                for item in t["dominated_under_pauli_layers"]:
+                    print(f"  [pauli-layers] {item['submission_id']} "
                           f"submitted={tuple(item['submitted'])} canonical={tuple(item['canonical'])} "
                           f"dominated_by={item['dominated_under_pauli_layers_by']}")
                 for pair in t["same_canonical_depth_pairs"]:
-                    print(f"  [depth-only] {pair['earlier_id']} -> {pair['later_id']} "
+                    print(f"  [same-pauli-layers] {pair['earlier_id']} -> {pair['later_id']} "
                           f"depth {pair['earlier_depth']} -> {pair['later_depth']} "
                           f"(pauli_layers={pair['pauli_layers']})")
 
-    if args.check and report["total_reordering_only"] > 0:
+    if args.check and report["total_dominated_under_pauli_layers"] > 0:
         return 1
     return 0
 
