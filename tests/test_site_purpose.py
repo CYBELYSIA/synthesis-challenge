@@ -15,7 +15,7 @@ import verify
 SUITE = verify.load_suite()
 ALL_TASKS = {t["id"]: verify.load_task(t["id"])[0] for t in SUITE["tasks"]}
 # The evolution tasks; the block-encoding track (issue 381) has rows of its own, tested below.
-TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] != "block-encoding"}
+TASKS = {i: t for i, t in ALL_TASKS.items() if t["track"] not in ("block-encoding", "arithmetic")}
 BLOCK = {i: t for i, t in ALL_TASKS.items() if t["track"] == "block-encoding"}
 FAMILIES = {f["id"]: verify.load_family(SUITE, f["id"]) for f in SUITE["families"]}
 MEMBERS = [m["task"] for f in FAMILIES.values() for m in f["members"]]
@@ -38,7 +38,7 @@ def pages(board):
 
 def evolution(pages):
     """The pages of the evolution tracks, whose rows the tests below check."""
-    return [(i, page) for i, page in pages.items() if i not in BLOCK]
+    return [(i, page) for i, page in pages.items() if i in TASKS or i in FAMILIES]
 
 
 def _fact(page, name):

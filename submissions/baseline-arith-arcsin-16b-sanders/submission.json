@@ -1,0 +1,58 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.arcsin-16b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-arcsin-16b-sanders",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Sanders et al.: degree-1 piecewise linear, unmasked, no SelectSwap (degree=1, F=18, guard=1, b=9, mask=False, joint=False, cap=0, share=0, mult=rows, keep_lookup=True, keep_arith=True, fan=1)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "41666a9ec0bcb58300e1fd95e42f12e9584e6c121f2947951fd70452c061be52",
+  "size": 188765
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:2007.07391"
+  ]
+ },
+ "training_regime": "general",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "sanders",
+  "builder": "poly",
+  "args": [
+   1,
+   18,
+   1,
+   9
+  ],
+  "kwargs": {
+   "mask": false,
+   "joint": false,
+   "cap": 0,
+   "share": 0,
+   "mult": "rows",
+   "keep_lookup": true,
+   "keep_arith": true,
+   "fan": 1
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/arith_reopen_pilot.py run_task_baselines"
+ }
+}

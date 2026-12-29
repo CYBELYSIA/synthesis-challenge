@@ -51,3 +51,39 @@ def test_board_health_frontier_recipe_coverage():
     assert "1 recipe" in html
     assert "1 declared source" in html
     assert "1 unpublished" in html
+
+
+def test_missing_recipes_matches_board_source_status(tmp_path, monkeypatch):
+    import json
+    sys.path.insert(0, str(ROOT / "cli"))
+    sys.path.insert(0, str(ROOT / "verify"))
+    import check_authorship
+    import synth
+
+    cases = {
+        "unpub": {"provenance": {"source_repository": "unpublished", "source_revision": "unpublished"}},
+        "bare-repo": {"provenance": {"source_repository": "my-repo", "source_revision": "0" * 40}},
+        "short-rev": {"provenance": {"source_repository": "https://example.org/u/r", "source_revision": "abc1234"}},
+        "pinned": {"provenance": {"source_repository": "https://example.org/u/r", "source_revision": "a" * 40}},
+        "with-recipe": {"provenance": {"source_repository": "unpublished", "source_revision": "unpublished"}},
+        "base": {"baseline": True, "provenance": {"source_repository": "unpublished", "source_revision": "unpublished"}},
+    }
+    rels = []
+    for sid, env in cases.items():
+        d = tmp_path / "submissions" / sid
+        d.mkdir(parents=True)
+        (d / "submission.json").write_text(json.dumps(env))
+        rels.append(f"submissions/{sid}")
+
+    monkeypatch.setattr(check_authorship, "added_submissions", lambda base, root: (rels, []))
+    monkeypatch.setattr(
+        synth,
+        "_git_out",
+        lambda root, *args: "" if args == ("cat-file", "-e", "HEAD:recipes/with-recipe.py") else None,
+    )
+
+    warnings = synth.missing_recipes(tmp_path, "origin/main")
+    warned_ids = [w.split()[0] for w in warnings]
+    assert warned_ids == ["unpub", "bare-repo", "short-rev"]
+    for w in warnings:
+        assert "Reproduction" in w and "follow-up pull request" in w

@@ -319,8 +319,12 @@ def _member_paths(family, given):
 
 
 def _axes(task):
-    """The ranked axes of a task: T gates, or rotations over Clifford+Rz."""
-    return frontier.AXES["block-encoding" if task.get("track") == verify.BLOCK_ENCODING_TRACK else verify.task_gate_set(task)]
+    """The ranked axes of a task: T gates, rotations over Clifford+Rz, block-encoding, or arithmetic."""
+    if task.get("track") == verify.BLOCK_ENCODING_TRACK:
+        return frontier.AXES["block-encoding"]
+    if task.get("track") == verify.ARITHMETIC_TRACK:
+        return frontier.AXES["arithmetic"]
+    return frontier.AXES[verify.task_gate_set(task)]
 
 
 def _figures(e):
@@ -330,10 +334,12 @@ def _figures(e):
 
 def _columns(e):
     """The ranked figures of an entry as printed: T or R for the count, D for the depth; on the block-encoding track
-    alpha x T per use, the depth and the logical qubits."""
+    alpha x T per use, the depth and the logical qubits; on the arithmetic track AND-count, AND-depth and ancillas."""
     count, depth, anc = frontier.vector(e)
     if "alpha_x_t" in e["resources"]:
         return f"aT={count:>12,.2f}  D={depth:>7,}  qubits={anc}"
+    if "and_count" in e["resources"]:
+        return f"AND={count:>8,}  D={depth:>7,}  anc={anc}"
     return f"{'T' if 't_count' in e['resources'] else 'R'}={count:>8,}  D={depth:>7,}  anc={anc}"
 
 
@@ -341,10 +347,14 @@ def _is_block(task):
     return task.get("track") == verify.BLOCK_ENCODING_TRACK
 
 
+def _is_arith(task):
+    return task.get("track") == verify.ARITHMETIC_TRACK
+
+
 def _cells(task, ents):
     """The nested budget cells of a task: ancillas <= k up to its cap, or, on the block-encoding track, logical
     qubits <= k at each count an entry uses, as the board groups them (site/site_data.py, qubit_cells)."""
-    if _is_block(task):
+    if _is_block(task) or _is_arith(task):
         return _site_data().qubit_cells(ents)
     return frontier.cell_frontiers(ents, task["max_ancillas"])
 
@@ -384,14 +394,16 @@ def cmd_tasks(args):
     print("-" * 108)
     for r in rows:
         # Rotations for a Clifford+Rz task, marked R.
-        rz, be = "best_rotation_count" in r, "best_alpha_x_t" in r
+        rz, be, ar = "best_rotation_count" in r, "best_alpha_x_t" in r, "best_and_count" in r
         bt, bd = ((r["best_rotation_count"], r["best_rotation_depth"]) if rz else
-                  (r["best_alpha_x_t"], r["best_t_depth"]) if be else (r["best_t_count"], r["best_t_depth"]))
-        # alpha x T per use, marked aT, on the block-encoding track; delta in place of t, and no ancilla cap.
-        bt = "-" if bt is None else f"aT {bt:,.0f}" if be else f"{'R ' if rz else ''}{bt:,}"
+                  (r["best_alpha_x_t"], r["best_t_depth"]) if be else
+                  (r["best_and_count"], r["best_and_depth"]) if ar else
+                  (r["best_t_count"], r["best_t_depth"]))
+        # alpha x T per use, marked aT, on the block-encoding track; ANDs marked A on arithmetic.
+        bt = "-" if bt is None else f"aT {bt:,.0f}" if be else f"A {bt:,}" if ar else f"{'R ' if rz else ''}{bt:,}"
         bd = "-" if bd is None else f"{bd:,}"
         anc = "-" if r["max_ancillas"] is None else r["max_ancillas"]
-        t = f"d={r['delta']}" if be else r["t"]
+        t = f"d={r['delta']}" if be else "-" if r["t"] is None else r["t"]
         print(f"{r['task_id']:<56} {r['role']:<10} {r['target_qubits']:>3} {anc:>3} "
               f"{t:>5} {bt:>9} {bd:>8} {r['entries']:>7}")
     for f in families:
@@ -522,12 +534,16 @@ def targets(entries, points, max_ancillas, bar, *, cells=None):
     bar = frontier.exact_bar(bar)
     out = {}
     cells = frontier.cell_frontiers(entries, max_ancillas) if cells is None else cells
+    arith = any(frontier.axes_of(p) == frontier.ARITHMETIC_AXES for p in points)
     for k, cell in cells.items():
         boxes = []
         for p in points:
             t, d, anc = frontier.vector(p)
             count, depth, _ = frontier.axes_of(p)
             if anc > k:
+                continue
+            if arith:
+                boxes += _arith_boxes(p, points, cell, bar)
                 continue
             for axis, max_t, max_d in ((count, (1 - bar) * Fraction(t), (1 + bar) * d),
                                        (depth, (1 + bar) * Fraction(t), (1 - bar) * d)):
@@ -537,6 +553,29 @@ def targets(entries, points, max_ancillas, bar, *, cells=None):
                               "sure": not any(frontier.weakly_dominates(frontier.vector(e), corner) for e in cell)})
         out[k] = {"advance": [{"submission_id": e["submission_id"], **_figures(e)} for e in cell], "significant": boxes}
     return out
+
+
+def _arith_boxes(p, points, cell, bar):
+    """The eps-dominance boxes against one point of the arithmetic track (verify/frontier.py,
+    significance_verdict): at or under `p` on all three axes, and at or under (1 - bar) x p on one of them.
+
+    `sure` says every circuit in the box is significant and moves the frontier: no significance point lies within
+    the bar of the box's corner on all three axes (if none does at the corner, none does anywhere in the box), and
+    no entry of the cell matches or beats the corner.
+    """
+    v = frontier.vector(p)
+    names = frontier.axes_of(p)
+    boxes = []
+    for i, axis in enumerate(names):
+        corner = tuple(int((1 - bar) * x) if j == i else x for j, x in enumerate(v))
+        if corner[i] >= v[i]:
+            continue  # a figure too small to be cut by the bar
+        near = any(all(Fraction(q) <= (1 + bar) * c for q, c in zip(frontier.vector(o), corner)) for o in points)
+        boxes.append({"axis": axis, **{f"max_{a}": c for a, c in zip(names, corner)},
+                      "witness": p["submission_id"],
+                      "sure": not near and not any(frontier.weakly_dominates(frontier.vector(e), corner)
+                                                   for e in cell)})
+    return boxes
 
 
 def cmd_targets(args):
@@ -549,7 +588,7 @@ def cmd_targets(args):
     for tid in wanted:
         task, _ = verify.load_task(tid)
         points = significance_points(tid, by_task[tid]) if task["role"] == "scored" else []
-        cells = _cells(task, by_task[tid]) if _is_block(task) else None
+        cells = _cells(task, by_task[tid]) if (_is_block(task) or _is_arith(task)) else None
         result.append({"task_id": tid, "role": task["role"],
                        "cells": targets(by_task[tid], points, task.get("max_ancillas"), suite["significance_bar"],
                                         cells=cells)})
@@ -560,14 +599,14 @@ def cmd_targets(args):
     for r in result:
         print(f"\n{r['task_id']} ({r['role']})")
         count, depth, _ = _axes(verify.load_task(r["task_id"])[0])
-        letter = {"t_count": "T", "alpha_x_t": "aT"}.get(count, "R")
+        letter = {"t_count": "T", "alpha_x_t": "aT", "and_count": "AND"}.get(count, "R")
         name = f"{frontier.AXIS_NAME[count]} or {frontier.AXIS_NAME[depth]}"
         unit = "logical qubits" if count == "alpha_x_t" else "ancillas"
         budgets = list(r["cells"])
         for i, (k, cell) in enumerate(r["cells"].items()):
             if i and cell == r["cells"][budgets[i - 1]]:
                 continue
-            if count == "alpha_x_t":  # one cell per count an entry uses: every count up to the next is the same
+            if count in ("alpha_x_t", "and_count"):  # one cell per count an entry uses
                 print(f"  at most {k} {unit}")
             else:
                 same = next((j for j in budgets[k + 1:] if r["cells"][j] != cell), budgets[-1] + 1) - 1
@@ -576,8 +615,14 @@ def cmd_targets(args):
             for e in cell["advance"]:
                 print(f"      {letter}={_num(e[count]):>7}  D={e[depth]:>7,}  {e['submission_id']}")
             if cell["significant"]:
-                print("    for a significant record, reach both limits of any line:")
+                print("    for a significant record, reach "
+                      + ("all three limits" if count == "and_count" else "both limits") + " of any line:")
             for b in cell["significant"]:
+                if count == "and_count":  # eps-dominance: all three limits, and no point within the bar
+                    print(f"      {letter}<={_num(b['max_and_count']):>6}  D<={b['max_and_depth']:>6,}  "
+                          f"anc<={b['max_ancillas']:>5,}  against {b['witness']}"
+                          + ("" if b["sure"] else "  (and move the frontier, with no entry within the bar)"))
+                    continue
                 print(f"      {letter}<={_num(b[f'max_{count}']):>6}  D<={b[f'max_{depth}']:>6,}  against {b['witness']}"
                       + ("" if b["sure"] else "  (and move the frontier)"))
     return 0
@@ -1177,6 +1222,20 @@ def _block_formula(certified, data):
     return certified.Formula(int(data["steps"]), int(data["order"]), factors, blocks, placements)
 
 
+def _arithmetic_text(task, path):
+    """The canonical circuit file of an arithmetic entry from a JSON file {"qubits": n, "input": [...], "output":
+    [...], "ops": [["AND", a, b, t], ...]} (verify/arithmetic.py, `format_circuit`)."""
+    try:
+        data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        ops = [tuple(op) for op in data["ops"]]
+        text = verify.arithmetic.format_circuit(task["id"], int(data["qubits"]), list(data["input"]),
+                                                list(data["output"]), ops)
+        verify.arithmetic.parse(text)
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        sys.exit(f"--arithmetic {path}: {exc}")
+    return text
+
+
 def cmd_new(args):
     import check_added_blobs
     import check_authorship
@@ -1208,7 +1267,11 @@ def cmd_new(args):
         if (task.get("check") == "bound") != bool(args.formula):
             sys.exit(f"{args.task_id} is " + ("checked by a bound: give its formula with --formula"
                                               if not args.formula else "not checked by a bound: give a circuit"))
+        if _is_arith(task) != bool(args.arithmetic):
+            sys.exit(f"{args.task_id} is " + ("an arithmetic task: give its circuit with --arithmetic"
+                                              if not args.arithmetic else "not an arithmetic task"))
         text = (pathlib.Path(args.block_encoding).read_text(encoding="ascii") if args.block_encoding else
+                _arithmetic_text(task, args.arithmetic) if args.arithmetic else
                 _formula_text(task, args.formula) if args.formula else
                 _circuit_text(task, *_load_gates(args.qasm or args.gates, qasm=bool(args.qasm))))
         texts = {verify.CIRCUIT_FILE: text}
@@ -1496,31 +1559,34 @@ def missing_notes(root, base):
 
 
 def missing_recipes(root, base):
-    """A warning for each non-baseline entry added against `base` lacking both a recipe and a public source repo.
+    """A warning for each non-baseline entry added against `base` whose board source_status would be unpublished.
 
-    A warning, never a failure: recipes/ and source_repository are optional, but improve frontier auditability.
+    A warning, never a failure: recipes/ and a pinned public source are optional, but improve frontier auditability.
     """
     import check_authorship
+    if str(ROOT / "site") not in sys.path:
+        sys.path.insert(0, str(ROOT / "site"))
+    import site_data
     found = check_authorship.added_submissions(base, root=str(root))
     if found is None:
         return []
     out = []
     for rel in found[0]:
         sid = rel.split("/", 1)[1]
-        if _git_out(root, "cat-file", "-e", f"HEAD:recipes/{sid}.py") is not None:
-            continue
+        has_recipe = _git_out(root, "cat-file", "-e", f"HEAD:recipes/{sid}.py") is not None
         try:
             env = json.loads((pathlib.Path(root) / rel / verify.ENVELOPE_FILE).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             env = {}
         if not isinstance(env, dict) or env.get("baseline") is True:
             continue
-        prov = env.get("provenance") if isinstance(env.get("provenance"), dict) else {}
-        repo = (prov.get("source_repository") or "").strip()
-        if repo and repo.lower() != "unpublished":
+        if site_data.source_status({"baseline": False, "has_recipe": has_recipe, "envelope": env}) != "unpublished":
             continue
-        out.append(f"{sid} has no recipes/{sid}.py and source_repository is unpublished; "
-                   "consider adding a recipe or pinned public source so the frontier stays reproducible.")
+        out.append(
+            f"{sid} has no pinned public source (public URL in provenance.source_repository with a full commit hash "
+            f"in source_revision) and no recipes/{sid}.py; give the final choices in the Reproduction section of "
+            f"notes/{sid}.md, or add recipes/{sid}.py in a follow-up pull request after merge."
+        )
     return out
 
 
@@ -1772,6 +1838,9 @@ def main(argv=None):
     src.add_argument("--block-encoding", metavar="FILE",
                      help="for a block-encoding task: the entry as written, a gate list ('synthesis-block-encoding 1') "
                           "or a recipe ('synthesis-block-encoding-recipe 1'), see SUBMIT.md")
+    src.add_argument("--arithmetic", metavar="FILE",
+                     help="for an arithmetic task: JSON with \"qubits\", \"input\" and \"output\" (qubit lists) and "
+                          "\"ops\", a list such as [\"AND\", 0, 1, 20] over X, CNOT, AND and AND_UNC (SUBMIT.md)")
     src.add_argument("--member", action="append", metavar="LABEL=PATH",
                      help="for a family: the circuit of one member, as OpenQASM if the path ends in .qasm and as a "
                           "JSON gate list otherwise; repeat for every member")

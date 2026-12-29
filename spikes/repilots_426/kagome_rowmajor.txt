@@ -1,0 +1,14 @@
+commit 90e396d00c5894c9b8625db5c7fb33f13573e8ed, part: kagome rowmajor
+$ spikes/kagome_hubbard.py census
+kagome 4 x 4: 48 sites, 96 bonds, types [16, 16, 16, 16, 16, 16], degrees [4]
+  rowmajor: 432 terms, lambda_1 t = 3072.0, hop weights mean 15.50, max 77, by weight [(2, 48), (3, 176), (5, 64), (21, 36), (23, 64), (45, 12), (53, 4), (75, 16), (77, 12)]
+  folded: 432 terms, lambda_1 t = 3072.0, hop weights mean 15.83, max 63, by weight [(2, 48), (3, 144), (5, 64), (9, 16), (11, 20), (15, 4), (17, 20), (21, 4), (23, 16), (27, 16), (29, 4), (33, 4), (35, 8), (39, 8), (41, 4), (45, 4), (47, 16), (51, 16), (53, 4), (57, 4), (59, 4), (63, 4)]
+$ spikes/kagome_hubbard.py work --sites rowmajor --order 4 --middle 0 1 2 3 4 5 6 --cap 240000000
+lattice-evolution.hubbard-kagome-96q-t12.8-eps1e-3 sites rowmajor U = 4: 432 terms, lambda_1 t = 3072.0
+rowmajor 4 order u12,u01,u02,d10,d20,d12,U expansion 4: 61 factors, 3824 rotations a step, work 131,108,692 (218.5% of the cap), 1967 s, peak 130 MB; steps for bound <= eps/2: 1720, <= 0.98 eps: 1454; rows ['4.26e-13', '9.55e-12', '7.31e-10', '5.16e-08', '2.19e+10']
+rowmajor 4 order u01,u12,u02,d10,d20,d12,U expansion 4: 61 factors, 3824 rotations a step, work 131,058,100 (218.4% of the cap), 1235 s, peak 130 MB; steps for bound <= eps/2: 1722, <= 0.98 eps: 1455; rows ['4.26e-13', '9.55e-12', '6.92e-10', '5.08e-08', '2.2e+10']
+rowmajor 4 order u01,u02,u12,d10,d20,d12,U expansion 4: 61 factors, 3824 rotations a step, work 131,088,260 (218.5% of the cap), 1419 s, peak 130 MB; steps for bound <= eps/2: 1722, <= 0.98 eps: 1456; rows ['4.26e-13', '9.55e-12', '7.03e-10', '5.03e-08', '2.2e+10']
+rowmajor 4 order u01,d10,u12,u02,d20,d12,U expansion 4: 61 factors, 3824 rotations a step, work 131,799,400 (219.7% of the cap), 1033 s, peak 130 MB; steps for bound <= eps/2: 1731, <= 0.98 eps: 1463; rows ['4.26e-13', '9.55e-12', '7.1e-10', '4.93e-08', '2.24e+10']
+rowmajor 4 order u01,d20,u12,u02,d10,d12,U expansion 4: 61 factors, 3824 rotations a step, work 131,195,920 (218.7% of the cap), 1178 s, peak 130 MB; steps for bound <= eps/2: 1723, <= 0.98 eps: 1456; rows ['4.26e-13', '9.55e-12', '7.03e-10', '4.84e-08', '2.2e+10']
+rowmajor 4 order u01,d12,u12,u02,d10,d20,U expansion 4: 61 factors, 3824 rotations a step, work 131,814,568 (219.7% of the cap), 1260 s, peak 130 MB; steps for bound <= eps/2: 1723, <= 0.98 eps: 1457; rows ['4.26e-13', '9.55e-12', '7.17e-10', '4.8e-08', '2.2e+10']
+rowmajor 4 order u01,U,u12,u02,d10,d20,d12 expansion 4: 61 factors, 3744 rotations a step, work 122,587,784 (204.3% of the cap), 1797 s, peak 130 MB; steps for bound <= eps/2: 1780, <= 0.98 eps: 1504; rows ['4.26e-13', '9.55e-12', '8.94e-10', '6.3e-08', '2.51e+10']

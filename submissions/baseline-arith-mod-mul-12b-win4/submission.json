@@ -1,0 +1,47 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.mod-mul-12b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-mod-mul-12b-win4",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Gidney windowed arithmetic: windowed lookup-and-add (w=4)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "d2fc9b6f275efe9b8c0d1b51b0314a6265e2d5517bafdafa67797abbe3f23603",
+  "size": 23280
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:1905.07682",
+   "arXiv:1709.06648"
+  ]
+ },
+ "training_regime": "general",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "mod-mul-windowed",
+  "builder": "mod_mul_windowed",
+  "args": [],
+  "kwargs": {
+   "w": 4
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/arith_reopen_pilot.py run_modular_pilot"
+ }
+}

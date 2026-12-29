@@ -30,7 +30,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / d) for d in ("verify", "baselines", "spikes")]
 
 DATA = pathlib.Path(os.environ.get("ENSEMBLE_DIR", pathlib.Path.home() / ".cache/synthesis-challenge/ensemble"))
-RESULTS = ROOT / "spikes" / "molecular_ensemble_results.txt"
+RESULTS = ROOT / "spikes" / os.environ.get("ENSEMBLE_RESULTS", "molecular_ensemble_results.txt")
+TIME_FACTOR = float(os.environ.get("ENSEMBLE_TIME_FACTOR", "1.0"))
 N, EPSILON, DECIMALS, TRUNCATION = 10, 1e-3, 9, 1e-10
 CAPS = {"max_ancillas": 2, "max_gates": 400_000, "max_dense_ops": [4600, 1900, 730]}
 
@@ -250,7 +251,7 @@ def load(name):
 
 def spectral_time(terms):
     w = np.linalg.eigvalsh(dense(terms))
-    return float(f"{math.pi / (w[-1] - w[0]):.2g}"), float(w[-1] - w[0])
+    return TIME_FACTOR * float(f"{math.pi / (w[-1] - w[0]):.2g}"), float(w[-1] - w[0])
 
 
 def task(name):
@@ -335,6 +336,17 @@ STEPS["P"] = STEPS["L"]
 KIND = {"S2": "file-2", "S4": "file-4", "L": "rate2", "P": "rate2"}
 
 
+def _fewest_steps(terms, t, meth):
+    import n2_task
+    groups, _ = formula(terms, t, KIND[meth], 1)
+    exact = n2_task.Exact(N, t, terms, groups)
+    for s in range(1, 13):
+        _, sched = formula(terms, t, KIND[meth], s)
+        if exact.error(sched) <= 0.98 * EPSILON:
+            return s
+    return 12
+
+
 def structure():
     """Each method at its fewest steps, with the precision that n2_task.estimate assumes, checked by
     validate_circuit_structure against the caps and counted. No error is computed: the rows are not verified circuits."""
@@ -344,7 +356,8 @@ def structure():
     for meth in ("S2", "S4", "L", "P"):
         for m in MEMBERS:
             tk = task(m)
-            terms, s = [tuple(x) for x in tk["terms"]], STEPS[meth][m]
+            terms = [tuple(x) for x in tk["terms"]]
+            s = _fewest_steps(terms, tk["t"], meth)
             groups, sched = formula(terms, tk["t"], KIND[meth], s)
             err = n2_task.Exact(N, tk["t"], terms, groups).error(sched)
             rot = sum(len(groups[g]) for g, _ in sched)

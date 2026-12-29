@@ -120,7 +120,7 @@ def test_no_page_is_wider_than_the_screen(tmp_path, smoke_circuit, monkeypatch):
     monkeypatch.setattr(site_pages, "leader", lambda b, size=None: entry)
     monkeypatch.setattr(site_pages, "_value_at", lambda e, axis, size=None: 3_333_350_336)
     # (A block-encoding task has no such line: record_target gives None for it.)
-    monkeypatch.setattr(site_pages, "record_target", lambda board, tb: None if tb["task"]["track"] == "block-encoding" else (
+    monkeypatch.setattr(site_pages, "record_target", lambda board, tb: None if tb["task"]["track"] in ("block-encoding", "arithmetic") else (
         3, {"axis": "t_count", "max_t_count": 3_166_682_819_000, "max_t_depth": 57_423_676_000,
             "witness": "baseline-with-a-long-witness-identifier", "sure": False}))
     (out / "contributors.html").write_text(site_pages.contributors_page(board))

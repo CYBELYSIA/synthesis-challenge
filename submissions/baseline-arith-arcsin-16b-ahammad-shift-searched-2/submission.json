@@ -1,0 +1,148 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.arcsin-16b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-arcsin-16b-ahammad-shift-searched-2",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "Ahammad et al.: shift-and-add slopes, digit palette searched by the earlier pilot (guard=3, b=9, digits=5, share=1, keep_lookup=12, keep_terms=True, fold=False, spread=1)",
+  "tags": [
+   "qrom-lookup",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "198f1cb2e2a2e19a23a60edc244c4e7d8608c1d1e101e294e5488efbbb65b1c0",
+  "size": 180227
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:2612.14542",
+   "arXiv:1812.00954"
+  ]
+ },
+ "training_regime": "instance_specific",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "ahammad-shift-searched",
+  "builder": "shift-flags",
+  "args": [
+   3,
+   9,
+   5,
+   [
+    [
+     0,
+     -5,
+     9
+    ],
+    [
+     0,
+     -4,
+     9
+    ],
+    [
+     0,
+     1,
+     7
+    ],
+    [
+     0,
+     7,
+     5
+    ],
+    [
+     0,
+     8,
+     3
+    ],
+    [
+     1,
+     -3,
+     9
+    ],
+    [
+     1,
+     -2,
+     9
+    ],
+    [
+     1,
+     9,
+     2
+    ],
+    [
+     2,
+     -1,
+     9
+    ],
+    [
+     2,
+     0,
+     9
+    ],
+    [
+     2,
+     1,
+     7
+    ],
+    [
+     2,
+     10,
+     1
+    ],
+    [
+     3,
+     2,
+     8
+    ],
+    [
+     3,
+     3,
+     8
+    ],
+    [
+     3,
+     4,
+     7
+    ],
+    [
+     4,
+     1,
+     8
+    ],
+    [
+     4,
+     5,
+     7
+    ],
+    [
+     4,
+     6,
+     6
+    ]
+   ]
+  ],
+  "kwargs": {
+   "share": 1,
+   "keep_lookup": 12,
+   "keep_terms": true,
+   "fold": false,
+   "spread": 1
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/shift_pilot.py HEADLINES"
+ }
+}

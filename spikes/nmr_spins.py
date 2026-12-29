@@ -28,6 +28,7 @@ single or paired rotations), as in beh2_task.py. A pair-exact group is built by 
 import hashlib
 import json
 import math
+import os
 import pathlib
 import sys
 from unittest import mock
@@ -43,9 +44,10 @@ import molecular_candidates as mc  # noqa: E402
 import n2_task  # noqa: E402
 import verify  # noqa: E402
 
-RESULTS = ROOT / "spikes" / "nmr_spins_results.txt"
+RESULTS = ROOT / "spikes" / os.environ.get("NMR_RESULTS", "nmr_spins_results.txt")
 N, EPSILON = 10, 1e-3
-B0, GAMMA_H = 11.75, 42.577478518e6  # T, and gamma_p / 2 pi in Hz/T (CODATA 2018)
+B0 = float(os.environ.get("NMR_B0", "11.75"))  # T; pinned field of the pilot
+GAMMA_H = 42.577478518e6  # gamma_p / 2 pi in Hz/T (CODATA 2018)
 UNIT = 1000.0  # H in units of 2 pi x 1 kHz
 DECIMALS = 9
 
@@ -294,6 +296,7 @@ def _on_this_instance(f):
 
 
 tune, one, report = (_on_this_instance(f) for f in (engine.tune, engine.one, engine.report))
+census = _on_this_instance(census)  # its file and size groupings are beh2_task's formulas too
 
 
 if __name__ == "__main__":
