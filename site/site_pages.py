@@ -404,7 +404,9 @@ def _shell(title, path, lead, status, rel, description=None, sub=""):
 
 
 ROW_CAP_SCRIPT = (
-    "<script>(function(){var CAP=20;document.querySelectorAll('table.board:not([data-filterable])')"
+    # A phone shows ten rows before the button, a wider screen twenty (issue #569).
+    "<script>(function(){var CAP=matchMedia('(max-width:560px)').matches?10:20;"
+    "document.querySelectorAll('table.board:not([data-filterable])')"
     ".forEach(function(tbl){var rows=tbl.querySelectorAll('tbody tr');if(rows.length<=CAP)return;"
     "for(var i=CAP;i<rows.length;i++)rows[i].classList.add('capped');"
     "var btn=document.createElement('button');btn.type='button';btn.className='showmore';"
@@ -499,7 +501,7 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
 
 def table_head(axes=frontier.OBJECTIVES, rel="", *, show_tags=False):
     """The head of a table of entry_row rows that show `axes`."""
-    return (f"<table class=board{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th><th>{term('level', 'Level', rel)}</th>"
+    return (f"<table class='board entries'{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th><th>{term('level', 'Level', rel)}</th>"
             + "".join(f"<th class=num>{axis_head(a, rel)}</th>" for a in axes)
             + "<th class=num>2q gates</th><th class=num>2q depth</th>"
             f"<th class=num>{term('error', '&epsilon;<sub>op</sub>/&epsilon;', rel)}</th>"
@@ -786,7 +788,7 @@ def progress_table(board, rel=""):
             "best submitted entry on its first ranked axis, and how far the entry is below the baseline. Last change is "
             "when the best entry merged: the first to reach that figure, on that axis and, for a family, at that size. "
             "A family's figures are at its largest scored size. Tasks with no valid entry yet come last. Each task is "
-            "measured against its own baseline: this is not a ranking across tasks.</p><table class=board><thead><tr>"
+            "measured against its own baseline: this is not a ranking across tasks.</p><table class='board stands'><thead><tr>"
             "<th>Task or family</th><th>Axis</th><th class=num>Best baseline</th><th class=num>Best entry</th>"
             "<th class=num>Reduction</th><th>Last change</th></tr></thead><tbody>" + "".join(rows) + "</tbody></table>")
 
@@ -965,6 +967,7 @@ def home_page(board):
             task = tb["task"]
             n_sig = sum(1 for e in tb["submissions"] if e["level"] == "significant_record")
             role = "smoke test, not ranked" if task["role"] != "scored" else "scored"
+            minor = " class=minor" if task["role"] == "scored" else ""  # phones hide the facts every card shares
             is_open = not any(e["receipt"].get("passed") for e in tb["submissions"])
             target = target_text(task, record_target(board, tb))
             block = site_block.is_block_encoding(task)
@@ -974,16 +977,16 @@ def home_page(board):
                      f"<h3><a href='{task_href(tid)}'>{esc(task_title(task))}</a></h3>"
                      f"<p class=taskid><code>{esc(tid)}</code></p>"
                      + (f"<p>{OPEN_CHIP}</p>" if is_open else leader_line(top) if top else "") +
-                     f"<p>{problem_lead([task]) or prose(task['description'])}</p>"
+                     f"<p class=cardlead>{problem_lead([task]) or prose(task['description'])}</p>"
                      "<dl class=facts>"
-                     f"<dt>Role</dt><dd>{role}</dd>"
-                     + (f"<dt>&delta;</dt><dd>{esc(task['delta'])} Ha</dd>" if block
-                        else f"<dt>Bits</dt><dd>{esc(task['spec']['input_bits'])}\u2192{esc(task['spec']['output_bits'])}</dd>" if arith
-                        else f"<dt>t</dt><dd>{esc(task['t'])}</dd>")
+                     f"<dt{minor}>Role</dt><dd{minor}>{role}</dd>"
+                     + (f"<dt class=minor>&delta;</dt><dd class=minor>{esc(task['delta'])} Ha</dd>" if block
+                        else f"<dt class=minor>Bits</dt><dd class=minor>{esc(task['spec']['input_bits'])}\u2192{esc(task['spec']['output_bits'])}</dd>" if arith
+                        else f"<dt class=minor>t</dt><dd class=minor>{esc(task['t'])}</dd>")
                      + "".join(f"<dt>Best {axis_name(a)}</dt><dd>{num(best(tb, a))}</dd>"
                                for a in _task_axes(task)[:2]) +
                      f"<dt>Entries</dt><dd>{len(tb['submissions'])} submitted, {count(len(tb['baselines']), 'baseline', 'baselines')}</dd>"
-                     f"<dt>Significant records</dt><dd>{n_sig}</dd>"
+                     f"<dt class=minor>Significant records</dt><dd class=minor>{n_sig}</dd>"
                      "</dl>" + (f"<p class=target>{target}</p>" if target else "") + "</div>")
         for fid, fb in board["families"].items():
             if fb["family"]["track"] != track:
@@ -997,11 +1000,11 @@ def home_page(board):
                      f"<p class=taskid><code>{esc(fid)}</code></p>"
                      + (f"<p>{OPEN_CHIP}</p>" if is_open else
                         leader_line(top, f" at {top_size(fam)} qubits") if top else "") +
-                     f"<p>{problem_lead([m['task'] for m in fam['members']], family=True) or prose(fam['description'])}</p>"
+                     f"<p class=cardlead>{problem_lead([m['task'] for m in fam['members']], family=True) or prose(fam['description'])}</p>"
                      "<dl class=facts>"
                      f"<dt>Role</dt><dd>family{', draft: takes no entries yet' if fam['status'] == 'draft' else ''}</dd>"
                      f"<dt>Scored sizes</dt><dd>{of(True)} qubits</dd>"
-                     + (f"<dt>Shown only</dt><dd>{of(False)} qubits</dd>" if of(False) else "")
+                     + (f"<dt class=minor>Shown only</dt><dd class=minor>{of(False)} qubits</dd>" if of(False) else "")
                      + f"<dt>Entries</dt><dd>{len(fb['submissions'])} submitted, {count(len(fb['baselines']), 'baseline', 'baselines')}</dd>"
                      "</dl></div>")
         P.append("</div>")
@@ -1762,7 +1765,7 @@ def block_table_head(rel="", *, show_tags=False):
                  "reported in the receipt (unitary AND_UNC replaced by measurement + Clifford fix-up at 0 T; "
                  "forward ANDs and non-AND T gates unchanged)'>"
                  "T (meas. eq.)<br><small>not ranked</small></th>")
-    return (f"<table class=board{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th>"
+    return (f"<table class='board entries'{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th>"
             f"<th>{term('level', 'Level', rel)}</th>"
             + "".join(f"<th class=num>{site_block.AXIS_LABEL[a]}</th>" for a in frontier.BLOCK_AXES) + unranked
             + "<th class=num title='the certified upper bound on the encoding error, over the task&#39;s &delta;'>"

@@ -381,8 +381,11 @@ def test_navigation_is_grouped_and_reaches_every_page_in_one_click():
     hero = site_render.page_hero("Title", "Lead")
     assert [n for n, _ in site_render.NAV_GROUPS] == [None, "Learn", "Results"]
     assert hero.count("class=navname") == 2 and len(site_render.NAV) == 9
+    plain = re.sub(r"<span><span class=navlong>([^<]*)</span>([^<]*)</span>|<span class=navlong>([^<]*)</span>", r"\1\2\3", hero)
+    plain = re.sub(r" aria-label='[^']*'", "", plain)
     for path, label in site_render.NAV:
-        assert f'<a href="{path}">{label}</a>' in hero
+        assert f'<a href="{path}">{label}</a>' in plain
+    assert "aria-label='Significant records'><span><span class=navlong>Significant </span>records</span></a>" in hero
 
 
 def test_navigation_marks_the_current_page():
@@ -391,6 +394,22 @@ def test_navigation_marks_the_current_page():
         assert hero.count("aria-current=page") == 1 and f'href="{path}" aria-current=page' in hero
     assert "aria-current" not in site_render.page_hero("Title", "Lead", "../", path="tasks/x.html")
     assert "aria-current" not in site_render.page_hero("Title", "Lead")
+
+
+def test_phones_get_the_hooks_their_shorter_layout_needs(built):
+    # Issue #569: on a phone the board hides each card's shared facts, lays entry rows out side by side and caps tables
+    # at ten rows. The hooks must stay in the markup, and the rules that use them only under the phone breakpoint.
+    out, _ = built
+    home = (out / "index.html").read_text()
+    assert "class=cardlead" in home and "class=minor" in home and "class='board stands'" in home
+    assert "class='board entries'" in home and "matches?10:20" in home
+    css = (out / "style.css").read_text()
+    phone = css[css.index("/* Phones (issue #569)"):]
+    phone = phone[phone.index("@media(max-width:560px){"):]
+    assert ".taskcard dl.facts .minor" in phone and "table.entries tr" in phone
+    assert ".taskcard dl.facts .minor" not in css[:css.index("/* Phones (issue #569)")]
+    hero = site_render.page_hero("Title", "Lead")
+    assert "aria-label=GitHub" in hero and "<span class=navlong>GitHub</span>" in hero
 
 
 def test_ancilla_budgets_show_only_the_frontiers_that_differ():
