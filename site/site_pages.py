@@ -405,8 +405,8 @@ COPY_ID_SCRIPT = (
 )
 
 
-def _close(rel=""):
-    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + COPY_ID_SCRIPT + "</body></html>"
+def _close(rel="", *, copy_id=False):
+    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + (COPY_ID_SCRIPT if copy_id else "") + "</body></html>"
 
 
 def family_row_figures(receipt):
@@ -1527,7 +1527,7 @@ def task_page(board, tid):
     P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True) for e in all_entries) + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1672,7 +1672,7 @@ def block_task_page(board, tid):
              + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1933,7 +1933,7 @@ def family_page(board, fid):
                      f"<td data-label='Leads at'>{', '.join(map(str, at)) + ' qubits' if at else '-'}</td>{cells}"
                      f"<td data-label=Authors><span>{authors_compact([str(a) for a in authors]) if authors else '-'}</span></td></tr>")
         P.append("</tbody></table>")
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
