@@ -116,6 +116,12 @@ BACKGROUND = {
         "[[farrell2024quantum|Farrell et al.]] ran this truncated form on 112 qubits.",
         time="t = {t} is the board's rule, t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), applied to the "
              "same model at 10 qubits, since the spectrum at 100 cannot be computed."),
+    "schwinger-t14": Background(
+        "The Schwinger model [[schwinger1962gauge]], quantum electrodynamics in one dimension, is the standard first test of "
+        "simulating gauge theories, set on a lattice in the Hamiltonian form of [[kogut1975hamiltonian|Kogut and Susskind]]. "
+        "Its real-time dynamics were first simulated digitally on a few trapped-ion qubits [[martinez2016real]], and "
+        "[[farrell2024quantum|Farrell et al.]] ran this truncated form on 112 qubits out to t = 14.",
+        time="t = {t} is the longest evolution time of [[farrell2024quantum|Farrell et al.]] (their Sec. V)."),
     "phi4": Background(
         "Scalar &phi;<sup>4</sup> theory on a lattice is the standard bosonic quantum field theory benchmark "
         "[[klco2019digitization]] [[hariprakash2024strategies]]. Digitising each site's field on four qubits gives a "
@@ -155,7 +161,8 @@ KINDS = (
     ("hubbard_2x2", "hubbard-small"), ("hubbard_1x4", "hubbard-small"), ("hubbard_chain", "hubbard-chain"),
     ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard", "hubbard"),
     ("driven_heisenberg", "driven-heisenberg"), ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
-    ("tfim", "tfim"), ("ising_mixed", "ising-mixed"), ("schwinger", "schwinger"), ("phi4", "phi4"),
+    ("tfim", "tfim"), ("ising_mixed", "ising-mixed"), ("schwinger_truncated_t14", "schwinger-t14"), ("schwinger", "schwinger"),
+    ("phi4", "phi4"),
 )
 
 CHEMICAL_ACCURACY = 1.6  # mHa, about 1 kcal/mol

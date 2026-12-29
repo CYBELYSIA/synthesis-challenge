@@ -12,7 +12,7 @@
  "target_qubits": 8,
  "max_ancillas": 4,
  "max_gates": 400000,
- "max_dense_ops": 3990,
+ "max_dense_ops": 3750,
  "t": 0.081,
  "time_rule": "fixed",
  "time_reason": "nine times the spectral rule's time (0.009), so second-order formulas take 12 steps rather than one",
