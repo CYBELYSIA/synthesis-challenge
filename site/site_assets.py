@@ -509,4 +509,9 @@ header.topbar .topnav a{{font-size:12px;padding:4px 8px}}
 @media(max-width:560px){{header.topbar{{position:static;padding:10px 0}}
  header.topbar .topnav{{gap:4px 12px;margin-top:8px}}
  header.topbar .topnav a{{padding:2px 0;font-size:13px}}}}
+/* Stacked labelled metrics inside family entries table cells (issue #513). */
+.mstack{{display:inline-flex;flex-direction:column;gap:1px;min-width:10ch}}
+.mrow{{display:flex;justify-content:space-between;gap:8px;align-items:baseline}}
+.mlbl{{font-family:'Space Mono',ui-monospace,monospace;font-size:11px;color:var(--mut);font-weight:400}}
+.mval{{font-variant-numeric:tabular-nums;text-align:right}}
 """
