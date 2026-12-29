@@ -1,0 +1,5 @@
+commit 90e396d00c5894c9b8625db5c7fb33f13573e8ed, part: kagome-bm4 rowmajor
+$ spikes/kagome_hubbard.py work --sites rowmajor --order bm4 --middle 0 1 --cap 240000000
+lattice-evolution.hubbard-kagome-96q-t12.8-eps1e-3 sites rowmajor U = 4: 432 terms, lambda_1 t = 3072.0
+rowmajor bm4 order u12,u01,u02,d10,d20,d12,U expansion 4: 73 factors, 4576 rotations a step, work 161,337,388 (268.9% of the cap), 2300 s, peak 131 MB; steps for bound <= eps/2: 1191, <= 0.98 eps: 1006; rows ['4.26e-13', '1.1e-11', '7.8e-10', '6.38e-08', '5.02e+09']
+rowmajor bm4 order u01,u12,u02,d10,d20,d12,U expansion 4: 73 factors, 4576 rotations a step, work 161,275,644 (268.8% of the cap), 1492 s, peak 131 MB; steps for bound <= eps/2: 1190, <= 0.98 eps: 1006; rows ['4.26e-13', '1.1e-11', '7.63e-10', '6.38e-08', '5e+09']

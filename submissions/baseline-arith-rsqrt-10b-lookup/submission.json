@@ -1,0 +1,49 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-10b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-rsqrt-10b-lookup",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "QROM lookup of the whole table with SelectSwap (Babbush et al.; Low, Kliuchnikov and Schaeffer) (share=2, keep_lookup=True, lanes=8)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "2dbc096604f5a55fa253b8150bf1828c992f07e000fd7cc66076edf061ef28ef",
+  "size": 70534
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:1805.03662",
+   "arXiv:1812.00954"
+  ]
+ },
+ "training_regime": "general",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "lookup",
+  "builder": "lookup",
+  "args": [],
+  "kwargs": {
+   "share": 2,
+   "keep_lookup": true,
+   "lanes": 8
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/shift_pilot.py HEADLINES"
+ }
+}

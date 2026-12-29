@@ -23,9 +23,10 @@ SUITE_DIR = ROOT / "suite"
 SUITE = json.loads((SUITE_DIR / "suite.json").read_text())
 # Tasks whose unitary is simulated. The others are checked by a bound (tests/test_certified.py).
 BLOCK = {t["id"] for t in SUITE["tasks"] if t["track"] == "block-encoding"}  # tests/test_be_staged.py checks these
+ARITH = {t["id"] for t in SUITE["tasks"] if t["track"] == "arithmetic"}  # tests/test_arithmetic.py checks these
 # A driven task (verify/time_ordered.py) is simulated too, but has no e^{-iHt}: tests/test_time_ordered.py covers it.
 DRIVEN = {t["id"] for t in SUITE["tasks"] if "integrator" in t}  # the task file says "target": "time-ordered"
-SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound" and t["id"] not in DRIVEN | BLOCK]
+SIMULATED = [t for t in SUITE["tasks"] if t.get("check") != "bound" and t["id"] not in DRIVEN | BLOCK | ARITH]
 BOUND = {t["id"] for t in SUITE["tasks"] if t.get("check") == "bound"}
 SMOKE = hostile.SMOKE
 # A heavy task's check takes tens of minutes and gigabytes (FeMoco): its baselines are verified by a CI job of
@@ -99,7 +100,7 @@ def entry(sid, t, d, a, passed=True):
 
 def test_suite_matches_adr_0009():
     assert SUITE["epsilon"] == 1e-3
-    assert set(SUITE["tracks"]) == {"molecular-evolution", "lattice-evolution", "block-encoding"}
+    assert set(SUITE["tracks"]) == {"molecular-evolution", "lattice-evolution", "block-encoding", "arithmetic"}
     by_track, first = {}, [t for t in SIMULATED if t["suite_version"] == "0.1.0"]
     for t in first:
         by_track.setdefault(t["track"], []).append(t)
@@ -131,6 +132,9 @@ def test_manifest_integrity_reference_check_and_identity_floor():
         if tid in BLOCK:
             assert task["track"] == "block-encoding" and task["target"]["orbitals"] * 2 == task["system_qubits"]
             assert 0 < task["delta"] and task["max_operations"] > 0 and 0 < task["max_label_bits"] <= 28
+            continue
+        if tid in ARITH:
+            assert task["track"] == "arithmetic" and task["max_ops"] > 0 and task["max_qubits"] > 0
             continue
         assert meta["expm_vs_eigh_below"] == (1e-11 if tid in members else 1e-12)
         assert 10 * meta["expm_vs_eigh_below"] <= SUITE["numerical_margin"]["floor"]
@@ -522,6 +526,9 @@ def test_circuit_text_round_trips_with_one_spelling(valid_h2_circuit):
         raw = (d / "circuit.txt").read_bytes()
         p = verify.parse_circuit_text(raw)
         if p.get("kind") == "block-encoding":  # its own grammar, round-tripped in tests/test_block_encoding.py
+            assert p["text"].encode("ascii") == raw, d.name
+            continue
+        if p.get("kind") == "arithmetic":  # its own grammar, round-tripped in tests/test_arithmetic.py
             assert p["text"].encode("ascii") == raw, d.name
             continue
         if "formula" in p:
@@ -1141,6 +1148,11 @@ def test_baseline_submissions_verify_and_fit_their_caps(baseline_receipts):
         if task["id"] in BLOCK:
             assert r["error"]["achieved_error"] <= task["delta"] and env["recipe"]["check"] == "block-encoding", d.name
             assert r["resources"]["logical_qubits"] <= task["max_qubits"], d.name
+            continue
+        if task["id"] in ARITH:
+            assert r["error"]["achieved_error"] <= task["spec"].get("tolerance", 0)
+            assert env["recipe"]["check"] == "arithmetic", d.name
+            assert r["arithmetic"]["op_count"] <= task["max_ops"] and r["arithmetic"]["qubits"] <= task["max_qubits"], d.name
             continue
         if "mixed_from" in env["recipe"]:  # a task with mixtures: tests/test_mixtures.py checks the rest
             assert task.get("mixtures") and d.name == baselines.mixed_baseline_id(env["recipe"]["mixed_from"])

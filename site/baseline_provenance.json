@@ -1,242 +1,414 @@
 {
+ "baseline-arith-arcsin-16b-ahammad-mult": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2612.14542"
+ },
+ "baseline-arith-arcsin-16b-ahammad-shift": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2612.14542"
+ },
+ "baseline-arith-arcsin-16b-ahammad-shift-searched-1": {
+  "basis": "shift-and-add slopes with digit palette searched by the pilot",
+  "class": "tuned_combination"
+ },
+ "baseline-arith-arcsin-16b-ahammad-shift-searched-2": {
+  "basis": "shift-and-add slopes with digit palette searched by the pilot",
+  "class": "tuned_combination"
+ },
+ "baseline-arith-arcsin-16b-combined": {
+  "basis": "pilot-combined builder (masked multiplier, joint coefficient search, SelectSwap)",
+  "class": "tuned_combination"
+ },
+ "baseline-arith-arcsin-16b-haner": {
+  "class": "published_single_paper",
+  "paper": "arXiv:1805.12445"
+ },
+ "baseline-arith-arcsin-16b-sanders": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2007.07391"
+ },
+ "baseline-arith-mod-mul-12b-shift-add": {
+  "class": "published_single_paper",
+  "paper": "arXiv:1709.06648"
+ },
+ "baseline-arith-mod-mul-12b-win4": {
+  "class": "published_single_paper",
+  "paper": "arXiv:1905.07682"
+ },
+ "baseline-arith-rsqrt-10b-ahammad-mult-1": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2612.14542"
+ },
+ "baseline-arith-rsqrt-10b-ahammad-mult-2": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2612.14542"
+ },
+ "baseline-arith-rsqrt-10b-ahammad-shift": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2612.14542"
+ },
+ "baseline-arith-rsqrt-10b-ahammad-shift-searched": {
+  "basis": "shift-and-add slopes with digit palette searched by the pilot",
+  "class": "tuned_combination"
+ },
+ "baseline-arith-rsqrt-10b-combined": {
+  "basis": "pilot-combined builder (masked multiplier, joint coefficient search, SelectSwap)",
+  "class": "tuned_combination"
+ },
+ "baseline-arith-rsqrt-10b-haner": {
+  "class": "published_single_paper",
+  "paper": "arXiv:1805.12445"
+ },
+ "baseline-arith-rsqrt-10b-lookup": {
+  "class": "published_single_paper",
+  "paper": "arXiv:1812.00954"
+ },
+ "baseline-arith-rsqrt-10b-sanders": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2007.07391"
+ },
+ "baseline-arith-rsqrt-16b-ahammad-mult": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2612.14542"
+ },
+ "baseline-arith-rsqrt-16b-ahammad-shift": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2612.14542"
+ },
+ "baseline-arith-rsqrt-16b-combined-1": {
+  "basis": "pilot-combined builder (masked multiplier, joint coefficient search, SelectSwap)",
+  "class": "tuned_combination"
+ },
+ "baseline-arith-rsqrt-16b-combined-2": {
+  "basis": "pilot-combined builder (masked multiplier, joint coefficient search, SelectSwap)",
+  "class": "tuned_combination"
+ },
+ "baseline-arith-rsqrt-16b-haner": {
+  "class": "published_single_paper",
+  "paper": "arXiv:1805.12445"
+ },
+ "baseline-arith-rsqrt-16b-sanders": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2007.07391"
+ },
  "baseline-be-femoco-reiher-108q-delta8e-4-df-reflected": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "lee2021even"
  },
  "baseline-be-femoco-reiher-108q-df-reflected": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "lee2021even"
  },
  "baseline-be-h4-chain-8q-df-plain": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "vonburg2021quantum"
  },
  "baseline-be-h4-chain-8q-df-reflected": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "lee2021even"
  },
  "baseline-be-h4-chain-8q-pauli-lcu": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "babbush2018encoding"
  },
  "baseline-be-h8-chain-16q-df-plain": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "vonburg2021quantum"
  },
  "baseline-be-h8-chain-16q-df-reflected": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "lee2021even"
  },
  "baseline-be-h8-chain-16q-pauli-lcu": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "babbush2018encoding"
  },
  "baseline-beh2-stretched-10q-layered": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-beh2-stretched-10q-layered-1-ancilla": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-beh2-stretched-10q-layered-2-ancillas": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-beh2-stretched-10q-layered-pairs": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-beh2-stretched-10q-layered-pairs-1-ancilla": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-beh2-stretched-10q-layered-pairs-2-ancillas": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-driven-heisenberg-chain-8q-td-suzuki2-pauli-type": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "wiebe2010higher"
  },
  "baseline-driven-heisenberg-chain-8q-td-suzuki4-pauli-type": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "wiebe2010higher"
  },
  "baseline-h2-4q-commuting-groups": {
+  "basis": "greedy commuting-group partitioning with balanced CNOT trees and tuned per-rotation precision",
   "class": "tuned_combination"
  },
  "baseline-h2-4q-parity-ancillas": {
+  "basis": "commuting-group Trotter combined with parity ancillas",
   "class": "tuned_combination"
  },
  "baseline-h4-chain-8q-multirate": {
+  "basis": "commuting-group Trotter combined with multirate splitting",
   "class": "tuned_combination"
  },
  "baseline-h4-chain-8q-multirate-mixed": {
+  "basis": "mixed-unitary gridsynth word mixtures over base formula",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-10q-commuting-groups": {
+  "basis": "greedy commuting-group partitioning with balanced CNOT trees and tuned per-rotation precision",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-10x10-100q-o4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "arXiv:2211.02691"
  },
  "baseline-heisenberg-10x10-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-heisenberg-6x6-36q-bm4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-heisenberg-6x6-36q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-heisenberg-chain-100q-bm4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-heisenberg-chain-100q-bm4-certified-mixed": {
+  "basis": "mixed-unitary gridsynth word mixtures over base formula",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-heisenberg-chain-bm4-bond-blocks": {
+  "basis": "product formula combined with per-bond block synthesis",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-bm4-even-odd-1-ancilla": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-bm4-even-odd-2-ancillas": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-o4-bond-blocks": {
+  "basis": "product formula combined with per-bond block synthesis",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-suzuki4-bond-blocks": {
+  "basis": "product formula combined with per-bond block synthesis",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-suzuki4-even-odd-1-ancilla": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-suzuki4-even-odd-2-ancillas": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-chain-suzuki4-even-odd-parallel": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-heisenberg-chain-suzuki4-pauli-type": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-heisenberg-ring-100q-suzuki4-11216-steps-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-heisenberg-ring-100q-suzuki4-11216-steps-certified-mixed": {
+  "basis": "mixed-unitary gridsynth word mixtures over base formula",
   "class": "tuned_combination"
  },
  "baseline-heisenberg-ring-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-hubbard-10x5-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-hubbard-10x5-100q-suzuki4-certified-mixed": {
+  "basis": "mixed-unitary gridsynth word mixtures over base formula",
   "class": "tuned_combination"
  },
  "baseline-hubbard-1x4-8q-ancilla-fanout": {
+  "basis": "commuting-group Trotter combined with ancilla control fanout",
   "class": "tuned_combination"
  },
  "baseline-hubbard-1x4-8q-commuting-groups": {
+  "basis": "greedy commuting-group partitioning with balanced CNOT trees and tuned per-rotation precision",
   "class": "tuned_combination"
  },
  "baseline-hubbard-1x4-8q-term-ordered": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-hubbard-2x2-8q-commuting-groups": {
+  "basis": "greedy commuting-group partitioning with balanced CNOT trees and tuned per-rotation precision",
   "class": "tuned_combination"
  },
  "baseline-hubbard-2x2-8q-term-ordered": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-hubbard-chain-100q-bm4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-hubbard-chain-100q-bm4-certified-mixed": {
+  "basis": "mixed-unitary gridsynth word mixtures over base formula",
   "class": "tuned_combination"
  },
  "baseline-hubbard-chain-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-hubbard-chain-bm4-even-odd-hopping-1-ancilla": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-hubbard-chain-bm4-even-odd-hopping-2-ancillas": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-hubbard-chain-bm4-even-odd-hopping-parallel": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-hubbard-chain-couplings-bm4-even-odd-hopping-1-ancilla": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-hubbard-chain-couplings-bm4-even-odd-hopping-parallel": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-hubbard-chain-couplings-suzuki4-even-odd-hopping-1-ancilla": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-hubbard-chain-couplings-suzuki4-even-odd-hopping-parallel": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-hubbard-chain-suzuki4-even-odd-hopping-1-ancilla": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-hubbard-chain-suzuki4-even-odd-hopping-2-ancillas": {
+  "basis": "product formula combined with ancilla-shared rotation scheduling",
   "class": "tuned_combination"
  },
  "baseline-hubbard-chain-suzuki4-even-odd-hopping-parallel": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-hubbard-honeycomb-100q-bm4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-hubbard-honeycomb-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-ising-mixed-chain-100q-bm4-certified": {
-  "class": "tuned_combination"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-ising-mixed-chain-100q-suzuki4-certified": {
-  "class": "tuned_combination"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-lih-8q-ancilla-fanout": {
+  "basis": "commuting-group Trotter combined with ancilla control fanout",
   "class": "tuned_combination"
  },
  "baseline-lih-8q-commuting-groups": {
+  "basis": "greedy commuting-group partitioning with balanced CNOT trees and tuned per-rotation precision",
   "class": "tuned_combination"
  },
  "baseline-n2-stretched-10q-layered": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-n2-stretched-10q-layered-1-ancilla": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-n2-stretched-10q-layered-pairs": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-n2-stretched-10q-layered-pairs-1-ancilla": {
+  "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
  "baseline-phi4-2x4-8q-commuting-groups": {
+  "basis": "greedy commuting-group partitioning with balanced CNOT trees and tuned per-rotation precision",
   "class": "tuned_combination"
  },
  "baseline-phi4-2x4-8q-split-operator": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "klco2019digitization"
  },
  "baseline-schwinger-truncated-100q-bm4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-schwinger-truncated-100q-bm4-certified-mixed": {
+  "basis": "mixed-unitary gridsynth word mixtures over base formula",
   "class": "tuned_combination"
  },
  "baseline-schwinger-truncated-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-schwinger-truncated-100q-t14-bm4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
  },
  "baseline-schwinger-truncated-100q-t14-o4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "arXiv:2211.02691"
  },
  "baseline-schwinger-truncated-100q-t14-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-tfim-10x10-100q-suzuki4-certified": {
-  "class": "published_single_paper"
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
  },
  "baseline-tfim-10x10-100q-suzuki4-certified-mixed": {
+  "basis": "mixed-unitary gridsynth word mixtures over base formula",
   "class": "tuned_combination"
  }
 }
