@@ -1,0 +1,101 @@
+"""Tests for cap-pressure and method-exclusion reporting on task pages and stats.json (#529)."""
+
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "site"))
+
+import site_exports  # noqa: E402
+import site_pages  # noqa: E402
+
+
+def _mock_board():
+    n2_task = {
+        "id": "chem.n2-4q-t1.0-eps1e-3",
+        "max_gates": 2000,
+        "max_dense_ops": [1200, 900, 680],
+        "max_ancillas": 2,
+        "role": "scored",
+    }
+    n2_entry = {
+        "id": "n2-frontier",
+        "task_id": n2_task["id"],
+        "baseline": False,
+        "level": "record",
+        "envelope": {"authors": ["@alice"], "method": {"name": "demo", "tags": []}},
+        "receipt": {
+            "passed": True,
+            "resources": {"t_count": 100, "t_depth": 40, "ancillas": 2, "total_gates": 1800, "dense_ops": 600},
+            "error": {"achieved_error": 1e-4, "epsilon_target": 1e-3},
+        },
+    }
+    bound_task = {
+        "id": "lattice.heisenberg-2d-36q-t1.0-eps1e-3",
+        "max_terms": 1000,
+        "max_work": 60_000_000,
+        "max_ancillas": 0,
+        "role": "scored",
+    }
+    bound_entry = {
+        "id": "h2d-base",
+        "task_id": bound_task["id"],
+        "baseline": True,
+        "level": "record",
+        "envelope": {"authors": ["@alice"], "method": {"name": "demo", "tags": []}},
+        "receipt": {
+            "passed": True,
+            "resources": {"t_count": 5000, "t_depth": 500, "ancillas": 0, "terms": 400},
+            "error": {"achieved_error": 1e-4, "epsilon_target": 1e-3, "work": 30_000_000},
+        },
+    }
+    return {
+        "suite": {"version": "0.17.0", "status": "draft", "significance_bar": "0.05", "max_total_qubits": 12},
+        "tasks": {
+            n2_task["id"]: {"task": n2_task, "baselines": [], "submissions": [n2_entry], "frontier": ["n2-frontier"]},
+            bound_task["id"]: {"task": bound_task, "baselines": [bound_entry], "submissions": [], "frontier": ["h2d-base"]},
+        },
+        "families": {},
+        "entries": {"n2-frontier": n2_entry, "h2d-base": bound_entry},
+        "merged_order": ["n2-frontier"],
+        "data_release": {},
+    }
+
+
+def test_cap_pressure_report_computes_per_ancilla_and_bound_caps():
+    board = _mock_board()
+    report = site_pages.cap_pressure_report(board)
+    n2 = report["tasks"]["chem.n2-4q-t1.0-eps1e-3"]
+    assert n2["frontier_peak"]["gates"] == {"used": 1800, "cap": 2000, "headroom": 200, "utilization": 0.9}
+    assert n2["frontier_peak"]["dense_ops"] == {"used": 600, "cap": 680, "headroom": 80, "utilization": 0.8824}
+    assert n2["near_binding"] is True
+    assert any("1,406" in x for x in n2["exclusions"])
+
+    h2d = report["tasks"]["lattice.heisenberg-2d-36q-t1.0-eps1e-3"]
+    assert h2d["frontier_peak"]["terms"] == {"used": 400, "cap": 1000, "headroom": 600, "utilization": 0.4}
+    assert h2d["frontier_peak"]["work"] == {"used": 30_000_000, "cap": 60_000_000, "headroom": 30_000_000, "utilization": 0.5}
+    assert h2d["near_binding"] is False
+    assert any("Ancilla cap is 0" in x for x in h2d["exclusions"])
+    assert any("order 4" in x for x in h2d["exclusions"])
+
+    assert report["near_binding_tasks"] == ["chem.n2-4q-t1.0-eps1e-3"]
+    assert set(report["method_exclusion_tasks"]) == set(board["tasks"])
+
+
+def test_cap_headroom_html_renders_table_and_warnings():
+    board = _mock_board()
+    html = site_pages.cap_headroom_html(board["tasks"]["chem.n2-4q-t1.0-eps1e-3"])
+    assert "Cap headroom" in html
+    assert "Gates" in html and "Dense ops" in html
+    assert "90.0%" in html
+    assert "Near-binding cap" in html
+    assert "Method exclusions from caps" in html
+
+
+def test_stats_json_exports_cap_pressure():
+    board = _mock_board()
+    stats = json.loads(site_exports.stats_json(board))
+    assert "cap_pressure" in stats
+    assert stats["cap_pressure"]["near_binding_tasks"] == ["chem.n2-4q-t1.0-eps1e-3"]
+    assert "tasks" in stats["cap_pressure"]
