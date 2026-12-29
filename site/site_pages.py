@@ -483,7 +483,7 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="",
             + (f"<span class=about>{esc(about)}</span>" if about else "") + "</td>"
             f"<td data-label=Level><span>{lvl_cell}</span></td>"
             + "".join(f"<td class=num data-label='{_axis_label(a)}'>{num(res.get(a, '-'))}</td>" for a in axes) +
-            f"<td class='num unranked' data-label='Pauli layers, not ranked'>{num(res.get('pauli_layers', '-'))}</td>"
+            f"<td class='num unranked' data-label='Pauli layers'>{num(res.get('pauli_layers', '-'))}</td>"
             f"<td class=num data-label='2q gates'>{num(res.get('two_qubit_count', '-'))}</td>"
             f"<td class=num data-label='2q depth'>{num(res.get('two_qubit_depth', '-'))}</td>"
             f"<td class=num data-label='Error / target'>{ratio}</td>"
@@ -496,7 +496,7 @@ def table_head(axes=frontier.OBJECTIVES, rel="", *, show_tags=False):
     """The head of a table of entry_row rows that show `axes`."""
     return (f"<table class=board{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th><th>{term('level', 'Level', rel)}</th>"
             + "".join(f"<th class=num>{axis_head(a, rel)}</th>" for a in axes)
-            + "<th class='num unranked' title='layers of commuting rotations once every Clifford is moved to the end (schedule-independent, not ranked)'>Pauli layers<br><small>not ranked</small></th>"
+            + "<th class='num unranked' title='commuting rotation layers (not ranked)'>Pauli layers<br><small>not ranked</small></th>"
             + "<th class=num>2q gates</th><th class=num>2q depth</th>"
             f"<th class=num>{term('error', '&epsilon;<sub>op</sub>/&epsilon;', rel)}</th>"
             + ("<th>Method tags</th>" if show_tags else "") + "<th>Authors</th></tr></thead><tbody>")
