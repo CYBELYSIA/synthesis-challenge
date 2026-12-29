@@ -51,6 +51,7 @@ def _member_rows(e, board, common):
         ranked = frontier.objectives(res)
         yield {**common, "task_id": m["task_id"], "family_id": e["family_id"], "member": m["label"], "size": m["size"],
                "scored": m["scored"], "on_frontier": e["id"] in fb["frontier"],
+               "on_general_frontier": e["id"] in fb.get("general_frontier", ()),
                # The ranked axes on which this member sets the entry's figure at its size.
                "worst_at_size": [a for a in ranked if m["size"] in worst and res[a] == worst[m["size"]][a]],
                **{a: res.get(a) for a in AXES + ROTATION_AXES},
@@ -61,6 +62,7 @@ def _member_rows(e, board, common):
 def leaderboard_rows(board):
     rows = []
     frontier_of = {tid: set(tb["frontier"]) for tid, tb in board["tasks"].items()}
+    general_frontier_of = {tid: set(tb.get("general_frontier", ())) for tid, tb in board["tasks"].items()}
     for e in board["entries"].values():
         tid = e["task_id"]
         r = e["receipt"]
@@ -78,6 +80,7 @@ def leaderboard_rows(board):
             "level": e["level"],
             "board_advancing": bool(e.get("board_advancing")),
             "on_frontier": e["id"] in frontier_of.get(tid, set()),
+            "on_general_frontier": e["id"] in general_frontier_of.get(tid, set()),
             "badges": list(e.get("badges") or []),
             "method_tags": [str(t) for t in tags],
             "training_regime": regime if isinstance(regime, str) else None,
@@ -105,13 +108,20 @@ def leaderboard_rows(board):
 
 
 def leaderboard_json(board):
+    general_frontiers = {
+        **{tid: list(tb.get("general_frontier", ())) for tid, tb in board["tasks"].items()},
+        **{fid: list(fb.get("general_frontier", ())) for fid, fb in board["families"].items()},
+    }
     return json.dumps({"challenge": SITE_NAME, "suite_version": board["suite"]["version"],
                        "status": board["suite"].get("status"), "draft": board["suite"].get("status") != "frozen",
                        "significance_bar": board["suite"]["significance_bar"], "entries": leaderboard_rows(board),
                        "contributors": board.get("contributors") or [],
                        # Who leads each scored task, and each scored size of an open family, on its first ranked
                        # axis, as the pages show it: display only, the levels and the frontier rank.
-                       "leaders": leaders(board)},
+                       "leaders": leaders(board),
+                       # Nested general-method frontier (baselines or declared training_regime == "general").
+                       # Derived from the self-reported regime and unranked; overall frontier and levels are unchanged.
+                       "general_frontiers": general_frontiers},
                       indent=1, sort_keys=True) + "\n"
 
 
