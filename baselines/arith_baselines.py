@@ -295,7 +295,22 @@ def write(sweeps, suite_version, revision):
     for path in sweeps:
         got = json.loads(pathlib.Path(path).read_text())
         task, _ = verify.load_task(got["task_id"])
-        sel = select(got["points"], task)
+        texts, too_big = {}, set()
+        while True:  # a circuit past the git cap is left out, and the selection made again without it
+            sel = select([(m, r) for m, r in got["points"] if (tuple(m), r["method"]) not in too_big], task)
+            for key, rec in sel:
+                if key not in texts:
+                    texts[key] = circuit_text(task, rec)
+            big = {key for key, _ in sel if len(texts[key].encode()) > MAX_CIRCUIT_BYTES}
+            if not big:
+                break
+            for key in big:
+                print(f"{task['id']}: {key} is {len(texts[key].encode())} bytes, past the git cap: left out")
+            too_big |= big
+        chosen = [k[0] for k, _ in sel]
+        left = sorted({tuple(m) for m, _ in got["points"] if significant(tuple(m), chosen)})
+        if left:
+            raise SystemExit(f"{task['id']}: {left} would be significant against the baselines")
         counts = {}
         for (m, method), rec in sel:
             counts[method] = counts.get(method, 0) + 1
@@ -305,15 +320,13 @@ def write(sweeps, suite_version, revision):
             if rec["builder"] == "mod_mul_windowed":
                 suffix = f"win{rec['kwargs']['w']}"
             else:
-                suffix = method + (f"-{seen[method]}" if counts[method] > 1 else "")
+                suffix = method.removeprefix("mod-mul-") + (f"-{seen[method]}" if counts[method] > 1 else "")
             sid = f"baseline-arith-{_slug(task['id'])}-{suffix}"
-            text = circuit_text(task, rec)
+            text = texts[(m, method)]
             got_fig = arithmetic.figures(*_fig_args(text, task))
             if list(got_fig) != list(m):
                 raise SystemExit(f"{sid}: rebuilt figures {got_fig} differ from the sweep's {m}")
             data = text.encode()
-            if len(data) > MAX_CIRCUIT_BYTES:
-                raise SystemExit(f"{sid}: {len(data)} bytes, past the cap")
             name, refs, tags = METHODS[method]
             env = {
                 "schema_version": "0.1.0",
@@ -349,7 +362,8 @@ def _fig_args(text, task):
 
 
 def _settings(rec):
-    args = {"poly": ("degree", "F", "guard", "b"), "shift": ("guard", "b", "digits")}.get(rec["builder"], ())
+    args = {"poly": ("degree", "F", "guard", "b"), "shift": ("guard", "b", "digits"),
+            "shift-flags": ("guard", "b", "digits")}.get(rec["builder"], ())
     parts = [f"{k}={v}" for k, v in zip(args, rec["args"])]
     parts += [f"{k}={v}" for k, v in rec["kwargs"].items()]
     return ", ".join(parts) if parts else "as built"
