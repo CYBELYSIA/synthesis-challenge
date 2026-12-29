@@ -138,3 +138,27 @@ def test_the_required_check_passes_only_when_every_job_did_its_part():
         return p.returncode == 0
     with ThreadPoolExecutor(4) as pool:
         assert {c for c, ok in zip(cases, pool.map(verdict, cases)) if ok} == PASSING
+
+
+def test_sweep_cost_uses_system_qubits_for_block_encoding(tmp_path):
+    """High-ancilla block-encoding circuits must not swamp sweep shard 1/3 with 2^total_qubits."""
+    d_be = tmp_path / "be"
+    d_be.mkdir()
+    (d_be / "circuit.txt").write_text(
+        "synthesis-block-encoding 1\n"
+        "qubits 78\n"
+        "system 15 16 17 18 19 20 21 22\n"
+        "H 0\n"
+    )
+    d_sim = tmp_path / "sim"
+    d_sim.mkdir()
+    (d_sim / "circuit.txt").write_text("synthesis-circuit 2\nqubits 8\nH 0\n")
+    be_cost = verify_changed.sweep_cost(d_be)
+    sim_cost = verify_changed.sweep_cost(d_sim)
+    assert be_cost < 10 * sim_cost
+    # Also ensure 3-digit qubit counts are matched and capped.
+    d_big = tmp_path / "big"
+    d_big.mkdir()
+    (d_big / "circuit.txt").write_text("synthesis-circuit 2\nqubits 163\nH 0\n")
+    big_size = (d_big / "circuit.txt").stat().st_size
+    assert verify_changed.sweep_cost(d_big) == big_size * 2 ** 20
