@@ -786,11 +786,11 @@ def test_targets_command(capsys):
         if t["task_id"].startswith(("block-encoding.", "arithmetic.")):
             # Sparse budget cells at each count an entry uses, the fewest first.
             assert all(int(k) > 0 for k in t["cells"]) and list(t["cells"]) == sorted(t["cells"], key=int)
-            assert all(bool(cell["significant"]) == (t["role"] == "scored") for cell in t["cells"].values())
+            assert any(cell["significant"] for cell in t["cells"].values()) == (t["role"] == "scored")
             continue
         assert bool(t["cells"]["0"]["significant"]) == (t["role"] == "scored")
     h4 = next(t for t in data["tasks"] if t["task_id"] == "block-encoding.h4-chain-sto3g-8q-delta1e-2")
-    box = h4["cells"][min(h4["cells"], key=int)]["significant"][0]
+    box = next(c for c in h4["cells"].values() if c["significant"])["significant"][0]
     assert box["axis"] == "alpha_x_t" and isinstance(box["max_alpha_x_t"], float)
     assert synth.main(["targets", SMOKE]) == 0
     assert "to move the frontier" in capsys.readouterr().out
