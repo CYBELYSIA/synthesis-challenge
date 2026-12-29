@@ -92,8 +92,12 @@ def size_chart_table(series, label, scored):
     rows = []
     for s in series:
         by_n = dict(s["points"])
-        cells = "".join(f"<td>{by_n[n]:,}</td>" if n in by_n else "<td>-</td>" for n in sizes)
-        rows.append(f"<tr><td>{html.escape(s['id'])}</td>{cells}</tr>")
+        cells = "".join(
+            f"<td data-label='{n} qubits{'' if scored[n] else ' (not scored)'}'>{by_n[n]:,}</td>"
+            if n in by_n else f"<td data-label='{n} qubits{'' if scored[n] else ' (not scored)'}'>-</td>"
+            for n in sizes
+        )
+        rows.append(f"<tr><td data-label=Entry>{html.escape(s['id'])}</td>{cells}</tr>")
     return (f"<table class=sr-only><caption>{html.escape(label)} against number of qubits</caption>"
             f"<thead><tr><th>Entry</th>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table>")
 
@@ -196,15 +200,19 @@ def scatter_svg(points, x_label, y_label, width=720, height=380):
 
 def scatter_table(points, x_label, y_label):
     """Visually hidden data table mirroring scatter_svg for screen readers."""
+    budget = points[0].get("budget", "ancillas") if points else "ancillas"
+    blbl = html.escape(budget.capitalize())
+    xlbl = html.escape(x_label)
+    ylbl = html.escape(y_label)
     rows = "".join(
-        f"<tr><td>{html.escape(p['id'])}</td><td>{_figure(p['x'])}</td><td>{_figure(p['y'])}</td>"
-        f"<td>{p['ancillas']}</td><td>{'yes' if p['frontier'] else 'no'}</td></tr>"
+        f"<tr><td data-label=Entry>{html.escape(p['id'])}</td><td data-label='{xlbl}'>{_figure(p['x'])}</td>"
+        f"<td data-label='{ylbl}'>{_figure(p['y'])}</td>"
+        f"<td data-label='{blbl}'>{p['ancillas']}</td><td data-label=Frontier>{'yes' if p['frontier'] else 'no'}</td></tr>"
         for p in points
     )
-    budget = points[0].get("budget", "ancillas") if points else "ancillas"
-    return (f"<table class=sr-only><caption>{html.escape(y_label)} against {html.escape(x_label)}</caption>"
-            f"<thead><tr><th>Entry</th><th>{html.escape(x_label)}</th><th>{html.escape(y_label)}</th>"
-            f"<th>{html.escape(budget.capitalize())}</th><th>Frontier</th></tr></thead>"
+    return (f"<table class=sr-only><caption>{ylbl} against {xlbl}</caption>"
+            f"<thead><tr><th>Entry</th><th>{xlbl}</th><th>{ylbl}</th>"
+            f"<th>{blbl}</th><th>Frontier</th></tr></thead>"
             f"<tbody>{rows}</tbody></table>")
 
 
@@ -343,13 +351,17 @@ def progress_table(series, label, *, timed):
     """Visually hidden data table mirroring progress_svg for screen readers."""
     rows = []
     multi = len(series) > 1
+    when_lbl = "Merged" if timed else "Order"
+    lbl = html.escape(label)
     for s in series:
         for x, v, sid, sig in s["points"]:
-            ser_cell = f"<td>{html.escape(s['name'])}</td>" if multi else ""
-            rows.append(f"<tr>{ser_cell}<td>{html.escape(sid)}</td><td>{html.escape(_when(x, timed))}</td>"
-                        f"<td>{_figure(v)}</td><td>{'yes' if sig else 'no'}</td></tr>")
+            ser_cell = f"<td data-label=Series>{html.escape(s['name'])}</td>" if multi else ""
+            rows.append(f"<tr>{ser_cell}<td data-label=Entry>{html.escape(sid)}</td>"
+                        f"<td data-label='{when_lbl}'>{html.escape(_when(x, timed))}</td>"
+                        f"<td data-label='{lbl}'>{_figure(v)}</td>"
+                        f"<td data-label=Significant>{'yes' if sig else 'no'}</td></tr>")
     ser_head = "<th>Series</th>" if multi else ""
-    return (f"<table class=sr-only><caption>Best {html.escape(label)} so far</caption>"
-            f"<thead><tr>{ser_head}<th>Entry</th><th>{'Merged' if timed else 'Order'}</th>"
-            f"<th>{html.escape(label)}</th><th>Significant</th></tr></thead>"
+    return (f"<table class=sr-only><caption>Best {lbl} so far</caption>"
+            f"<thead><tr>{ser_head}<th>Entry</th><th>{when_lbl}</th>"
+            f"<th>{lbl}</th><th>Significant</th></tr></thead>"
             f"<tbody>{''.join(rows)}</tbody></table>")

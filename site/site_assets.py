@@ -350,7 +350,7 @@ dl.facts .hint{{color:#666;margin-left:8px}}
 .taskgrid{{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}}
 .taskcard{{border:1px solid #e5e5e5;border-radius:10px;padding:14px}}
 .taskcard h3{{margin:0 0 6px;font-size:16px}}
-.chartbox{{overflow-x:auto;max-width:720px}}
+.chartbox{{position:relative;overflow-x:auto;max-width:720px}}
 .chartbox .chart{{display:block;width:100%;min-width:600px}}
 .chart .ax{{stroke:#999;stroke-width:1}}
 .chart .run{{fill:none;stroke:{ACCENT};stroke-width:2}}
@@ -492,8 +492,8 @@ dl.facts dd{{min-width:0;margin-left:0}}
 .mdtable .c{{text-align:center}}
 /* Site polish: uniform tabular-nums, screen-reader helper, copyable ids, and dark mode (issue #515). */
 .statcard p.statfig,.statdl dd b,table.trace td{{font-variant-numeric:tabular-nums}}
-.sr-only{{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
- clip:rect(0,0,0,0);white-space:nowrap;border:0}}
+.sr-only{{position:absolute;top:0;left:0;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}}
 .copyid{{margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid rgba(255,255,255,.32);
  background:rgba(255,255,255,.1);color:#e4e4e7;font-family:'Space Mono',ui-monospace,monospace;
  font-size:11px;cursor:pointer;vertical-align:middle}}
