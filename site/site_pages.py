@@ -1450,6 +1450,39 @@ def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
     return "".join(parts)
 
 
+BOUND_TIGHTNESS_PATH = ROOT / "calibration" / "bound_tightness.json"
+
+
+def bound_quality_html(task, path=BOUND_TIGHTNESS_PATH):
+    """Bound-tightness calibration summary for a task checked by a commutator bound (#523)."""
+    if task.get("check") != "bound":
+        return ""
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    row = next((t for t in data.get("tasks", []) if t.get("task_id") == task.get("id")), None)
+    if row is None:
+        return ("<section class=boundquality id=bound-quality><h2>Bound quality</h2>"
+                "<p class=note><b>Missing calibration:</b> this bound-checked task has no entry in "
+                "<code>calibration/bound_tightness.json</code>.</p></section>")
+    pw = row.get("patch_windows")
+    pw_text = f"{pw['shape']}, width {pw['width']}" if isinstance(pw, dict) else "none"
+    order = row.get("max_expansion_order")
+    order_flag = " (capped below default order 6 by max_work)" if row.get("cap_limits_expansion") else ""
+    ratio = row.get("exact_vs_bound_ratio")
+    ratio_text = (esc(ratio) if ratio else "unknown (no matched small-instance measurement)")
+    ref = row.get("reference_note")
+    ref_html = f" &middot; <a href='{REPO}/{esc(ref)}'>{esc(ref)}</a>" if ref else ""
+    return (
+        "<section class=boundquality id=bound-quality><h2>Bound quality</h2>"
+        "<p>Rankings on this task use a certified commutator bound, not exact error.</p>"
+        "<dl class=facts>"
+        f"<dt>Exact vs bound ratio</dt><dd>{ratio_text}{ref_html}</dd>"
+        f"<dt>Patch windows</dt><dd>{esc(pw_text)}</dd>"
+        f"<dt>Max expansion order</dt><dd>{esc(order)}{esc(order_flag)}</dd>"
+        f"<dt>Last checked</dt><dd>{esc(row.get('last_checked') or 'unknown')}</dd>"
+        "</dl></section>"
+    )
+
+
 def task_page(board, tid):
     tb = board["tasks"][tid]
     task = tb["task"]
@@ -1501,6 +1534,7 @@ def task_page(board, tid):
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
     P.append(cap_headroom_html(tb))
+    P.append(bound_quality_html(task))
     P.append(progress(board, tb, axes))
     vocab = suite.get("method_tags") or {}
     present_tags = sorted({t for e in all_entries for t in _entry_tags(e) if t in vocab})

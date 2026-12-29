@@ -1,0 +1,103 @@
+"""Generate or check the bound-tightness calibration summary for every bound-checked task (#523).
+
+Usage:
+    uv run --frozen python calibration/bound_tightness.py --write
+    uv run --frozen python calibration/bound_tightness.py --check
+"""
+
+import argparse
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SUITE_PATH = ROOT / "suite" / "suite.json"
+OUT_PATH = ROOT / "calibration" / "bound_tightness.json"
+DEFAULT_EXPANSION = 6
+LAST_CHECKED = "2026-12-29"
+
+# Lower expansion orders required to fit max_work (mirrors baselines/baselines.py CERTIFIED_EXPANSION_BY_MODEL).
+EXPANSION_BY_MODEL = {
+    "hubbard_grid": 4,
+    "schwinger_truncated": 4,
+    "schwinger_truncated_t14": 5,
+    "hubbard_honeycomb": 4,
+    "heisenberg_grid": 4,
+    "heisenberg_grid_10x10": 4,
+}
+
+# Documented exact-vs-bound ratios at matched small instances from committed fieldnotes / README.
+# Tasks without a matched exact measurement are explicitly marked unknown.
+KNOWN_RATIOS = {
+    "heisenberg_grid": {
+        "exact_vs_bound_ratio": "132-512x",
+        "reference_note": "fieldnotes/2026-12-26-heisenberg-6x6-pilot.md",
+    },
+    "heisenberg_chain": {
+        "exact_vs_bound_ratio": "20-80x (12q matched)",
+        "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
+    },
+    "hubbard_chain": {
+        "exact_vs_bound_ratio": "20-80x (12q matched)",
+        "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
+    },
+}
+
+
+def build_report(suite=None):
+    if suite is None:
+        suite = json.loads(SUITE_PATH.read_text(encoding="utf-8"))
+    tasks = []
+    for t in suite["tasks"]:
+        if t.get("check") != "bound":
+            continue
+        model = t.get("model")
+        order = EXPANSION_BY_MODEL.get(model, DEFAULT_EXPANSION)
+        known = KNOWN_RATIOS.get(model)
+        ratio = known["exact_vs_bound_ratio"] if known else None
+        tasks.append({
+            "task_id": t["id"],
+            "model": model,
+            "patch_windows": t.get("patch_windows"),
+            "max_work": t.get("max_work"),
+            "max_terms": t.get("max_terms"),
+            "max_expansion_order": order,
+            "cap_limits_expansion": order < DEFAULT_EXPANSION,
+            "exact_vs_bound_ratio": ratio,
+            "ratio_status": "calibrated" if ratio else "unknown",
+            "reference_note": known["reference_note"] if known else None,
+            "last_checked": LAST_CHECKED,
+        })
+    return {
+        "default_expansion_order": DEFAULT_EXPANSION,
+        "last_checked": LAST_CHECKED,
+        "tasks": tasks,
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--write", action="store_true")
+    mode.add_argument("--check", action="store_true")
+    args = ap.parse_args()
+    report = build_report()
+    text = json.dumps(report, indent=1, sort_keys=True) + "\n"
+    if args.write:
+        OUT_PATH.write_text(text, encoding="utf-8")
+        print(f"Wrote {len(report['tasks'])} bound-checked tasks -> {OUT_PATH.relative_to(ROOT)}")
+        return 0
+    if not OUT_PATH.is_file():
+        print(f"Missing {OUT_PATH.relative_to(ROOT)}; run with --write", file=sys.stderr)
+        return 1
+    current = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+    # Compare structural fields (ignoring last_checked on drift check only if identical otherwise).
+    if current != report:
+        print(f"{OUT_PATH.relative_to(ROOT)} is out of date; run with --write", file=sys.stderr)
+        return 1
+    print(f"ok: {len(report['tasks'])} bound-checked tasks match {OUT_PATH.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
