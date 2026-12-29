@@ -37,6 +37,7 @@
     "schemas/submission.schema.json": "2d0015fcaca572be1a6ba7cf549fe7d0d3a36f9567ebf1c85c00f59939014595",
     "verify/attribution.py": "0edff6d0aa978763362964892a36fce8a70fb0d9e4a36d33dead4b999b45b313",
     "verify/be_recipe.py": "2b60169a8293f6e912ef8fde3bfa06afb3a898bdfb29ac50717b08991a05e63e",
+    "verify/be_sparse_state.py": "7e2a65f55e845e3156c6204cefbecc3118b4ee2600a49d02988603219efe5da4",
     "verify/be_staged.py": "09916ed3afa8e4814690e92d6c48c2dad0c80a10b1d3b29aa953d56c8d3a3141",
     "verify/blas_threads.py": "ef9b8c3fc1fe205aaafc6a63d82bf1bc046b6bde73132628abd6ca48a87784f9",
     "verify/blobs.py": "0fc08678cb2b375b4872e3fe388e0bef83eccfa41f37a887f9ca2b731481f831",
