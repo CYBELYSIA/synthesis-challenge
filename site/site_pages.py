@@ -18,9 +18,10 @@ import site_problems
 import site_purpose
 from datetime import datetime
 
-from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, scatter_svg, size_chart_svg
-from site_data import BADGE_INFO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, layout, \
-    leading_sizes, source_status, verify
+from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, progress_table as progress_sr_table, \
+    scatter_svg, scatter_table, size_chart_svg, size_chart_table
+from site_data import BADGE_INFO, HEADROOM_RATIO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, \
+    layout, leading_sizes, source_status, verify
 from site_block import axis_name
 import site_render
 from site_ledger import changes, figure_lines, ledger_records
@@ -28,7 +29,7 @@ from site_refs import REFS
 import references  # noqa: E402  (verify/, on the path site_data sets)
 from verify import blob_pins  # noqa: E402
 from site_render import REPO, REPO_ROOT, SITE_NAME, SITE_URL, authors_compact, authors_html, draft_banner, formulas, \
-    head, json_for_html, md_to_html, page_footer, page_hero, safe_url
+    head, json_for_html, md_to_html, page_footer, page_hero, page_title, page_topbar, safe_url
 
 LEVEL_TEXT = {"invalid": "invalid", "valid": "valid", "record": "record", "significant_record": "significant record"}
 
@@ -371,17 +372,48 @@ def plain(fragment, limit=300):
 
 
 def _shell(title, path, lead, status, rel, description=None, sub=""):
-    """The head, banner and hero of a page. Its meta description is `description`, else its lead as plain text; the
-    board's own page keeps the site's."""
+    """The head, banner, header and <main> opening of a page.
+
+    The home page keeps the full hero banner; subpages use a slim sticky topbar
+    and place the page title at the top of <main>.
+    """
     if description is None and path:
         description = plain(lead)
-    return [head(f"{title} | Synthesis Challenge" if title != "Synthesis Challenge" else title, rel=rel,
-                 path=path, description=description), draft_banner(status),
-            page_hero(esc(title), lead, rel, esc(sub), path="index.html" if path == "" else path)]
+    head_html = head(f"{title} | Synthesis Challenge" if title != "Synthesis Challenge" else title, rel=rel,
+                     path=path, description=description)
+    banner = draft_banner(status)
+    main_open = "<main class=wrap id=main tabindex=-1>"
+    if path in ("", "index.html"):
+        return [head_html, banner, page_hero(esc(title), lead, rel, esc(sub), path="index.html"), main_open]
+    return [head_html, banner, page_topbar(rel, path=path), main_open, page_title(esc(title), lead, esc(sub))]
 
 
-def _close(rel=""):
-    return "</main>" + page_footer(rel) + "</body></html>"
+ROW_CAP_SCRIPT = (
+    "<script>(function(){var CAP=20;document.querySelectorAll('table.board:not([data-filterable])')"
+    ".forEach(function(tbl){var rows=tbl.querySelectorAll('tbody tr');if(rows.length<=CAP)return;"
+    "for(var i=CAP;i<rows.length;i++)rows[i].classList.add('capped');"
+    "var btn=document.createElement('button');btn.type='button';btn.className='showmore';"
+    "btn.textContent='Show all '+rows.length+' rows';"
+    "btn.setAttribute('aria-expanded','false');"
+    "btn.addEventListener('click',function(){var exp=btn.getAttribute('aria-expanded')==='true';"
+    "for(var i=CAP;i<rows.length;i++)rows[i].classList.toggle('capped',exp);"
+    "btn.setAttribute('aria-expanded',String(!exp));"
+    "btn.textContent=exp?'Show all '+rows.length+' rows':'Show fewer rows';});"
+    "tbl.parentNode.insertBefore(btn,tbl.nextSibling);});})();</script>"
+)
+
+COPY_ID_SCRIPT = (
+    "<script>(function(){document.addEventListener('click',function(ev){"
+    "var b=ev.target.closest('button.copyid');if(!b||!navigator.clipboard)return;"
+    "var text=b.getAttribute('data-copy')||'';"
+    "navigator.clipboard.writeText(text).then(function(){"
+    "var orig=b.textContent;b.textContent='Copied';"
+    "setTimeout(function(){b.textContent=orig;},1200);});});})();</script>"
+)
+
+
+def _close(rel="", *, copy_id=False):
+    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + (COPY_ID_SCRIPT if copy_id else "") + "</body></html>"
 
 
 def family_row_figures(receipt):
@@ -424,7 +456,12 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
     ratio = ""
     target = error and (error.get("epsilon_target") or error.get("delta_target"))
     if error and error.get("achieved_error") is not None and target:
-        ratio = f"{error['achieved_error'] / target:.3f}"
+        val = error["achieved_error"] / target
+        pct = max(0.0, min(100.0, val * 100.0))
+        warn = " warn" if val > HEADROOM_RATIO else ""
+        ratio = (f"<span class=headroom><span class=hbar aria-hidden=true>"
+                 f"<span class='hfill{warn}' style='width:{pct:.1f}%'></span></span>"
+                 f"<span class=hval>{val:.3f}</span></span>")
     if r.get("track_id") == "block-encoding" and tuple(axes) != frontier.BLOCK_AXES:
         res = {}  # its figures are on other axes, shown on its task's page
     badges = badge_chips(e)
@@ -900,7 +937,6 @@ def home_page(board):
     P = _shell("Synthesis Challenge", "", "Cheaper fault-tolerant circuits for Hamiltonian evolution. Every entry is "
                "a Clifford+T circuit, checked by a static verifier to &epsilon; = 10<sup>&minus;3</sup> and ranked on "
                "its task's Pareto frontier of T-count, T-depth and ancillas.", status, "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append(stat_band(board))
     P.append(dataset_markup(board))
     P.append(participate_block(board))
@@ -985,6 +1021,31 @@ def reference_comparison(tb, axes, rel=""):
             "general method may already be listed below.</p>")
 
 
+def general_frontier_section(b, ents, axes, rel="", *, block=False, family=False):
+    """Unranked nested frontier over baselines and entries that declare `training_regime == "general"`."""
+    gf = b.get("general_frontier") or []
+    if not gf:
+        return ""
+    heading = ("<h2 id=general-frontier>General-method frontier "
+               "<span class=hint>(unranked, self-reported)</span></h2>")
+    intro = ("<p class=reference>Computed over baselines and entries whose self-reported "
+             "<code>training_regime</code> is <code>general</code>. "
+             "This view is unranked and does not change the overall Pareto frontier or any entry's level. "
+             "Nobody checks the declared regime.</p>")
+    if gf == b["frontier"]:
+        return heading + intro + "<p>Coincides with the overall Pareto frontier above.</p>"
+    if family:
+        items = "".join(
+            f"<li><a href='{entry_href(s, rel)}'>{esc(s)}</a> "
+            f"({'baseline' if ents[s]['baseline'] else 'self-reported general'})</li>"
+            for s in gf if s in ents
+        )
+        return heading + intro + f"<ul>{items}</ul>"
+    head = block_table_head(rel) if block else table_head(axes, rel)
+    row = (lambda e: block_entry_row(e, rel)) if block else (lambda e: entry_row(e, rel, axes=axes))
+    return heading + intro + head + "".join(row(ents[s]) for s in gf if s in ents) + "</tbody></table>"
+
+
 def ancilla_budgets(tb, ents, axes, rel=""):
     """The frontier under each ancilla budget (ancillas <= k), shown only where it is not the task's own frontier.
 
@@ -1010,9 +1071,10 @@ def ancilla_budgets(tb, ents, axes, rel=""):
     return "".join(P)
 
 
-def chart_box(svg):
+def chart_box(svg, sr_table=""):
     """A chart that scrolls sideways on a narrow screen, where shrinking it would make its text too small to read."""
-    return f"<div class=chartbox tabindex=0 role=region aria-label='Chart, scrolls sideways on a narrow screen'>{svg}</div>"
+    return (f"<div class=chartbox tabindex=0 role=region aria-label='Chart, scrolls sideways on a narrow screen'>"
+            f"{svg}{sr_table}</div>")
 
 
 KIND_NAMES = {"instance_specific": "fitted to this task", "general": "general method", "baseline": "baseline",
@@ -1035,7 +1097,7 @@ def cost_scatter(ents, on_frontier, axes, rel=""):
     return (f"<h2>{y} against {x}</h2><p>Cheaper is down and to the left. The outlined, named entries are on the Pareto "
             f"frontier, which also counts {budget}.{declared} Each point links to its entry. Points can "
             f"overlap: the table of <a href='#entries'>all entries</a> lists every one.</p>"
-            f"<ul class=chartkey>{key}</ul>" + chart_box(scatter_svg(points, x, y)))
+            f"<ul class=chartkey>{key}</ul>" + chart_box(scatter_svg(points, x, y), scatter_table(points, x, y)))
 
 
 def _epoch(iso):
@@ -1111,7 +1173,8 @@ def progress(board, b, axes, sizes=None):
         if any(e["level"] != "significant_record" for e in subs):
             key.append(dot.format("pt") + "other entry" + (", in its size's shape" if sizes else ""))
         P.append(f"<h3>{f'Fewest {name}' if axis in ('ancillas', 'logical_qubits') else f'Best {name}'} so far</h3><ul class=chartkey>" + "".join(f"<li>{k}</li>" for k in key) + "</ul>"
-                 + chart_box(progress_svg(series, name, start=start, end=end, timed=timed, what=what)))
+                 + chart_box(progress_svg(series, name, start=start, end=end, timed=timed, what=what),
+                             progress_sr_table(series, name, timed=timed)))
     return "".join(P)
 
 
@@ -1282,6 +1345,159 @@ def task_strip(board, tb, rel="../"):
             + "".join(f"<p>{x}</p>" for x in lines if x) + "</section>")
 
 
+# Documented cap-driven method exclusions from research/OPEN_PROBLEMS.md (issue #529).
+# Keyed by substring match on task_id so revised or sibling task ids are also annotated transparently.
+DOCUMENTED_CAP_EXCLUSIONS = (
+    ("n2-", "The 2-ancilla dense-op cap (680; 730 before suite 0.13.0) is below the 1,406–1,446 needed by general layered baselines (research/OPEN_PROBLEMS.md)."),
+    ("heisenberg-2d", "Bound-checked work cap admits only low expansion orders (order 4) within the runner budget."),
+    ("schwinger", "Bound-checked work cap admits only low expansion orders (order 4) within the runner budget."),
+)
+
+CAP_NEAR_BINDING = 0.80
+
+
+def _dense_cap_for_ancillas(task, ancillas):
+    cap = task.get("max_dense_ops")
+    if isinstance(cap, int) and not isinstance(cap, bool):
+        return cap
+    if isinstance(cap, list) and cap:
+        idx = ancillas if isinstance(ancillas, int) and 0 <= ancillas < len(cap) else len(cap) - 1
+        val = cap[idx]
+        return val if isinstance(val, int) and not isinstance(val, bool) else None
+    return None
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
+    """Compute cap utilization, headroom, near-binding status and documented method exclusions for one task."""
+    task = tb.get("task") or {}
+    tid = task.get("id", "")
+    all_entries = list(tb.get("baselines") or []) + list(tb.get("submissions") or [])
+    ents = {e["id"]: e for e in all_entries}
+    frontier_ids = list(tb.get("frontier") or [])
+
+    caps = {}
+    for k in ("max_gates", "max_dense_ops", "max_terms", "max_work", "max_ancillas"):
+        if k in task and task[k] is not None:
+            caps[k] = task[k]
+
+    metrics = {}
+    max_util = None
+
+    def _record(metric_name, used, cap):
+        nonlocal max_util
+        if not (_is_int(used) and _is_int(cap) and cap > 0):
+            return
+        util = used / cap
+        headroom = cap - used
+        cur = metrics.get(metric_name)
+        if cur is None or util > cur["utilization"]:
+            metrics[metric_name] = {
+                "used": used,
+                "cap": cap,
+                "headroom": headroom,
+                "utilization": round(util, 4),
+            }
+        if max_util is None or util > max_util:
+            max_util = util
+
+    for sid in frontier_ids:
+        e = ents.get(sid)
+        if not e:
+            continue
+        r = e.get("receipt") or {}
+        if not r.get("passed"):
+            continue
+        res = r.get("resources") or {}
+        err = r.get("error") or {}
+        if "max_gates" in caps and _is_int(res.get("total_gates")):
+            _record("gates", res["total_gates"], caps["max_gates"])
+        if "max_dense_ops" in caps:
+            used_dense = res.get("dense_ops")
+            if not _is_int(used_dense):
+                used_dense = r.get("dense_ops")
+            dcap = _dense_cap_for_ancillas(task, res.get("ancillas"))
+            if _is_int(used_dense) and _is_int(dcap):
+                _record("dense_ops", used_dense, dcap)
+        if "max_terms" in caps:
+            used_terms = res.get("terms") if _is_int(res.get("terms")) else r.get("terms")
+            if _is_int(used_terms):
+                _record("terms", used_terms, caps["max_terms"])
+        if "max_work" in caps:
+            used_work = err.get("work") if _is_int(err.get("work")) else r.get("work")
+            if _is_int(used_work):
+                _record("work", used_work, caps["max_work"])
+
+    exclusions = []
+    if task.get("max_ancillas") == 0:
+        exclusions.append("Ancilla cap is 0: excludes ancilla-assisted and Hamming-weight phasing methods.")
+    for needle, note in DOCUMENTED_CAP_EXCLUSIONS:
+        if needle in tid.lower():
+            exclusions.append(note)
+
+    return {
+        "task_id": tid,
+        "caps": caps,
+        "frontier_peak": metrics,
+        "max_utilization": round(max_util, 4) if max_util is not None else None,
+        "near_binding": bool(max_util is not None and max_util >= near_threshold),
+        "exclusions": exclusions,
+    }
+
+
+def cap_pressure_report(board, near_threshold=CAP_NEAR_BINDING):
+    """Machine-readable cap-pressure and method-exclusion report across all tasks (for stats.json)."""
+    tasks_out = {}
+    near_binding = []
+    excluded = []
+    for tid, tb in sorted((board.get("tasks") or {}).items()):
+        info = task_cap_headroom(tb, near_threshold=near_threshold)
+        tasks_out[tid] = info
+        if info["near_binding"]:
+            near_binding.append(tid)
+        if info["exclusions"]:
+            excluded.append(tid)
+    return {
+        "near_binding_threshold": near_threshold,
+        "near_binding_tasks": near_binding,
+        "method_exclusion_tasks": excluded,
+        "tasks": tasks_out,
+    }
+
+
+def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
+    """Concise Cap headroom section rendered on each task page."""
+    info = task_cap_headroom(tb, near_threshold=near_threshold)
+    parts = ["<h2 id=cap-headroom>Cap headroom</h2>"]
+    peak = info["frontier_peak"]
+    if peak:
+        labels = {"gates": "Gates", "dense_ops": "Dense ops", "terms": "Terms", "work": "Bound work"}
+        rows = "".join(
+            f"<tr><td data-label=Cap>{labels.get(k, esc(k))}</td>"
+            f"<td class=num data-label='Frontier peak'>{num(v['used'])}</td>"
+            f"<td class=num data-label=Cap>{num(v['cap'])}</td>"
+            f"<td class=num data-label=Headroom>{num(v['headroom'])}</td>"
+            f"<td class=num data-label=Utilization>{v['utilization'] * 100:.1f}%</td></tr>"
+            for k, v in sorted(peak.items())
+        )
+        parts.append("<table class=board><thead><tr><th>Cap</th><th class=num>Frontier peak</th>"
+                     "<th class=num>Cap</th><th class=num>Headroom</th><th class=num>Utilization</th></tr></thead>"
+                     f"<tbody>{rows}</tbody></table>")
+    else:
+        cap_bits = ", ".join(f"{esc(k)}: {esc(v)}" for k, v in sorted(info["caps"].items()))
+        parts.append(f"<p>Configured caps: {cap_bits or 'none'}. No frontier utilization figures reported in receipts.</p>")
+    if info["near_binding"]:
+        parts.append(f"<p class=note><b>Near-binding cap:</b> at least one frontier entry uses "
+                     f"&ge;{near_threshold * 100:.0f}% of a verifier cap.</p>")
+    if info["exclusions"]:
+        items = "".join(f"<li>{esc(x)}</li>" for x in info["exclusions"])
+        parts.append(f"<p><b>Method exclusions from caps:</b></p><ul>{items}</ul>")
+    return "".join(parts)
+
+
 def task_page(board, tid):
     tb = board["tasks"][tid]
     task = tb["task"]
@@ -1295,7 +1511,6 @@ def task_page(board, tid):
     ents = {e["id"]: e for e in all_entries}
     P = _shell(task_title(task), f"tasks/{tid}.html", problem_lead([task]) or prose(task["description"]), status, rel,
                description=task_description(tb), sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     P.append(task_strip(board, tb, rel))
     if task.get("mixtures"):
         parent = task["mixed_variant_of"]
@@ -1330,8 +1545,10 @@ def task_page(board, tid):
     P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
+    P.append(general_frontier_section(tb, ents, axes, rel))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
+    P.append(cap_headroom_html(tb))
     P.append(progress(board, tb, axes))
     vocab = suite.get("method_tags") or {}
     present_tags = sorted({t for e in all_entries for t in _entry_tags(e) if t in vocab})
@@ -1346,7 +1563,7 @@ def task_page(board, tid):
     P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True) for e in all_entries) + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1451,7 +1668,6 @@ def block_task_page(board, tid):
     ents = {e["id"]: e for e in all_entries}
     lead = esc(site_block.lead(task) or task["description"])
     P = _shell(task_title(task), f"tasks/{tid}.html", lead, status, rel, sub=tid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     if task["role"] == "scored":
         P.append("<section class=figstrip aria-label='Leader'><p>"
                  f"{leader_strip_line(tb, rel, fmt=lambda v: site_block.figure(axes[0], v))}</p></section>")
@@ -1472,6 +1688,7 @@ def block_task_page(board, tid):
     P.append(block_table_head(rel) + "".join(block_entry_row(ents[s], rel) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
+    P.append(general_frontier_section(tb, ents, axes, rel, block=True))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(qubit_budgets(tb, ents, rel))
     P.append(progress(board, tb, axes))
@@ -1491,7 +1708,7 @@ def block_task_page(board, tid):
              + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1631,7 +1848,6 @@ def family_page(board, fid):
     lead = problem_lead([m["task"] for m in family["members"]], family=True) or prose(family["description"])
     P = _shell(family_title(family), f"families/{fid}.html", lead, board["suite"].get("status"), rel,
                description=f"{family_title(family)}: {plain(lead)}", sub=fid)
-    P.append("<main class=wrap id=main tabindex=-1>")
     if family["status"] == "draft":
         P.append("<p><b>Draft family:</b> its members and caps can still change, and it takes no entries yet. Only the "
                  "baselines are listed.</p>")
@@ -1721,36 +1937,56 @@ def family_page(board, fid):
                 continue
             for s in series:
                 s["points"] = [(n, figures[s["id"]][n][axis]) for n in sizes]
-            P.append(f"<h3>{_axis_label(axis)}</h3>" + chart_box(size_chart_svg(series, axis, _axis_label(axis), scored)))
+            P.append(f"<h3>{_axis_label(axis)}</h3>" + chart_box(
+                size_chart_svg(series, axis, _axis_label(axis), scored),
+                size_chart_table(series, _axis_label(axis), scored)))
 
     if family["status"] != "draft":
         P.append(progress(board, fb, axes, sizes=[n for n in sizes if scored[n]]))
+    ents = {e["id"]: e for e in fb["baselines"] + fb["submissions"]}
+    P.append(general_frontier_section(fb, ents, axes, rel, family=True))
     P.append("<h2>Entries</h2>" + compiler_reference(family, rel))
     everyone = fb["baselines"] + list(reversed(fb["submissions"]))
     if not everyone:
         P.append("<p>No entries yet.</p>")
     else:
-        short = " / ".join(_axis_label(a) for a in axes)
-        P.append(f"<p>Each cell gives {short}. An entry is a record when no other entry is at least as good on every axis "
-                 "at every scored size and better on one, so it can be a record by leading at one size only. A size is in "
-                 "bold where the entry is on that size's own frontier.</p>")
+        short_labels = {"t_count": "T", "t_depth": "depth", "ancillas": "anc", "rz_count": "RZ", "rz_depth": "RZ depth"}
+
+        def metric_label(a):
+            return short_labels.get(a, _axis_label(a))
+
+        short = ", ".join(metric_label(a) for a in axes)
+        P.append(f"<p>Each cell lists {short} stacked on separate lines. An entry is a record when no other entry is at "
+                 "least as good on every axis at every scored size and better on one, so it can be a record by leading "
+                 "at one size only. A size is in bold where the entry is on that size's own frontier.</p>")
         P.append("<table class=board><thead><tr><th>Entry</th><th>Level</th><th>Leads at</th>"
                  + "".join(f"<th class=num>{n} qubits{'' if scored[n] else ' (not scored)'}</th>" for n in sizes)
                  + "<th>Authors</th></tr></thead><tbody>")
         lead = leading_sizes(fb)
+
+        def metric_cell(eid, n):
+            if eid not in figures:
+                return "-"
+            rows = "".join(
+                f"<span class=mrow><span class=mlbl>{esc(metric_label(a))}</span>"
+                f"<span class=mval>{num(figures[eid][n][a])}</span></span>"
+                for a in axes
+            )
+            return f"<span class=mstack>{rows}</span>"
+
         for e in everyone:
             at = lead.get(e["id"], [])
             authors = e["envelope"].get("authors") if isinstance(e["envelope"].get("authors"), list) else []
             cells = "".join(
                 f"<td class='num{' lead' if n in at else ''}' data-label='{n} qubits{'' if scored[n] else ' (not scored)'}'>"
-                + (" / ".join(num(figures[e["id"]][n][a]) for a in axes) if e["id"] in figures else "-") + "</td>"
+                + metric_cell(e["id"], n) + "</td>"
                 for n in sizes)
             P.append(f"<tr><td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}</td>"
                      f"<td data-label=Level><span>{level_chip(e)}</span></td>"
                      f"<td data-label='Leads at'>{', '.join(map(str, at)) + ' qubits' if at else '-'}</td>{cells}"
                      f"<td data-label=Authors><span>{authors_compact([str(a) for a in authors]) if authors else '-'}</span></td></tr>")
         P.append("</tbody></table>")
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1806,7 +2042,6 @@ def entry_page(board, sid):
         name = family_title(board["families"][e["family_id"]]["family"]) if e["family_id"] in board["families"] else e["family_id"]
         lead = f"Entry for the family <a href='{family_href(e['family_id'], rel)}'>{esc(name)}</a>"
     P = _shell(sid, f"entries/{sid}.html", lead, status, rel, description=entry_description(board, e))
-    P.append("<main class=wrap id=main tabindex=-1>")
     badges = badge_chips(e)
     P.append(f"<p>{level_chip(e)}{' ' + badges if badges else ''}</p>")
     if not r.get("passed"):
@@ -2040,7 +2275,6 @@ def rules_page(board):
     P = _shell("Rules", "rules.html", "How entries are verified and ranked. The verifier in <code>verify/</code> "
                "is the binding implementation.", suite.get("status"), "")
     bar = esc(percent(suite["significance_bar"]))
-    P.append("<main class=wrap id=main tabindex=-1>")
     bound = [tb["task"] for tb in board["tasks"].values() if tb["task"].get("check") == "bound"]
     P.append("<h2>Valid</h2><p>The circuit uses only {H, S, Sdg, X, Y, Z, T, Tdg, CNOT, CZ}, stays within its "
              "task's qubit, gate and dense-op caps, returns every ancilla to |0&#10217;, and its phase-invariant "
@@ -2168,7 +2402,6 @@ def significant_records_page(board):
     P = _shell("Significant records", "significant-records.html", "Entries that cleared the significance bar, "
                "in merge order. A significant record keeps its level after it is beaten.",
                board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     sig = [board["entries"][s] for s in board["merged_order"]
            if board["entries"][s]["level"] == "significant_record"]
     if not sig:
@@ -2219,7 +2452,6 @@ def changes_page(board):
     """Every merge that moved a frontier, newest first, from the ledger."""
     P = _shell("Changes", "changes.html", "Every merge that moved a frontier, newest first: its figures, how far each "
                "moved and the entries it pushed off the frontier.", board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     recs, merged = changes(board), len(board["merged_order"])
     P.append(f"<p>{count(len(recs), 'merge', 'merges')} of {merged} moved the Pareto frontier of a task or a family: "
              "when each merged, no entry listed then was at least as good on every ranked axis. Each figure is followed "
@@ -2283,7 +2515,6 @@ def fieldnotes_page(board):
     """
     P = _shell("Fieldnotes", "fieldnotes.html", "Dated research notes on synthesis attempts, including approaches "
                "that did not advance the frontier.", board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     notes = board.get("fieldnotes") or []
     if not notes:
         P.append("<p>No fieldnotes yet. See <a href='" + REPO + "/SUBMIT.md'>SUBMIT.md</a> for how to add one.</p>")
@@ -2312,7 +2543,6 @@ def fieldnote_page(board, fn):
     of = f" of {meta['date']}" if meta.get("date") else ""
     P = _shell(title, f"fieldnotes/{fn['slug']}.html", f"Fieldnote{esc(of)}. <a href='{rel}fieldnotes.html'>All fieldnotes</a>",
                board["suite"].get("status"), rel, description=f"Fieldnote{of}: {title}")
-    P.append("<main class=wrap id=main tabindex=-1>")
     bits = []
     if meta.get("author"):
         bits.append(authors_html([meta["author"]]))
@@ -2443,7 +2673,6 @@ def contributors_page(board):
     """Everyone the board credits, in alphabetical order of handle, with what credits them. Nothing here is ranked."""
     P = _shell("Contributors", "contributors.html", "Everyone credited by an entry, a write-up or a fieldnote.",
                board["suite"].get("status"), "")
-    P.append("<main class=wrap id=main tabindex=-1>")
     people = board.get("contributors") or []
     P.append(f"<p>{count(len(people), 'contributor', 'contributors')}, in alphabetical order of handle, never ranked. "
              "An entry credits the authors in its <code>submission.json</code>. A write-up in <code>notes/</code> "
@@ -2523,7 +2752,7 @@ def faq_page(status, root=ROOT):
     P = _shell("Frequently asked questions", "faq.html", "How entries are measured, counted, submitted and cited.",
                status, "", description="Questions about the Synthesis Challenge: how error, T-count and T-depth are "
                                        "measured, and how to submit and cite a circuit.")
-    P.append("<main class=wrap id=main tabindex=-1><div class=faqpage>")
+    P.append("<div class=faqpage>")
     P.append(md_to_html(intro.split("\n", 1)[1], ugc=False))  # without the title, which the hero shows
     taken = set()
     for section in sections:
@@ -2537,6 +2766,6 @@ def not_found_page(status):
     # Served at any depth, so every link is absolute.
     rel = SITE_URL + "/"
     P = _shell("Not found", None, "That page is not on the board.", status, rel)
-    P.append(f"<main class=wrap id=main tabindex=-1><p><a href='{rel}index.html'>Back to the board</a></p>")
+    P.append(f"<p><a href='{rel}index.html'>Back to the board</a></p>")
     P.append(_close(rel))
     return "\n".join(P)

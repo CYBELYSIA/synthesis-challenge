@@ -182,7 +182,7 @@ def test_a_family_entry_shows_its_largest_scored_size_in_a_mixed_table(board):
                        {"size": 10, "scored": True, "members": ["10a", "8b"], "resources": axes(200)},
                        {"size": 12, "scored": False, "members": ["12a"], "resources": axes(300)}])
     row = site_pages.entry_row(e, about=site_pages.entry_about(board, e))
-    assert re.findall(r"<td class=num [^>]*>([^<]*)", row) == ["200", "201", "2", "110", "11", "0.110"]
+    assert [_text(c) for c in re.findall(r"<td class=num [^>]*>(.*?)</td>", row)] == ["200", "201", "2", "110", "11", "0.110"]
     assert "Heisenberg chain, 4 to 10 qubits: figures at 10 qubits</span>" in row
     # A refused entry has no figures to show, and says what it was for.
     refused = _family_entry([])
@@ -228,7 +228,7 @@ def test_every_page_opens_with_its_problem(pages):
         assert page.index("<section class=problem>") < page.index("</section>") < after, i
         assert f"href='#{'cost' if family else 'frontier'}'" in block, i
         assert problem.formula in block and problem.qubits in block and html.escape(
-            site_problems.lead(tasks, bool(family))) in page.split("<main")[0], i
+            site_problems.lead(tasks, bool(family))) in page.split("<section class=problem>")[0], i
         assert f"t = {tasks[0]['t']}" in block and site_problems.pass_condition(tasks[0]) in block, i
         small = "do not carry over to useful sizes" in block
         assert small == (tasks[0] not in BOUND), i

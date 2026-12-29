@@ -217,10 +217,10 @@ def prefix(p, q, t, grouping, order, counts, expansion=EXPANSION):
               f"{time.perf_counter() - t0:.0f} s", flush=True)
 
 
-def tune(p, q, t, grouping, order, windows):
+def tune(p, q, t, grouping, order, windows, expansion=EXPANSION):
     tk = task(p, q, t, windows or None)
     t0 = time.perf_counter()
-    with patched(tk, grouping):
+    with patched(tk, grouping, expansion):
         if windows:  # tune_certified expands without windows; give it the task's own rows
             real = certified.formula_rows
             stack = mock.patch.object(certified, "formula_rows",
@@ -230,16 +230,16 @@ def tune(p, q, t, grouping, order, windows):
         with stack:
             best = baselines.tune_certified(tk, order, grouping, log=lambda s: print(s, flush=True))
     if best is None:
-        print(f"({p},{q}) {grouping} {order}: no formula found")
+        print(f"({p},{q}) {grouping} {order} expansion {expansion}: no formula found")
         return
     formula, recipe = best
     formula = certified.parse(certified.dumps(tk["id"], formula), "the tuned formula")["formula"]
     certified.structure(formula, tk)
     res = certified.resources(formula, tk["target_qubits"])
-    head = (f"({p},{q}) t={t} {grouping} order {order} windows {windows or 'none'}: steps {res['steps']}, middle "
-            f"{recipe['middle']}, precision {recipe['rotation_precision']:.3e}, factors {res['factors']}, "
-            f"T {res['t_count']:,}, T-depth {res['t_depth']:,}, rotations {res['rotations']:,}, "
-            f"distinct angles a step {distinct_angles(formula)}")
+    head = (f"({p},{q}) t={t} {grouping} order {order} expansion {expansion} windows {windows or 'none'}: "
+            f"steps {res['steps']}, middle {recipe['middle']}, precision {recipe['rotation_precision']:.3e}, "
+            f"factors {res['factors']}, T {res['t_count']:,}, T-depth {res['t_depth']:,}, "
+            f"rotations {res['rotations']:,}, distinct angles a step {distinct_angles(formula)}")
     try:
         cert = certified.certify(formula, tk)
     except certified.WorkCap:
@@ -341,22 +341,25 @@ def main():
     ap.add_argument("--windows", nargs="+", type=int, default=[0])
     ap.add_argument("--middle", nargs="+", type=int, default=[0])
     ap.add_argument("--cap", type=int, default=MAX_WORK)
-    ap.add_argument("--expansion", nargs="+", type=int, default=[EXPANSION])
+    ap.add_argument("--expansion", nargs="+", type=int, default=None)
     ap.add_argument("--p", nargs="+", type=int, default=[4, 5, 6])
     ap.add_argument("--factors", nargs="+", type=int, default=[10, 20, 30, 40])
     ap.add_argument("--steps", nargs="+", type=int, default=[1, 2, 4, 8])
     a = ap.parse_args()
+    if a.cmd in ("census", "exact") and a.expansion is not None:
+        ap.error(f"--expansion is not used by {a.cmd}")
+    expansions = a.expansion if a.expansion is not None else [EXPANSION]
     p, q = a.size
     if a.cmd == "census":
         census(p, q, a.t)
     elif a.cmd == "work":
-        work(p, q, a.t, a.grouping, a.order, a.windows, a.cap, a.middle, a.expansion)
+        work(p, q, a.t, a.grouping, a.order, a.windows, a.cap, a.middle, expansions)
     elif a.cmd == "prefix":
         for g, order in itertools.product(a.grouping, a.order):
-            prefix(p, q, a.t, g, order, a.factors, a.expansion[0])
+            prefix(p, q, a.t, g, order, a.factors, expansions[0])
     elif a.cmd == "tune":
-        for g, order, w in itertools.product(a.grouping, a.order, a.windows):
-            tune(p, q, a.t, g, order, w)
+        for g, order, w, e in itertools.product(a.grouping, a.order, a.windows, expansions):
+            tune(p, q, a.t, g, order, w, e)
     else:
         exact(a.p, a.t, a.steps, [o for o in a.order if o != "bm4"] or [2, 4])
 
