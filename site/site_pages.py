@@ -20,8 +20,8 @@ from datetime import datetime
 
 from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, progress_table as progress_sr_table, \
     scatter_svg, scatter_table, size_chart_svg, size_chart_table
-from site_data import BADGE_INFO, HEADROOM_RATIO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, \
-    layout, leading_sizes, source_status, verify
+from site_data import BADGE_INFO, HEADROOM_RATIO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, \
+    frontmatter, is_arithmetic, layout, leading_sizes, source_status, verify
 from site_block import axis_name
 import site_render
 from site_ledger import changes, figure_lines, ledger_records
@@ -74,10 +74,23 @@ MODEL_NAME = {
 }
 
 
+# The readable name of each function of the arithmetic track (verify/arithmetic.py, `targets`).
+ARITHMETIC_NAME = {"rsqrt": "Reciprocal square root", "arcsin": "Metropolis arcsin angle",
+                   "mod_mul": "Modular multiplication by a constant"}
+
+
 def task_title(task):
     """A task's readable name, such as "LiH, 8 qubits, controlled", or its id if its model has no name here."""
     if site_block.is_block_encoding(task):
         return site_block.title(task)
+    if is_arithmetic(task):
+        spec = task["spec"]
+        name = ARITHMETIC_NAME.get(spec["function"])
+        if name is None:
+            return task["id"].split(".", 1)[1]
+        if spec["input_bits"] == spec["output_bits"] and spec.get("tolerance") == 0:
+            return f"{name}, {spec['input_bits']} bits"
+        return f"{name}, {spec['output_bits']} output bits"
     name = MODEL_NAME.get(task.get("model"))
     if name is None:
         return task["id"].split(".", 1)[1]
@@ -255,7 +268,9 @@ def source_chip(e):
 
 def dense_cap_text(task):
     """The dense-op cap, or the caps for 0, 1, ... ancillas."""
-    cap = task["max_dense_ops"]
+    cap = task.get("max_dense_ops")
+    if cap is None:
+        return "\u2014"
     return f"{cap:,}" if isinstance(cap, int) else " / ".join(f"{c:,}" for c in cap)
 
 
@@ -883,7 +898,7 @@ def record_target(board, tb):
     first point in board order on a tie. None for a task that is not scored or has no significance point.
     """
     task = tb["task"]
-    if task["role"] != "scored" or site_block.is_block_encoding(task):  # qubits, not ancillas: `cli/synth.py targets`
+    if task["role"] != "scored" or site_block.is_block_encoding(task) or is_arithmetic(task):  # qubits, not ancillas: `cli/synth.py targets`
         return None
     ents = {e["id"]: e for e in tb["baselines"] + tb["submissions"]}
 
@@ -953,6 +968,7 @@ def home_page(board):
             is_open = not any(e["receipt"].get("passed") for e in tb["submissions"])
             target = target_text(task, record_target(board, tb))
             block = site_block.is_block_encoding(task)
+            arith = is_arithmetic(task)
             top = leader(tb) if task["role"] == "scored" else None
             P.append("<div class=taskcard>" + site_pictures.thumbnail(task) +
                      f"<h3><a href='{task_href(tid)}'>{esc(task_title(task))}</a></h3>"
@@ -961,7 +977,9 @@ def home_page(board):
                      f"<p>{problem_lead([task]) or prose(task['description'])}</p>"
                      "<dl class=facts>"
                      f"<dt>Role</dt><dd>{role}</dd>"
-                     + (f"<dt>&delta;</dt><dd>{esc(task['delta'])} Ha</dd>" if block else f"<dt>t</dt><dd>{esc(task['t'])}</dd>")
+                     + (f"<dt>&delta;</dt><dd>{esc(task['delta'])} Ha</dd>" if block
+                        else f"<dt>Bits</dt><dd>{esc(task['spec']['input_bits'])}\u2192{esc(task['spec']['output_bits'])}</dd>" if arith
+                        else f"<dt>t</dt><dd>{esc(task['t'])}</dd>")
                      + "".join(f"<dt>Best {axis_name(a)}</dt><dd>{num(best(tb, a))}</dd>"
                                for a in _task_axes(task)[:2]) +
                      f"<dt>Entries</dt><dd>{len(tb['submissions'])} submitted, {count(len(tb['baselines']), 'baseline', 'baselines')}</dd>"
@@ -1192,6 +1210,8 @@ def problem_lead(tasks, family=False):
     """The plain sentence of site_problems, as HTML, or None for a model that has none."""
     if not family and site_block.is_block_encoding(tasks[0]):
         text = site_block.lead(tasks[0])
+    elif not family and is_arithmetic(tasks[0]):
+        text = tasks[0].get("scenario") or tasks[0]["description"]
     else:
         text = site_problems.lead(tasks, family)
     return text and esc(text)
@@ -1226,7 +1246,7 @@ def related_boards(board, own, rel=""):
     """The other tasks and families on the same kind of model, and what sets each apart. Empty if there are none."""
     kind = lambda model: model.split("_")[0]  # noqa: E731
     listed = {tid: ([tb["task"]], task_title(tb["task"]), task_href(tid, rel)) for tid, tb in board["tasks"].items()
-              if not site_block.is_block_encoding(tb["task"])}  # a block encoding is no evolution of the same H
+              if not site_block.is_block_encoding(tb["task"]) and not is_arithmetic(tb["task"])}  # a block encoding or arithmetic task is no evolution of H
     listed |= {fid: ([m["task"] for m in fb["family"]["members"]], family_title(fb["family"]), family_href(fid, rel))
                for fid, fb in board["families"].items()}
     if own not in listed:
@@ -1343,6 +1363,33 @@ def task_strip(board, tb, rel="../"):
                  "<a href='#frontier'>Pareto frontier</a> &middot; <a href='#entries'>all entries</a>")
     return ("<section class=figstrip aria-label='Best figures'><div class=figcells>" + "".join(cells) + "</div>"
             + "".join(f"<p>{x}</p>" for x in lines if x) + "</section>")
+
+
+def arith_task_page(board, tid):
+    """Task page for an arithmetic-track task (AND-count, AND-depth, ancillas, eps-dominance rule)."""
+    tb = board["tasks"][tid]
+    task = tb["task"]
+    suite = board["suite"]
+    status = suite.get("status")
+    rel = "../"
+    axes = frontier.ARITHMETIC_AXES
+    all_entries = tb["baselines"] + list(reversed(tb["submissions"]))
+    spec = task["spec"]
+    P = _shell(task_title(task), f"tasks/{tid}.html", prose(task["description"]), status, rel,
+               description=task["description"], sub=tid)
+    P.append("<section class=facts><dl class=facts>"
+             f"<dt>Task id</dt><dd><code>{esc(tid)}</code></dd>"
+             f"<dt>Function</dt><dd>{esc(spec['function'])}</dd>"
+             f"<dt>Bits</dt><dd>{esc(spec['input_bits'])}\u2192{esc(spec['output_bits'])}</dd>"
+             f"<dt>Tolerance</dt><dd>{esc(spec.get('tolerance', 0))}</dd>"
+             f"<dt>Caps</dt><dd>{task['max_ops']:,} ops, {task['max_qubits']:,} qubits</dd>"
+             f"<dt>Gate set</dt><dd>X, CNOT, AND, AND_UNC</dd>"
+             f"<dt>Significance rule</dt><dd>eps-dominance ({esc(suite['significance_bar'])})</dd>"
+             "</dl></section>")
+    P.append("<h2 id=entries>Entries</h2>")
+    P.append(table_head(axes, rel) + "".join(entry_row(e, axes, rel) for e in all_entries) + "</tbody></table>")
+    P.append(_close(rel))
+    return "\n".join(P)
 
 
 # Documented cap-driven method exclusions from research/OPEN_PROBLEMS.md (issue #529).
@@ -1503,6 +1550,8 @@ def task_page(board, tid):
     task = tb["task"]
     if site_block.is_block_encoding(task):
         return block_task_page(board, tid)
+    if is_arithmetic(task):
+        return arith_task_page(board, tid)
     suite = board["suite"]
     status = suite.get("status")
     rel = "../"
@@ -1808,6 +1857,8 @@ def _axis_label(axis):
 def _task_axes(task):
     if site_block.is_block_encoding(task):
         return frontier.BLOCK_AXES
+    if is_arithmetic(task):
+        return frontier.ARITHMETIC_AXES
     return frontier.AXES[task.get("gate_set", "clifford+t")]
 
 

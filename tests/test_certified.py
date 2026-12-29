@@ -324,7 +324,7 @@ def test_the_bound_is_expanded_to_order_four_only_where_six_does_not_fit():
             assert baselines.certified_expansion(task) == want
     for d in baselines.baseline_dirs():
         env = json.loads((d / verify.ENVELOPE_FILE).read_text())
-        if env["recipe"].get("check") == "bound":
+        if env.get("recipe", {}).get("check") == "bound":
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
             order = certified.parse((d / verify.CIRCUIT_FILE).read_text(), d.name)["formula"].order
             assert order == baselines.certified_expansion(task), d.name

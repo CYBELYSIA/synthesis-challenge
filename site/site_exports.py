@@ -243,6 +243,9 @@ def llms_txt(board):
              "alpha, t_per_use and qpe_uses are shown and never ranked, and achieved_error there is a certified upper "
              "bound on the encoding error, against delta_target. Its figures use no measurement, so they do not compare "
              "one for one with published Toffoli counts that uncompute by measurement.",
+             "- The arithmetic track ranks per task on and_count, and_depth and ancillas; achieved_error there is the "
+             "measured worst case of |y(x) - f(x)| over every input of the domain, in output units like the task's "
+             "tolerance, and is never ranked.",
              f"- Rules: {SITE_URL}/rules.html",
              f"- Source and submissions: {REPO_ROOT}", "", "## Tasks", ""]
     lines += [f"- {tid}: {SITE_URL}/tasks/{tid}.html" for tid in board["tasks"]]
