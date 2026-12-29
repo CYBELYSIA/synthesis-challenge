@@ -47,6 +47,17 @@ For **R2**: no measurement. The note records the maintainer's decision and what 
 
 Every T-count, T-depth, error and work figure comes from `verify/certified.py`; anything else is labelled an estimate. The title of this note will be rewritten once the verdicts are known; nothing else above this line changes after the first commit.
 
+## Status, 2026-12-29
+
+The runs queued below were stopped on 2026-12-27 and did not return; this note was not completed with them. Where each item went:
+
+- **R1, the Schwinger cap:** settled. The order-5 baselines fit the 120,000,000-unit cap without patch windows, the heaviest at 63%, and the task is on the board (PR #473).
+- **P1, Ising at the QDK sample's values:** tuned since, and it passes all six criteria; its suite PR is tracked in issue #422.
+- **P3 and P4, the triangular and cubic Ising lattices:** issue #422 drops C4, following `CONTRIBUTING.md` (a task with few steps is not by itself a reason to refuse it), and tunes both as a go at t = 0.4. P2, the periodic lattice, stays out.
+- **P5, Hubbard at U = 8, and P6, the cubic Heisenberg lattice:** not measured yet; tracked in issue #422.
+
+The verdicts below are as first written.
+
 ## Verdicts in brief
 
 - **R1, the Schwinger cap; P5, Hubbard at U = 8; P6, the cubic Heisenberg lattice: not yet measured.** They need the heavy lock, which other jobs held for the whole of this round; the runs are queued, and this note will be completed when they return. Nothing in this section depends on them.

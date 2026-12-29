@@ -47,6 +47,10 @@ Verdict: go if DE-a says yes; it is then qualified by DE-c, since the suite chan
 
 Every figure is from the script; the title of this note will be rewritten once the verdicts are known, and nothing else above this line changes after the first commit.
 
+## Status, 2026-12-29
+
+The Gross-Neveu runs were stopped on 2026-12-27 and did not return; this note was not completed with them. The remaining tunings and the 100-qubit bound runs are tracked in issue #422. The dephasing verdict below is final.
+
 ## Gross-Neveu (GN): not yet measured
 
 One 8-qubit tuning finished before the rest was moved under the heavy lock: the board's `trotter2-gridsynth` baseline passes at 8 steps, T = 23,380, T-depth 11,284, error 9.25e-4, 59,651 gates (15% of the cap) and 671 dense ops (12% of 5,500). The other tunings at 8 and 12 qubits, the 12-qubit census and the 100-qubit bound are queued; this note will be completed when they return.
