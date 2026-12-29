@@ -1282,6 +1282,63 @@ def task_strip(board, tb, rel="../"):
             + "".join(f"<p>{x}</p>" for x in lines if x) + "</section>")
 
 
+STEP_CLIFF_NOTES = {
+    "molecular-evolution.beh2-10q-uncontrolled-t0.65-eps1e-3": (
+        "one-step floor dominates the frontier",
+        "2026-12-26-beh2-10q-pilot",
+    ),
+    "molecular-evolution.lih-8q-controlled-t0.63-eps1e-3": (
+        "one-step floor on controlled LiH",
+        "2026-12-24-baseline-headroom",
+    ),
+    "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3": (
+        "one whole step is about 1/6 to 1/7 of total T-count",
+        "2026-12-25-family-fitted-splitting-pilot",
+    ),
+}
+
+
+def step_context(tb, ents, rel=""):
+    """Step counts and rounding sensitivity for frontier formula entries (and known cliff tasks)."""
+    tid = tb["task"]["id"]
+    rows = []
+    for sid in tb["frontier"]:
+        e = ents.get(sid)
+        if not e:
+            continue
+        r = e.get("receipt") or {}
+        steps = (r.get("error") or {}).get("steps")
+        if not isinstance(steps, int) or steps <= 0:
+            steps = (r.get("resources") or {}).get("steps")
+        if isinstance(steps, int) and steps > 0:
+            t_count = (r.get("resources") or {}).get("t_count")
+            share = 100.0 / steps
+            per_step = f"{t_count / steps:,.0f} T/step" if isinstance(t_count, int) else ""
+            flag = " (rounding-sensitive)" if steps <= 20 else ""
+            rows.append(
+                f"<li><a href='{rel}entries/{esc(sid)}.html'>{esc(sid)}</a>: "
+                f"<b>{steps}</b> step{'s' if steps != 1 else ''} "
+                f"(1 step = {share:.1f}% of T{', ' + per_step if per_step else ''}){flag}</li>"
+            )
+    cliff = STEP_CLIFF_NOTES.get(tid)
+    if not rows and not cliff:
+        return ""
+    parts = ["<section class=step-context id=steps><h2>Step counts &amp; rounding sensitivity</h2>"]
+    if cliff:
+        reason, slug = cliff
+        parts.append(
+            f"<p class=note><b>Step-count cliff:</b> {esc(reason)}. "
+            f"See <a href='{fieldnote_href(slug, rel)}'>fieldnotes/{esc(slug)}.md</a>.</p>"
+        )
+    if rows:
+        parts.append("<ul>" + "".join(rows) + "</ul>")
+    parts.append(
+        f"<p class=small>See <a href='{REPO}/research/STEP_SENSITIVITY.md'>research/STEP_SENSITIVITY.md</a> "
+        "for the generated cross-task report.</p></section>"
+    )
+    return "\n".join(parts)
+
+
 def task_page(board, tid):
     tb = board["tasks"][tid]
     task = tb["task"]
@@ -1332,6 +1389,7 @@ def task_page(board, tid):
         P.append(reference_comparison(tb, axes, rel))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
+    P.append(step_context(tb, ents, rel))
     P.append(progress(board, tb, axes))
     vocab = suite.get("method_tags") or {}
     present_tags = sorted({t for e in all_entries for t in _entry_tags(e) if t in vocab})
