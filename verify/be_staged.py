@@ -55,7 +55,7 @@ class Feed:
     def __init__(self, pg, n, header, cap=None):
         self.pg, self.in_block, self.cap = set(pg), False, cap
         self.depth = np.zeros(n, dtype=np.int64)
-        self.t_use = self.t_grad = self.gates = self.ands = self.ops = 0
+        self.t_use = self.t_grad = self.gates = self.ands = self.and_uncs = self.ops = 0
         self.sha = hashlib.sha256()
         self.num = [b"%d" % q for q in range(n)]
         for line in header:
@@ -86,6 +86,7 @@ class Feed:
             return
         word = name in be.ONE_QUBIT and op[1] in self.pg and not self.in_block
         self.ands += name in ("AND", "AND_UNC")
+        self.and_uncs += name == "AND_UNC"
         depth = self.depth
         for g, qs in be.expand([op]):
             self.gates += 1
@@ -103,7 +104,7 @@ class Feed:
     def result(self, n):
         return {"t_per_use": self.t_use, "t_depth": int(self.depth.max(initial=0)), "logical_qubits": n,
                 "gradient_t_count": self.t_grad, "t_count": self.t_use + self.t_grad, "and_gadgets": self.ands,
-                "expanded_gates": self.gates, "operations": self.ops}
+                "and_unc_gadgets": self.and_uncs, "expanded_gates": self.gates, "operations": self.ops}
 
 
 # --- 2. one lookup, proven on its operations ---
