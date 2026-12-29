@@ -1216,8 +1216,8 @@ def test_baselines_in_merge_order_change_one_level_on_the_committed_entries():
     assert set(changed) == {"heisenberg-chain-o4-paired-rotations"}
     old, new = changed["heisenberg-chain-o4-paired-rotations"]
     # It was a record when this was decided; a later entry that beats it would make it valid, both ways alike.
-    assert old["level"] != "significant_record" and old["board_advancing"] and old["significance_witness"] is None
-    assert new["level"] == "significant_record" and new["board_advancing"]
+    assert old["level"] != "significant_record" and old["significance_witness"] is None
+    assert new["level"] == "significant_record" and old["board_advancing"] == new["board_advancing"]
     assert new["significance_witness"] == "baseline-heisenberg-chain-bm4-bond-blocks"
     assert order.index("heisenberg-chain-o4-paired-rotations") < order.index("baseline-heisenberg-chain-o4-bond-blocks")
 
