@@ -42,7 +42,7 @@
     "verify/blas_threads.py": "ef9b8c3fc1fe205aaafc6a63d82bf1bc046b6bde73132628abd6ca48a87784f9",
     "verify/blobs.py": "0fc08678cb2b375b4872e3fe388e0bef83eccfa41f37a887f9ca2b731481f831",
     "verify/block_encoding.py": "55776c382c6518311138105188e725cf7d89705fa2a9536729abf7dee0f8cdfe",
-    "verify/certified.py": "22ae092bbbe6981dc924f950b62118888d3dea852aa2609f4c9a0c4d1a660124",
+    "verify/certified.py": "58902ec24a685512d9eeb324e183fe3324ac36c186b3a63b2b9b459efac04156",
     "verify/check_added_blobs.py": "c73944f328e4621380e652f1dad7592fdb8074b59acb88d7867c2d96ea3014ad",
     "verify/check_authorship.py": "cffc1c71c8f8abc72c09b790b47c7fa2b2550dc86fe5c0ce81d1ae56f3af3239",
     "verify/check_pr_duplicates.py": "7dd2a352dcba83fc29c47b1419b82477c2e2d0e7f127493d627f6fc20ca23862",
