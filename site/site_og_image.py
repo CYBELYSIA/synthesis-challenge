@@ -75,7 +75,8 @@ _GLYPHS = {
 }
 
 
-# The Unitary Foundation wordmark, from src/assets/svg/logo.svg of github.com/unitaryfoundation/unitary.foundation
+# The Unitary Foundation wordmark, as drawn by src/assets/svg/logo.svg in the source of the foundation's website,
+# unitary.foundation
 # (viewBox 295 x 69): a yellow block, then the black letters. Absolute M, H, V, L and Z commands only.
 _UF_LOGO_SIZE = (295.0, 69.0)
 _UF_LOGO_PATHS = (
