@@ -1562,6 +1562,68 @@ def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
     return "".join(parts)
 
 
+STEP_CLIFF_NOTES = {
+    "molecular-evolution.beh2-10q-uncontrolled-t0.65-eps1e-3": (
+        "one-step floor dominates the frontier",
+        "2026-12-26-beh2-10q-pilot",
+    ),
+    "molecular-evolution.lih-8q-controlled-t0.63-eps1e-3": (
+        "one-step floor on controlled LiH",
+        "2026-12-24-baseline-headroom",
+    ),
+    "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3": (
+        "one whole step is about 1/6 to 1/7 of total T-count",
+        "2026-12-25-family-fitted-splitting-pilot",
+    ),
+}
+
+
+def step_context(tb, ents, rel=""):
+    """Step counts and formula-bound context for frontier formula entries (and known cliff tasks)."""
+    tid = tb["task"]["id"]
+    rows = []
+    for sid in tb["frontier"]:
+        e = ents.get(sid)
+        if not e:
+            continue
+        r = e.get("receipt") or {}
+        err = r.get("error") or {}
+        res = r.get("resources") or {}
+        steps = err.get("steps")
+        if not isinstance(steps, int) or steps <= 0:
+            steps = res.get("steps")
+        if isinstance(steps, int) and steps > 0:
+            details = []
+            t_count = res.get("t_count")
+            if isinstance(t_count, int):
+                details.append(f"{t_count / steps:,.0f} T/step")
+            fb, eps = err.get("formula_bound"), err.get("epsilon_target")
+            if _real(fb) and _real(eps) and eps > 0:
+                details.append(f"formula bound {fb / eps:.2f}&epsilon;")
+            suffix = f" ({', '.join(details)})" if details else ""
+            rows.append(
+                f"<li><a href='{rel}entries/{esc(sid)}.html'>{esc(sid)}</a>: "
+                f"<b>{steps}</b> step{'s' if steps != 1 else ''}{suffix}</li>"
+            )
+    cliff = STEP_CLIFF_NOTES.get(tid)
+    if not rows and not cliff:
+        return ""
+    parts = ["<h2 id=steps>Step counts &amp; rounding sensitivity</h2>"]
+    if cliff:
+        reason, slug = cliff
+        parts.append(
+            f"<p class=note><b>Step-count cliff:</b> {esc(reason)}. "
+            f"See <a href='{fieldnote_href(slug, rel)}'>fieldnotes/{esc(slug)}.md</a>.</p>"
+        )
+    if rows:
+        parts.append("<ul>" + "".join(rows) + "</ul>")
+    parts.append(
+        "<p class=small>See <a href='%s/research/STEP_SENSITIVITY.md'>research/STEP_SENSITIVITY.md</a> " % REPO
+        + "for the certified formula bound at <code>steps &minus; 1</code> across tasks.</p>"
+    )
+    return "\n".join(parts)
+
+
 def task_page(board, tid):
     tb = board["tasks"][tid]
     task = tb["task"]
@@ -1615,6 +1677,7 @@ def task_page(board, tid):
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
     P.append(cap_headroom_html(tb))
+    P.append(step_context(tb, ents, rel))
     P.append(progress(board, tb, axes))
     vocab = suite.get("method_tags") or {}
     present_tags = sorted({t for e in all_entries for t in _entry_tags(e) if t in vocab})
