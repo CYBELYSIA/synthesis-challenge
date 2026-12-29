@@ -380,8 +380,23 @@ def _shell(title, path, lead, status, rel, description=None, sub=""):
             page_hero(esc(title), lead, rel, esc(sub), path="index.html" if path == "" else path)]
 
 
+ROW_CAP_SCRIPT = (
+    "<script>(function(){var CAP=20;document.querySelectorAll('table.board:not([data-filterable])')"
+    ".forEach(function(tbl){var rows=tbl.querySelectorAll('tbody tr');if(rows.length<=CAP)return;"
+    "for(var i=CAP;i<rows.length;i++)rows[i].classList.add('capped');"
+    "var btn=document.createElement('button');btn.type='button';btn.className='showmore';"
+    "btn.textContent='Show all '+rows.length+' rows';"
+    "btn.setAttribute('aria-expanded','false');"
+    "btn.addEventListener('click',function(){var exp=btn.getAttribute('aria-expanded')==='true';"
+    "for(var i=CAP;i<rows.length;i++)rows[i].classList.toggle('capped',exp);"
+    "btn.setAttribute('aria-expanded',String(!exp));"
+    "btn.textContent=exp?'Show all '+rows.length+' rows':'Show fewer rows';});"
+    "tbl.parentNode.insertBefore(btn,tbl.nextSibling);});})();</script>"
+)
+
+
 def _close(rel=""):
-    return "</main>" + page_footer(rel) + "</body></html>"
+    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + "</body></html>"
 
 
 def family_row_figures(receipt):
