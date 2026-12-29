@@ -20,7 +20,7 @@ The entry is `instance_specific`: the shift, integer weights, representatives, r
 
 - Restricting the 512-weight fit to the largest 16, 17, 18 and 19 orbits gave spectral errors of 0.01896, 0.01432, 0.01467 and 0.01206 Ha, respectively, all above 0.01 Ha. A fit with weights summing to 256 ended at 0.01708 Ha.
 - The first complete circuit used 55 forward ANDs (440 T); its parallel version had T-depth 24 and 102 qubits. A later 45-AND parallel circuit had T-depth 26 and 80 qubits.
-- During the final construction, verified versions with 47 and 45 forward ANDs had T-depths 26 and 22, respectively. Reusing an auxiliary qubit in a 44-AND version saved one qubit (70), but raised T-depth to 24, so the 71-qubit version was kept.
+- During the final construction, verified versions with 47 and 45 forward ANDs had T-depths 26 and 22, respectively. The submitted version has 44 forward ANDs, 71 qubits and T-depth 22. Reusing an auxiliary qubit in it saved one qubit (70) but raised T-depth to 24, so the 44-AND, 71-qubit version was kept.
 - The selection search found no affine rank of 5 or less for the fixed orbit pairs and restricted representative sets described above. Affine rank 6 is therefore minimal only for those edges and sets; there is no proof of a global minimum.
 
 ## Tools and compute
