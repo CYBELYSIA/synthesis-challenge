@@ -1467,6 +1467,8 @@ def cmd_preflight(args):
                                 "--base", base, "--out-dir", out]).returncode
     for w in missing_notes(ROOT, base):
         print(f"warning: {w}")
+    for w in missing_recipes(ROOT, base):
+        print(f"warning: {w}")
     return code
 
 
@@ -1490,6 +1492,35 @@ def missing_notes(root, base):
         if isinstance(env, dict) and env.get("baseline") is True:
             continue
         out.append(missing_note_warning(sid))
+    return out
+
+
+def missing_recipes(root, base):
+    """A warning for each non-baseline entry added against `base` lacking both a recipe and a public source repo.
+
+    A warning, never a failure: recipes/ and source_repository are optional, but improve frontier auditability.
+    """
+    import check_authorship
+    found = check_authorship.added_submissions(base, root=str(root))
+    if found is None:
+        return []
+    out = []
+    for rel in found[0]:
+        sid = rel.split("/", 1)[1]
+        if _git_out(root, "cat-file", "-e", f"HEAD:recipes/{sid}.py") is not None:
+            continue
+        try:
+            env = json.loads((pathlib.Path(root) / rel / verify.ENVELOPE_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            env = {}
+        if not isinstance(env, dict) or env.get("baseline") is True:
+            continue
+        prov = env.get("provenance") if isinstance(env.get("provenance"), dict) else {}
+        repo = (prov.get("source_repository") or "").strip()
+        if repo and repo.lower() != "unpublished":
+            continue
+        out.append(f"{sid} has no recipes/{sid}.py and source_repository is unpublished; "
+                   "consider adding a recipe or pinned public source so the frontier stays reproducible.")
     return out
 
 
