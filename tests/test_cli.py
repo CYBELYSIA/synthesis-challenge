@@ -67,7 +67,8 @@ def test_training_regime_is_required_by_new_and_warned_about_by_verify(sandbox, 
     assert [w for w in json.loads(out)["warnings"] if "training_regime" in w] and "warning" not in out.split("{")[0]
     # An entry that fails has a bigger problem, so only its reason is reported.
     real = verify.verify_submission_dir
-    monkeypatch.setattr(verify, "verify_submission_dir", lambda d: {**real(d), "passed": False, "reason": "no"})
+    monkeypatch.setattr(verify, "verify_submission_dir",
+                        lambda d, **kw: {**real(d, **kw), "passed": False, "reason": "no"})
     assert synth.main(["verify", "no-regime", "--json"]) == 1
     out, err = capsys.readouterr()
     assert json.loads(out)["warnings"] == [] and "training_regime" not in err

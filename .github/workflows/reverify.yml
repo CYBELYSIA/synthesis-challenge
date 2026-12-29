@@ -38,10 +38,11 @@ jobs:
           key: blobs-${{ hashFiles('suite/blobs.json') }}
           restore-keys: blobs-
       - run: uv sync --frozen --no-dev
-      # Every file pinned in suite/blobs.json, downloaded afresh from the data release (not from the cache) and
-      # checked against its size and SHA-256, so a deleted or replaced asset fails here loudly.
+      # Every file pinned in suite/blobs.json and every contributor "blob": true entry under submissions/, downloaded
+      # afresh from this repository's release (not from the cache) and checked against its size and SHA-256, so a
+      # deleted or replaced asset fails here loudly.
       - name: re-fetch every pinned blob
-        run: uv run --frozen --no-dev python verify/blobs.py check
+        run: uv run --frozen --no-dev python verify/blobs.py check --submissions submissions
       # One worker per core of the runner, each with one BLAS thread, as the board builds.
       - name: verify every submission
         run: |
