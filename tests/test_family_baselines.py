@@ -104,6 +104,7 @@ def test_every_family_has_a_baseline_and_every_one_is_listed():
     assert {d.name for d in COMMITTED} <= set(SUITE["baselines"])
 
 
+@pytest.mark.slow_baseline
 @pytest.mark.parametrize("d", COMMITTED, ids=lambda d: d.name)
 def test_a_committed_family_baseline_verifies_with_headroom(d):
     env = json.loads((d / verify.ENVELOPE_FILE).read_text())

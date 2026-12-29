@@ -3,35 +3,31 @@
 #   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
 #   adapted: the board, detail, lazy-loading and record-chart scripts, external share/model icons and styles that only
 #     that board's pages used dropped; SYNTH_CSS appended for the skip link, challenges footer, draft banner, level
-#     chips, task facts and charts
+#     chips, task facts and charts; MARK replaced with a circuit wire and T-gate box; duplicate table.board rules merged
 """Static assets of the site: the palette, the inline SVG marks and icons, and the shared CSS."""
 
 # Palette (single source of truth; the CSS :root and the inline SVGs all draw
 # from these). Adopts the Unitary Foundation brand: deep purple as the readable
 # primary accent, signature bright yellow as the highlight (records, hero glow,
-# logo node), near-black surfaces. Green is kept as the functional tier
+# logo T gate), near-black surfaces. Green is kept as the functional tier
 # signal (certified exact) for chart and badge legibility.
 ACCENT = "#36006c"  # UF deep purple (links, accents, stars) — reads on white
-HILITE = "#ffff00"  # UF signature yellow (highlight node, hero glow, records)
+HILITE = "#ffff00"  # UF signature yellow (highlight node, hero glow, borders, chart highlights)
+HILITE_SOFT = "#fff59d"  # softer yellow tint for filled bars and chips on white pages
 EXACT = "#047857"  # certified-exact green, on light backgrounds: 5.0:1 on the badge tint, past the 4.5:1 of WCAG AA
 GREEN_BRIGHT = HILITE  # marks on the dark surface (logo highlight) — now yellow
 DARK = "#111111"  # near-black surface: hero background + logo/UI tiles
 
-# Logo mark: a six-node cyclic graph (the node-and-edge structure associated
-# with qLDPC / Tanner graphs) on a dark tile, one node highlighted. Used for
-# the favicon, hero, and footer. All attributes quoted so it is valid as a
-# standalone SVG file (parsed as XML) and inline in HTML.
+# Logo mark: a horizontal circuit wire passing through a highlighted T-gate box
+# on a dark tile. Used for the favicon, compact header, and footer. The T is a
+# geometric path so it renders identically everywhere without font metrics.
+# All attributes quoted so it is valid as standalone SVG (XML) and inline HTML.
 MARK = f"""\
 <rect x="1" y="1" width="62" height="62" rx="14" fill="{DARK}" \
 stroke="rgba(255,255,255,0.16)" stroke-width="1.5"/>
-<g stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.9">
-<line x1="32" y1="14" x2="16" y2="23"/><line x1="16" y1="23" x2="16" y2="41"/>
-<line x1="16" y1="41" x2="32" y2="50"/><line x1="32" y1="50" x2="48" y2="41"/>
-<line x1="48" y1="41" x2="48" y2="23"/><line x1="48" y1="23" x2="32" y2="14"/></g>
-<g fill="#ffffff"><circle cx="16" cy="23" r="5"/><circle cx="16" cy="41" r="5"/>
-<circle cx="32" cy="50" r="5"/><circle cx="48" cy="41" r="5"/>
-<circle cx="48" cy="23" r="5"/></g>
-<circle cx="32" cy="14" r="5.5" fill="{GREEN_BRIGHT}"/>"""
+<line x1="10" y1="32" x2="54" y2="32" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.9"/>
+<rect x="18" y="18" width="28" height="28" rx="6" fill="{GREEN_BRIGHT}"/>
+<path d="M24 25H40M32 25V40" fill="none" stroke="{DARK}" stroke-width="4.5" stroke-linecap="round"/>"""
 
 FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' + MARK + "</svg>"
 
@@ -154,10 +150,12 @@ text-decoration:none;cursor:pointer;transition:background .15s}}
 .lbcta:hover{{background:#5b21b6}}
 .herocta{{padding:9px 16px;font-size:14px;
 box-shadow:0 4px 14px rgba(0,0,0,.35)}}
-table.board{{border-collapse:collapse;width:100%;table-layout:fixed;
+table.board{{border-collapse:collapse;width:100%;table-layout:auto;
 font-size:14px;margin:12px 0}}
-.board th,.board td{{padding:.55rem .9rem;text-align:left;white-space:nowrap;
+.board th,.board td{{padding:6px 8px;text-align:left;white-space:normal;
 border-bottom:1px solid var(--ln)}}
+.board td:first-child{{overflow-wrap:anywhere;min-width:14ch}}
+.board td{{overflow:visible}}
 /* Not uppercase: that would turn the epsilon of a header into a capital, which reads as an E. */
 .board th{{font-size:13px;color:var(--mut);border-bottom:2px solid var(--ln)}}
 /* Header stays visible while the rows scroll inside the bounded board box; it
@@ -165,10 +163,11 @@ border-bottom:1px solid var(--ln)}}
    border, which a collapsed table drops from a sticky cell. */
 .board thead th{{position:sticky;top:0;z-index:3;
 background:var(--bg);box-shadow:0 2px 0 var(--ln)}}
-.board td.num,.board th.num{{text-align:center;
+.board td.num,.board th.num{{text-align:right;
 font-variant-numeric:tabular-nums}}
 .etal{{color:var(--mut)}}
 .board td.unranked,.board th.unranked{{color:var(--mut);font-style:italic}}
+.board tbody tr:nth-child(even){{background:rgba(15,23,42,.025)}}
 .board tbody tr:hover{{background:#f6f3fb}}
 @media(max-width:1000px){{table.board{{table-layout:auto;min-width:820px}}}}
 /* Narrow screens: rather than drop columns (and hide g, a headline metric)
@@ -331,19 +330,14 @@ a.anchor:hover{{color:{ACCENT}}}
 header.hero .heroid{{font-size:13px;margin:4px 0 10px;overflow-wrap:anywhere}}
 .taskid code,.heroid code{{background:none;padding:0}}
 .heroid code{{color:#c4c4cc}}
-.draftbar{{background:{HILITE};color:{DARK};font-size:14px;padding:8px 0}}
+.draftbar{{background:{HILITE_SOFT};color:{DARK};font-size:14px;padding:8px 0}}
 .lvl{{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;
  border:1px solid var(--line,#ddd);white-space:nowrap}}
-.lvl.significant_record{{background:{HILITE};color:{DARK};border-color:{DARK}}}
+.lvl.significant_record{{background:{HILITE_SOFT};color:{DARK};border-color:{DARK}}}
 .lvl.record{{background:{ACCENT};color:#fff;border-color:{ACCENT}}}
 .lvl.valid{{background:transparent}}
 .lvl.baseline{{background:#eee;color:#333}}
 .adv{{font-size:12px;color:{ACCENT};font-weight:700}}
-table.board{{width:100%;border-collapse:collapse;font-size:14px;table-layout:auto}}
-table.board td:first-child{{overflow-wrap:anywhere;min-width:14ch}}
-table.board td{{overflow:visible;white-space:normal}}
-table.board th,table.board td{{padding:6px 8px;border-bottom:1px solid #e5e5e5;text-align:left}}
-table.board td.num,table.board th.num{{text-align:right;font-variant-numeric:tabular-nums}}
 dl.facts{{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;font-size:14px}}
 dl.facts dt{{font-weight:700}}
 dl.facts .hint{{color:#666;margin-left:8px}}
@@ -490,4 +484,15 @@ dl.facts dd{{min-width:0;margin-left:0}}
 .mdtable code{{overflow-wrap:normal}}
 .mdtable .r{{text-align:right;font-variant-numeric:tabular-nums}}
 .mdtable .c{{text-align:center}}
+/* Collapsible row cap for long board tables (issue #514). */
+table.board tr.capped{{display:none}}
+.showmore{{display:inline-block;margin:6px 0 12px;padding:5px 12px;border-radius:8px;
+ border:1px solid var(--ln);background:var(--soft);color:var(--ac);font-size:13px;
+ font-weight:600;cursor:pointer}}
+.showmore:hover{{border-color:var(--ac)}}
+/* Stacked labelled metrics inside family entries table cells (issue #513). */
+.mstack{{display:inline-flex;flex-direction:column;gap:1px;min-width:10ch}}
+.mrow{{display:flex;justify-content:space-between;gap:8px;align-items:baseline}}
+.mlbl{{font-family:'Space Mono',ui-monospace,monospace;font-size:11px;color:var(--mut);font-weight:400}}
+.mval{{font-variant-numeric:tabular-nums;text-align:right}}
 """
