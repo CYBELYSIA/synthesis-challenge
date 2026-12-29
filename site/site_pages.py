@@ -20,8 +20,8 @@ from datetime import datetime
 
 from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, progress_table as progress_sr_table, \
     scatter_svg, scatter_table, size_chart_svg, size_chart_table
-from site_data import BADGE_INFO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, layout, \
-    leading_sizes, source_status, verify
+from site_data import BADGE_INFO, HEADROOM_RATIO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, \
+    layout, leading_sizes, source_status, verify
 from site_block import axis_name
 import site_render
 from site_ledger import changes, figure_lines, ledger_records
@@ -449,7 +449,12 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
     ratio = ""
     target = error and (error.get("epsilon_target") or error.get("delta_target"))
     if error and error.get("achieved_error") is not None and target:
-        ratio = f"{error['achieved_error'] / target:.3f}"
+        val = error["achieved_error"] / target
+        pct = max(0.0, min(100.0, val * 100.0))
+        warn = " warn" if val > HEADROOM_RATIO else ""
+        ratio = (f"<span class=headroom><span class=hbar aria-hidden=true>"
+                 f"<span class='hfill{warn}' style='width:{pct:.1f}%'></span></span>"
+                 f"<span class=hval>{val:.3f}</span></span>")
     if r.get("track_id") == "block-encoding" and tuple(axes) != frontier.BLOCK_AXES:
         res = {}  # its figures are on other axes, shown on its task's page
     badges = badge_chips(e)
