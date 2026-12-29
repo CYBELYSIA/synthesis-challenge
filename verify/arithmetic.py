@@ -59,13 +59,16 @@ def _parse_qubits_spec(label, line):
     return qs
 
 
+def _fmt(qs):
+    """A register as the canonical text writes it: lo..hi for consecutive qubits, else the indices one space apart."""
+    qs = [int(q) for q in qs]
+    if qs == list(range(qs[0], qs[-1] + 1)):
+        return f"{qs[0]}..{qs[-1]}"
+    return " ".join(str(q) for q in qs)
+
+
 def format_circuit(task_id, n_qubits, inp, out, ops):
     """Serialize an arithmetic circuit into canonical synthesis-arithmetic 1 text."""
-    def _fmt(qs):
-        if qs == list(range(qs[0], qs[-1] + 1)):
-            return f"{qs[0]}..{qs[-1]}"
-        return " ".join(str(q) for q in qs)
-
     lines = [
         MAGIC,
         f"task {task_id}",
@@ -80,8 +83,16 @@ def format_circuit(task_id, n_qubits, inp, out, ops):
 
 
 def parse(text):
-    """Parse and structurally validate a synthesis-arithmetic 1 circuit string."""
-    lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")
+    """Parse and structurally validate a synthesis-arithmetic 1 circuit string.
+
+    Only the canonical spelling is accepted (`format_circuit`'s): every index in
+    the form 0|[1-9][0-9]*, single spaces, a register as lo..hi when its qubits
+    are consecutive, and one newline ending every line. So one circuit has one
+    file, and the duplicate check, which compares files, sees a re-spelled copy.
+    """
+    if not text.endswith("\n"):
+        raise Refused("the file must end with a newline")
+    lines = text[:-1].split("\n")
     if len(lines) < 6:
         raise Refused("arithmetic entry needs at least 6 lines (header + ops)")
     if lines[0] != MAGIC:
@@ -99,6 +110,9 @@ def parse(text):
         raise Refused("input and output registers overlap")
     if any(q < 0 or q >= n_qubits for q in inp + out):
         raise Refused("input or output qubit out of range")
+    for label, qs, line in (("input", inp, lines[3]), ("output", out, lines[4])):
+        if line != f"{label} {_fmt(qs)}":
+            raise Refused(f"{label}: write it as {label} {_fmt(qs)!r}, the canonical form")
     if lines[5] != "ops":
         raise Refused("line 6: expected 'ops'")
     ops = []

@@ -534,12 +534,16 @@ def targets(entries, points, max_ancillas, bar, *, cells=None):
     bar = frontier.exact_bar(bar)
     out = {}
     cells = frontier.cell_frontiers(entries, max_ancillas) if cells is None else cells
+    arith = any(frontier.axes_of(p) == frontier.ARITHMETIC_AXES for p in points)
     for k, cell in cells.items():
         boxes = []
         for p in points:
             t, d, anc = frontier.vector(p)
             count, depth, _ = frontier.axes_of(p)
             if anc > k:
+                continue
+            if arith:
+                boxes += _arith_boxes(p, points, cell, bar)
                 continue
             for axis, max_t, max_d in ((count, (1 - bar) * Fraction(t), (1 + bar) * d),
                                        (depth, (1 + bar) * Fraction(t), (1 - bar) * d)):
@@ -549,6 +553,29 @@ def targets(entries, points, max_ancillas, bar, *, cells=None):
                               "sure": not any(frontier.weakly_dominates(frontier.vector(e), corner) for e in cell)})
         out[k] = {"advance": [{"submission_id": e["submission_id"], **_figures(e)} for e in cell], "significant": boxes}
     return out
+
+
+def _arith_boxes(p, points, cell, bar):
+    """The eps-dominance boxes against one point of the arithmetic track (verify/frontier.py,
+    significance_verdict): at or under `p` on all three axes, and at or under (1 - bar) x p on one of them.
+
+    `sure` says every circuit in the box is significant and moves the frontier: no significance point lies within
+    the bar of the box's corner on all three axes (if none does at the corner, none does anywhere in the box), and
+    no entry of the cell matches or beats the corner.
+    """
+    v = frontier.vector(p)
+    names = frontier.axes_of(p)
+    boxes = []
+    for i, axis in enumerate(names):
+        corner = tuple(int((1 - bar) * x) if j == i else x for j, x in enumerate(v))
+        if corner[i] >= v[i]:
+            continue  # a figure too small to be cut by the bar
+        near = any(all(Fraction(q) <= (1 + bar) * c for q, c in zip(frontier.vector(o), corner)) for o in points)
+        boxes.append({"axis": axis, **{f"max_{a}": c for a, c in zip(names, corner)},
+                      "witness": p["submission_id"],
+                      "sure": not near and not any(frontier.weakly_dominates(frontier.vector(e), corner)
+                                                   for e in cell)})
+    return boxes
 
 
 def cmd_targets(args):
@@ -588,8 +615,14 @@ def cmd_targets(args):
             for e in cell["advance"]:
                 print(f"      {letter}={_num(e[count]):>7}  D={e[depth]:>7,}  {e['submission_id']}")
             if cell["significant"]:
-                print("    for a significant record, reach both limits of any line:")
+                print("    for a significant record, reach "
+                      + ("all three limits" if count == "and_count" else "both limits") + " of any line:")
             for b in cell["significant"]:
+                if count == "and_count":  # eps-dominance: all three limits, and no point within the bar
+                    print(f"      {letter}<={_num(b['max_and_count']):>6}  D<={b['max_and_depth']:>6,}  "
+                          f"anc<={b['max_ancillas']:>5,}  against {b['witness']}"
+                          + ("" if b["sure"] else "  (and move the frontier, with no entry within the bar)"))
+                    continue
                 print(f"      {letter}<={_num(b[f'max_{count}']):>6}  D<={b[f'max_{depth}']:>6,}  against {b['witness']}"
                       + ("" if b["sure"] else "  (and move the frontier)"))
     return 0
@@ -1189,6 +1222,20 @@ def _block_formula(certified, data):
     return certified.Formula(int(data["steps"]), int(data["order"]), factors, blocks, placements)
 
 
+def _arithmetic_text(task, path):
+    """The canonical circuit file of an arithmetic entry from a JSON file {"qubits": n, "input": [...], "output":
+    [...], "ops": [["AND", a, b, t], ...]} (verify/arithmetic.py, `format_circuit`)."""
+    try:
+        data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+        ops = [tuple(op) for op in data["ops"]]
+        text = verify.arithmetic.format_circuit(task["id"], int(data["qubits"]), list(data["input"]),
+                                                list(data["output"]), ops)
+        verify.arithmetic.parse(text)
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        sys.exit(f"--arithmetic {path}: {exc}")
+    return text
+
+
 def cmd_new(args):
     import check_added_blobs
     import check_authorship
@@ -1220,7 +1267,11 @@ def cmd_new(args):
         if (task.get("check") == "bound") != bool(args.formula):
             sys.exit(f"{args.task_id} is " + ("checked by a bound: give its formula with --formula"
                                               if not args.formula else "not checked by a bound: give a circuit"))
+        if _is_arith(task) != bool(args.arithmetic):
+            sys.exit(f"{args.task_id} is " + ("an arithmetic task: give its circuit with --arithmetic"
+                                              if not args.arithmetic else "not an arithmetic task"))
         text = (pathlib.Path(args.block_encoding).read_text(encoding="ascii") if args.block_encoding else
+                _arithmetic_text(task, args.arithmetic) if args.arithmetic else
                 _formula_text(task, args.formula) if args.formula else
                 _circuit_text(task, *_load_gates(args.qasm or args.gates, qasm=bool(args.qasm))))
         texts = {verify.CIRCUIT_FILE: text}
@@ -1753,6 +1804,9 @@ def main(argv=None):
     src.add_argument("--block-encoding", metavar="FILE",
                      help="for a block-encoding task: the entry as written, a gate list ('synthesis-block-encoding 1') "
                           "or a recipe ('synthesis-block-encoding-recipe 1'), see SUBMIT.md")
+    src.add_argument("--arithmetic", metavar="FILE",
+                     help="for an arithmetic task: JSON with \"qubits\", \"input\" and \"output\" (qubit lists) and "
+                          "\"ops\", a list such as [\"AND\", 0, 1, 20] over X, CNOT, AND and AND_UNC (SUBMIT.md)")
     src.add_argument("--member", action="append", metavar="LABEL=PATH",
                      help="for a family: the circuit of one member, as OpenQASM if the path ends in .qasm and as a "
                           "JSON gate list otherwise; repeat for every member")

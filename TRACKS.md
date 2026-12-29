@@ -116,7 +116,7 @@ A third track, `block-encoding`, ranks block encodings rather than evolutions: Î
 
 ## The arithmetic track
 
-A fourth track, `arithmetic`, ranks reversible circuits over `{X, CNOT, AND, AND_UNC}` checked exhaustively on every input by `verify/arithmetic.py`. Tasks are ranked by AND-count, AND-depth and ancillas under the `eps_dominance` significance rule (`verify/frontier.py`). Large cryptanalytic oracles (full Shor RSA/ECC modular exponentiation, AES, SHA) are out of scope.
+A fourth track, `arithmetic`, ranks reversible circuits over `{X, CNOT, AND, AND_UNC}` checked exhaustively on every input by `verify/arithmetic.py`. Tasks are ranked by AND-count, AND-depth and ancillas under the `eps_dominance` significance rule (`verify/frontier.py`). Small modular kernels are in scope: `arithmetic.mod-mul-12b` is the multiplication by a constant mod N that Shor's modular exponentiation repeats, at a width the verifier checks on every input. Circuits at cryptographic size (RSA- or ECC-size modular exponentiation, AES, SHA) are out of scope: no exhaustive check reaches them. Entries are written as `SUBMIT.md` describes ("Entries for an arithmetic task"); the baselines are rebuilt by `baselines/arith_baselines.py`.
 
 | Task | Role | Input â†’ Output | Tolerance | Caps | Description |
 | --- | --- | ---: | ---: | --- | --- |

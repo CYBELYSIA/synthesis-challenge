@@ -40,6 +40,28 @@ class TestArithmeticParser:
         with pytest.raises(arithmetic.Refused, match="canonical non-negative integer"):
             arithmetic.parse(text)
 
+    BASE = "synthesis-arithmetic 1\ntask arithmetic.mod-mul-12b\nqubits 40\ninput 0..1\noutput 2..3\nops\nCNOT 36 3\n"
+
+    @pytest.mark.parametrize("old,new", [
+        ("CNOT 36 3", "CNOT 036 3"), ("CNOT 36 3", "CNOT +36 3"), ("CNOT 36 3", "CNOT 3_6 3"),
+        ("CNOT 36 3", "CNOT  36 3"), ("CNOT 36 3", "CNOT 36 3 "), ("CNOT 36 3", "CNOT\t36 3"),
+        ("CNOT 36 3", "CNOT 36 \u0663"), ("input 0..1", "input 0 1"), ("input 0..1", "input  0..1"),
+        ("input 0..1", "input 0..1 "), ("output 2..3", "output 2 3"), ("qubits 40", "qubits 040"),
+        ("ops\nCNOT 36 3\n", "ops\nCNOT 36 3"),
+    ])
+    def test_one_spelling_per_circuit(self, old, new):
+        """A re-spelled copy of a circuit is refused, so it cannot reach the board under a new fingerprint."""
+        assert arithmetic.parse(self.BASE)["ops"] == [("CNOT", 36, 3)]
+        bad = self.BASE.replace(old, new)
+        assert bad != self.BASE
+        with pytest.raises(arithmetic.Refused):
+            arithmetic.parse(bad)
+
+    def test_canonical_register_lists_are_accepted(self):
+        text = "synthesis-arithmetic 1\ntask arithmetic.mod-mul-12b\nqubits 6\ninput 0 2\noutput 3..4\nops\n"
+        assert arithmetic.parse(text)["input"] == [0, 2]
+        assert arithmetic.format_circuit("arithmetic.mod-mul-12b", 6, [0, 2], [3, 4], []) == text
+
     def test_verify_parse_circuit_text_dispatch(self):
         ops = [("CNOT", 0, 2)]
         raw = arithmetic.format_circuit("arithmetic.mod-mul-12b", 3, [0, 1], [2], ops).encode("ascii")
