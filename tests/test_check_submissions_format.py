@@ -12,6 +12,7 @@ import subprocess
 import pytest
 
 import check_submissions_format as csf
+import layout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -73,6 +74,9 @@ def test_every_baseline_is_canonical():
     for p in paths:
         assert csf.check_file(p) is None, p
         circuits = glob.glob(os.path.join(os.path.dirname(p), "circuit*.txt"))  # a family entry has one per member
+        if layout.blob_artifact(open(p, "rb").read()) is not None:  # its artifact is given by hash: no circuit file
+            assert not circuits, p
+            continue
         assert circuits and all(csf.check_file(c) is None for c in circuits), p
 
 

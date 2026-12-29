@@ -67,7 +67,8 @@ def test_training_regime_is_required_by_new_and_warned_about_by_verify(sandbox, 
     assert [w for w in json.loads(out)["warnings"] if "training_regime" in w] and "warning" not in out.split("{")[0]
     # An entry that fails has a bigger problem, so only its reason is reported.
     real = verify.verify_submission_dir
-    monkeypatch.setattr(verify, "verify_submission_dir", lambda d: {**real(d), "passed": False, "reason": "no"})
+    monkeypatch.setattr(verify, "verify_submission_dir",
+                        lambda d, **kw: {**real(d, **kw), "passed": False, "reason": "no"})
     assert synth.main(["verify", "no-regime", "--json"]) == 1
     out, err = capsys.readouterr()
     assert json.loads(out)["warnings"] == [] and "training_regime" not in err
@@ -410,6 +411,8 @@ def test_pre_commit_grammar_agrees_with_the_verifier_on_baselines_and_mutations(
     import check_pre_commit
     # One circuit of each family baseline is enough: its members differ in their gates, not their grammar.
     for sid in verify.load_suite()["baselines"]:
+        if verify.layout.blob_artifact((ROOT / "submissions" / sid / "submission.json").read_bytes()) is not None:
+            continue  # its artifact is given by hash and never committed (FeMoco)
         path = min((ROOT / "submissions" / sid).glob("circuit*.txt"))
         raw = path.read_bytes()
         assert check_pre_commit.check_circuit_bytes(raw) is None, sid
@@ -780,7 +783,15 @@ def test_targets_command(capsys):
     assert [t["task_id"] for t in data["tasks"]] == [t["id"] for t in verify.load_suite()["tasks"]]
     for t in data["tasks"]:
         assert all(cell["advance"] for cell in t["cells"].values())
+        if t["task_id"].startswith("block-encoding."):
+            # Its budget is logical qubits, with a cell at each count an entry uses, the fewest first.
+            assert all(int(k) > 0 for k in t["cells"]) and list(t["cells"]) == sorted(t["cells"], key=int)
+            assert all(bool(cell["significant"]) == (t["role"] == "scored") for cell in t["cells"].values())
+            continue
         assert bool(t["cells"]["0"]["significant"]) == (t["role"] == "scored")
+    h4 = next(t for t in data["tasks"] if t["task_id"] == "block-encoding.h4-chain-sto3g-8q-delta1e-2")
+    box = h4["cells"][min(h4["cells"], key=int)]["significant"][0]
+    assert box["axis"] == "alpha_x_t" and isinstance(box["max_alpha_x_t"], float)
     assert synth.main(["targets", SMOKE]) == 0
     assert "to move the frontier" in capsys.readouterr().out
 

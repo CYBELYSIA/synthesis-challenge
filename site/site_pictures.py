@@ -67,6 +67,14 @@ class Lattice:
     sites: tuple  # ((column, row), ...) of site 0, 1, ...
 
 
+@dataclasses.dataclass(frozen=True)
+class BosonicChain:
+    """An open chain of bosonic field sites, each encoded on `qubits_per_site` qubits."""
+
+    sites: int
+    qubits_per_site: int
+
+
 PICTURES = {
     "h2_sto3g_jw": Molecule(name="the hydrogen molecule", active=("lower", "upper"), electrons=2,
                             geometry=(("H", (0.0, 0.0, 0.0)), ("H", (0.0, 0.0, 0.7414)))),
@@ -81,6 +89,7 @@ PICTURES = {
         active=("2\u03c3_g", "1\u03c3_u", "3\u03c3_g", "1\u03c0_x", "1\u03c0_y")),
     "hubbard_2x2_jw": Lattice(name="a ring", sites=((0, 0), (1, 0), (1, 1), (0, 1))),
     "hubbard_1x4_jw": Lattice(name="a row", sites=((0, 0), (1, 0), (2, 0), (3, 0))),
+    "phi4_2x4": BosonicChain(sites=2, qubits_per_site=4),
 }
 
 
@@ -100,6 +109,7 @@ class Graph:
 GRAPHS = (
     ("heisenberg_ring", Graph(name="a ring", layout="ring")),
     ("driven_heisenberg", Graph(name="a row", layout="row")),
+    ("heisenberg_grid_10x10", Graph(name="a 10 \u00d7 10 grid", layout="grid", shape=(10, 10))),
     ("heisenberg_grid", Graph(name="a 6 \u00d7 6 grid", layout="grid", shape=(6, 6))),
     ("heisenberg", Graph(name="a row", layout="row")),
     ("ising_mixed_chain", Graph(name="a row", layout="row")),
@@ -203,7 +213,7 @@ def hubbard_strengths(task):
 
 
 def spec(task):
-    """What draws the task's model: a Molecule, a Lattice or a Graph, or None for a model with no picture."""
+    """What draws the task's model: a Molecule, a Lattice, a BosonicChain or a Graph, or None for a model with no picture."""
     model = task.get("model", "")
     if model in PICTURES:
         return PICTURES[model]
@@ -831,7 +841,110 @@ def _graph_panels(task, graph, small=False):
     return drawing, caption
 
 
+def _bosonic_panels(task, chain, small=False):
+    sites, nq = chain.sites, chain.qubits_per_site
+    levels = 1 << nq
+    alt = (f"{sites} bosonic scalar-field sites in an open chain, {nq} qubits per site."
+           if small else
+           f"{sites} bosonic scalar-field sites in an open chain, {nq} qubits per site ({levels} field values each): "
+           + ", ".join(f"site {s} on qubits {s * nq} to {(s + 1) * nq - 1}" for s in range(sites)) + ".")
+    width, height = THUMB if small else (W, 130)
+    bw = 26 if small else 112
+    bh = 24 if small else 68
+    gap = 16 if small else 56
+    total = sites * bw + (sites - 1) * gap
+    left = (width - total) / 2
+    top = (height - bh) / 2
+    body = []
+    for s in range(sites - 1):
+        x1 = left + s * (bw + gap) + bw
+        x2 = x1 + gap
+        ym = top + bh / 2
+        body.append(f'<line class="link c0" x1={_n(x1)} y1={_n(ym)} x2={_n(x2)} y2={_n(ym)}/>')
+    for s in range(sites):
+        x = left + s * (bw + gap)
+        body.append(f'<rect class=site x={_n(x)} y={_n(top)} width={_n(bw)} height={_n(bh)} rx=4/>')
+        if not small:
+            body.append(_text(x + bw / 2, top + 24, f"site {s}", "name"))
+            body.append(_text(x + bw / 2, top + 48, f"q{s * nq}..q{(s + 1) * nq - 1}", "sub"))
+    drawing = _svg("thumb" if small else "graph", width, height, alt, "".join(body))
+    caption = (f"<p>{sites} sites in an open chain, {nq} qubits per site ({levels} discrete field values), "
+               "coupled by the nearest-neighbour link term (&phi;<sub>0</sub> &minus; &phi;<sub>1</sub>)<sup>2</sup> / 2.</p>"
+               f"<p>{START_NOTE}</p>")
+    return drawing, caption
+
+
+# ---- The block-encoding track ----
+
+# The block-encoding models drawn, by the start of the model's name, and why the others are not.
+BLOCK_DRAWN = ("hydrogen_chain",)
+BLOCK_NOT_DRAWN = {
+    "femoco": "FeMoco has no drawing yet: its task file pins the integrals of an active space, not the positions of its "
+              "atoms, and a drawing of the cluster would have to be typed here without a file to check it against.",
+}
+
+
+def chain_atoms(task):
+    """[(element, across, up)] in angstrom for a hydrogen chain of the block-encoding track, from its integrals file."""
+    import site_block  # site_block imports site_data, as this module does; imported here to keep the order of loading
+
+    data = site_block.source(task)
+    if data is None or data.get("model") != "hydrogen_chain":
+        raise ValueError(f"{task['id']}: no hydrogen-chain integrals file to draw from")
+    return [("H", i * data["spacing_angstrom"], 0.0) for i in range(data["atoms"])]
+
+
+def chain_text(k, n):
+    return (f"Below each atom, the two qubits of its orbital: qubits 2p and 2p + 1 for atom p, one for each spin, "
+            f"{n} in all.")
+
+
+def chain_qubits_svg(placed):
+    """The two qubits of each atom's orbital, in a box under the atom, at the x of molecule_svg's full-size drawing."""
+    reach = RADIUS["H"]
+    across = max(x for _, x, _ in placed) - min(x for _, x, _ in placed)
+    scale = min(SCALE, (W - 2 * reach - 36) / across)
+    width = across * scale + 2 * reach + 36
+    mid = (min(x for _, x, _ in placed) + max(x for _, x, _ in placed)) / 2
+    xs = [width / 2 + (x - mid) * scale for _, x, _ in placed]
+    r = min(12, (scale - 6) / 2) if len(placed) > 1 else 12
+    out = []
+    for p, x in enumerate(xs):
+        out.append(f"<rect class=site x={_n(x - r - 4)} y=6 width={_n(2 * r + 8)} height={_n(4 * r + 14)} rx=6 />")
+        out.append(_qubit(x, 10 + r, 2 * p, r=r) + _qubit(x, 16 + 3 * r, 2 * p + 1, r=r))
+    return _svg("orbitals", width, 4 * r + 26, chain_text(len(placed), 2 * len(placed)), "".join(out))
+
+
+def _block_panels(task, small=False):
+    model = task.get("model") or ""
+    if not model.startswith(BLOCK_DRAWN):
+        return "", ""
+    placed = chain_atoms(task)
+    bonds = [(i, i + 1) for i in range(len(placed) - 1)]
+    k = len(placed)
+    name = f"the row of {NUMBER[k] if k < len(NUMBER) else k} hydrogen atoms"
+    drawing = molecule_svg(placed, bonds, name, small=small)
+    if small:
+        return drawing, ""
+    lengths = sorted({_length(d) for d in bond_lengths(placed, bonds)})
+    caption = (f"<p>In {name}, neighbouring nuclei are {site_problems._and(lengths)} apart. Distances are drawn to scale, "
+               "the sizes of the atoms are not.</p><p>Each atom has one orbital, its 1s orbital of the STO-3G basis made "
+               "orthogonal to its neighbours' (L\u00f6wdin orbitals), so the orbitals are not ordered by energy as a "
+               f"molecule's are. {chain_text(k, 2 * k)} An electron in orbital p with spin &sigma; is a 1 on qubit 2p + "
+               "&sigma;. The qubits outside the system, the block's label, work and phase gradient qubits, are not "
+               "drawn.</p>")
+    return drawing + chain_qubits_svg(placed), caption
+
+
+def block_missing_reason(task):
+    """Why a block-encoding task has no picture, or an empty string where it has one or is not of that track."""
+    model = task.get("model") or ""
+    return next((why for prefix, why in BLOCK_NOT_DRAWN.items() if model.startswith(prefix)), "")
+
+
 def _panels(task, small=False):
+    if task.get("track") == verify.BLOCK_ENCODING_TRACK:
+        return _block_panels(task, small)
     drawer = spec(task)
     if drawer is None or task.get("model") not in site_problems.PROBLEMS:  # the caption points at the text's example
         return "", ""
@@ -839,6 +952,8 @@ def _panels(task, small=False):
         return _molecule_panels(task, small)
     if isinstance(drawer, Lattice):
         return _lattice_panels(task, drawer, small)
+    if isinstance(drawer, BosonicChain):
+        return _bosonic_panels(task, drawer, small)
     return _graph_panels(task, drawer, small)
 
 

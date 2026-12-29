@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/check_added_blobs.py
 #   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: .dem rule and codes/ growth caps replaced by a binary/archive refusal and per-name caps for circuit.txt and submission.json; skill-mirror symlink exception dropped; three-dot diff against base
+#   adapted: .dem rule and codes/ growth caps replaced by a binary/archive refusal and per-name caps for circuit.txt and submission.json; skill-mirror symlink exception dropped; three-dot diff against base; a file no larger than at the merge base is never refused
 """Refuse the blobs a pull request must not add: any binary or archive, and any file over a size cap.
 
 A deleted file never leaves the Git history, so a blob a PR adds is carried by
@@ -13,28 +13,55 @@ and a compressed or binary copy of either is never accepted.
     python3 verify/check_added_blobs.py --base origin/main --max-bytes 1000000 --allow 'suite/data/*.json'
 
 Checks every file the diff against ``--base`` adds or modifies (a modified
-file that grew past the cap counts; a deletion never does):
+file that grew past the cap counts; one no larger than at the merge base, and
+a deletion, never do):
 
   1. No path has a binary or archive extension (BINARY_EXTENSIONS: zip, gz,
      tar, npz, pickle, images, ...), wherever it is.
   2. No file contains a NUL byte or is not valid UTF-8.
   3. No file is larger than its cap, unless its path matches an ``--allow``
-     glob: ``--circuit-max-bytes`` (default MAX_CIRCUIT_BYTES, the verifier's
-     cap) for a circuit file in ``submissions/<id>/``, ``--envelope-max-bytes``
+     glob: ``--circuit-max-bytes`` (default MAX_CIRCUIT_BYTES, the in-git cap
+     for a circuit, MAX_GIT_CIRCUIT_BYTES, 2 MB) for a circuit file in ``submissions/<id>/``,
+     ``--envelope-max-bytes``
      (default MAX_ENVELOPE_BYTES, the verifier's cap) for
      ``submissions/<id>/submission.json``, and ``--max-bytes`` (default
      MAX_BLOB_BYTES) for every other file. An ``--allow`` glob never exempts
-     checks 1 and 2.
-  4. No added or modified entry is a symlink (mode 120000) or a gitlink
+     checks 1 and 2. A modified file no larger than it was at the merge base
+     adds nothing to git and is never over its cap.
+  4. The PR adds at most ``--max-added-bytes`` (default MAX_ADDED_BYTES) to
+     git: the sum, over the files it adds or modifies, of each file's size
+     at HEAD less its size at the merge base (zero for an added file),
+     counting only growth. A deletion never offsets it: the deleted bytes
+     stay in the history.
+  5. No added or modified entry is a symlink (mode 120000) or a gitlink
      (mode 160000, a submodule): the repository takes regular files only.
      A symlink is a tiny blob whose target the checks would otherwise follow
      into a file the PR never added.
 
 Renames are not detected (``--no-renames``): a renamed file is an added file.
 
-The default cap is set from the tree: the largest circuit is 0.59 MB and the
-largest other file (uv.lock) 0.38 MB, so 2 MB leaves room for anything else a
-PR legitimately adds.
+The default cap is set from the tree: the largest other file (uv.lock) is
+0.38 MB, so 2 MB leaves room for anything else a PR legitimately adds.
+
+A committed circuit takes at most 2 MB (MAX_GIT_CIRCUIT_BYTES, issue #484),
+matching MAX_BLOB_BYTES. This is how much one entry may add to git, not what
+the verifier takes: the verifier keeps its own
+caps per kind, 8 MiB for a gate list or formula (layout.MAX_CIRCUIT_BYTES) and
+16 MiB for a block-encoding recipe (verify/be_recipe.py). A larger circuit is
+given by hash instead: its envelope names the artifact's SHA-256 and GitHub
+release asset URL (optionally gzip-compressed), and the entry commits
+submission.json alone (verify/blobs.py). The largest circuit on main when the
+cap came in was a formula of 2.17 MB (a baseline of a -mixed task); a file
+already on main is never refused, since it adds nothing.
+
+The per-PR budget of 5 MB is set from the history of main (issue #484): of the
+268 commits on its first-parent line up to #482, half grew git by under 30 KB,
+nine in ten by under 0.36 MB, and the largest by 10.5 MB (#376, which added the
+mixed-unitary tasks and their baselines), then 3.0 MB (#377) and 2.8 MB (#353).
+5 MB passes every one but #376 and stops a PR from adding more than about 1.7 times the
+largest ordinary one. A file too large for that, such as a molecule's
+integrals or a large entry, goes to the `data` release by its SHA-256
+(verify/blobs.py, suite/blobs.json) and is never committed.
 Exit status is 0 when nothing is refused, 1 otherwise, and 2 when the diff
 could not be computed (fail closed). The diff is three-dot, so it needs the
 merge base of ``--base`` and HEAD: a shallow clone must be fetched in full
@@ -52,9 +79,14 @@ import layout
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_BLOB_BYTES = 2_000_000
-# Keep in sync with verify/verify.py::MAX_CIRCUIT_BYTES and MAX_ENVELOPE_BYTES.
+MAX_ADDED_BYTES = 5_000_000
+# The in-git cap of a circuit file, apart from the verifier's caps per kind (8 MiB for a gate list, layout.py; 16 MiB
+# for a block-encoding recipe, be_recipe.py): a larger circuit is given by hash (verify/blobs.py, issue #484).
+# Mirrored in verify/check_pre_commit.py.
+MAX_GIT_CIRCUIT_BYTES = MAX_BLOB_BYTES
+MAX_CIRCUIT_BYTES = MAX_GIT_CIRCUIT_BYTES
+# Keep in sync with verify/verify.py::MAX_ENVELOPE_BYTES.
 # This script runs before any environment is installed, so it does not import verify.py.
-MAX_CIRCUIT_BYTES = 8 * 1024 * 1024
 MAX_ENVELOPE_BYTES = 256 * 1024
 MAX_NOTE_BYTES = 32 * 1024
 ENVELOPE_PATH = re.compile(r"submissions/[^/]+/submission\.json")
@@ -160,6 +192,50 @@ def non_regular_problems(paths, root):
     return problems
 
 
+def added_bytes(base, root):
+    """The bytes the change adds to git, ``base...HEAD``: each added or modified file's growth, summed.
+
+    Sizes are those of the blobs at the merge base and at HEAD (``git diff --raw``, ``git cat-file``), so the work
+    tree does not count. None when git cannot tell, so the caller fails closed.
+    """
+    sizes = blob_sizes(base, root)
+    return None if sizes is None else sum(max(0, new - old) for old, new in sizes.values())
+
+
+def blob_sizes(base, root):
+    """{path: (size at the merge base, size at HEAD)} for each file ``base...HEAD`` adds or modifies; 0 for none.
+
+    None when git cannot tell, so the caller fails closed.
+    """
+    try:
+        raw = subprocess.check_output(
+            ["git", "diff", "-z", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=AMT", f"{base}...HEAD"],
+            cwd=root, stderr=subprocess.PIPE,
+        ).decode("utf-8", "surrogateescape")
+        fields = raw.split("\0")
+        pairs = {}
+        for meta, rel in zip(fields[0:-1:2], fields[1::2]):
+            parts = meta.split()
+            if len(parts) >= 5:
+                # A gitlink (mode 160000) names a commit, not a blob, and adds nothing here; check 5 refuses it.
+                old, new = (oid if mode.lstrip(":") != "160000" else "" for mode, oid in ((parts[0], parts[2]),
+                                                                                         (parts[1], parts[3])))
+                pairs[rel] = (old, new)
+        null = "0" * 40
+        oids = sorted({o for pair in pairs.values() for o in pair if o and o != null})
+        sizes = {}
+        if oids:
+            out = subprocess.check_output(["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
+                                          cwd=root, input="\n".join(oids).encode() + b"\n", stderr=subprocess.PIPE)
+            for line in out.decode().splitlines():
+                oid, kind, size = line.split()
+                sizes[oid] = int(size) if kind == "blob" else 0
+    except Exception as e:  # noqa: BLE001 - an uncomputable size is a refusal, not a pass
+        print(f"could not size the change against {base}: {e}")
+        return None
+    return {rel: (sizes.get(old, 0), sizes.get(new, 0)) for rel, (old, new) in pairs.items()}
+
+
 def size_cap(rel, max_bytes, circuit_max_bytes, envelope_max_bytes):
     """Return the size cap for ``rel`` and a short name for it."""
     parts = rel.split("/")
@@ -193,8 +269,14 @@ def audit(
     allow=(),
     circuit_max_bytes=MAX_CIRCUIT_BYTES,
     envelope_max_bytes=MAX_ENVELOPE_BYTES,
+    old_sizes=None,
 ):
-    """Return (path, reason) pairs for the paths this check refuses."""
+    """Return (path, reason) pairs for the paths this check refuses.
+
+    `old_sizes` maps a path to its size at the merge base: a file no larger than that adds nothing to git, so it is
+    never over its cap.
+    """
+    old_sizes = old_sizes or {}
     problems = []
     for rel in sorted(paths):
         if rel.lower().endswith(BINARY_EXTENSIONS):
@@ -206,8 +288,10 @@ def audit(
         size = os.path.getsize(full)
         allowed = any(fnmatch.fnmatch(rel, g) for g in allow)
         cap, what = size_cap(rel, max_bytes, circuit_max_bytes, envelope_max_bytes)
-        if size > cap and not allowed:
-            problems.append((rel, f"{size:,} bytes, over the {cap:,}-byte cap for a {what}"))
+        if size > cap and not allowed and size > old_sizes.get(rel, 0):
+            hint = ("; a larger circuit is given by hash, its file kept in the data release (SUBMIT.md, "
+                    "\"A circuit over 2 MB is given by hash\")" if layout.is_circuit(what) else "")
+            problems.append((rel, f"{size:,} bytes, over the {cap:,}-byte cap for a {what}{hint}"))
             continue
         why = content_problem(full)
         if why:
@@ -222,11 +306,17 @@ def main(argv=None):
     ap.add_argument("--max-bytes", type=int, default=MAX_BLOB_BYTES)
     ap.add_argument("--circuit-max-bytes", type=int, default=MAX_CIRCUIT_BYTES)
     ap.add_argument("--envelope-max-bytes", type=int, default=MAX_ENVELOPE_BYTES)
+    ap.add_argument("--max-added-bytes", type=int, default=MAX_ADDED_BYTES,
+                    help="the most bytes the PR may add to git, over all its files")
     ap.add_argument("--allow", action="append", default=[], help="a path glob exempt from the size caps (repeatable)")
     a = ap.parse_args(argv)
     paths = changed_paths(a.base, a.root)
     if paths is None:
         return 2
+    sizes = blob_sizes(a.base, a.root)
+    if sizes is None:
+        return 2
+    grown = sum(max(0, new - old) for old, new in sizes.values())
     mode_problems = non_regular_problems(paths, a.root)
     if mode_problems is None:
         return 2
@@ -238,14 +328,24 @@ def main(argv=None):
             allow=a.allow,
             circuit_max_bytes=a.circuit_max_bytes,
             envelope_max_bytes=a.envelope_max_bytes,
+            old_sizes={rel: old for rel, (old, _) in sizes.items()},
         )
     except Exception as e:  # noqa: BLE001 - an unreadable file is a refusal, not a pass
         print(f"could not read an added file: {e}")
         return 2
     problems = sorted(mode_problems + problems)
-    if not problems:
-        print(f"added blobs ok ({len(paths)} added or modified file(s) checked against {a.base})")
+    over = grown > a.max_added_bytes
+    if not problems and not over:
+        print(f"added blobs ok ({len(paths)} added or modified file(s) checked against {a.base}, "
+              f"{grown:,} bytes added to git)")
         return 0
+    if over:
+        print(f"This PR adds {grown:,} bytes to git, over the budget of {a.max_added_bytes:,} bytes per PR.\n"
+              "Every byte committed stays in every clone, even once deleted. Split the PR, or keep a large file "
+              "outside git: a maintainer uploads it to the data release by its SHA-256 and pins it in "
+              "suite/blobs.json (CONTRIBUTING.md, \"Adding a large dataset\"; issue #484).")
+        if not problems:
+            return 1
     print("This PR adds files the repository does not take:")
     for rel, why in problems:
         print(f"  {rel}: {why}")

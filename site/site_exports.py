@@ -7,9 +7,9 @@ import io
 import json
 from xml.sax.saxutils import escape
 
-from site_data import declared_source, frontier, source_status
+from site_data import data_release, declared_source, frontier, source_status
 from site_ledger import LEDGER_FIELDS, comparison_text, figures_text, ledger_records
-from site_pages import family_title, task_title
+from site_pages import board_health, family_title, leaders, task_title
 from site_render import REPO_ROOT, SITE_NAME, SITE_URL
 
 AXES = ("t_count", "t_depth", "ancillas", "cnot_count", "clifford_count", "total_gates",
@@ -35,6 +35,9 @@ def _rfc2822_pub_date(iso_str):
 # single-task row they are empty and `scored` says whether the task is.
 FAMILY_FIELDS = ("family_id", "member", "size", "scored", "worst_at_size")
 ROTATION_AXES = ("rotation_count", "rotation_depth")
+# The block-encoding track (issue 381): its ranked axes are alpha_x_t, t_depth and logical_qubits; alpha, t_per_use and
+# qpe_uses are shown and never ranked. Empty on every other row.
+BLOCK_FIELDS = ("alpha_x_t", "logical_qubits", "alpha", "t_per_use", "qpe_uses", "gradient_t_count")
 
 
 def _member_rows(e, board, common):
@@ -51,7 +54,8 @@ def _member_rows(e, board, common):
                # The ranked axes on which this member sets the entry's figure at its size.
                "worst_at_size": [a for a in ranked if m["size"] in worst and res[a] == worst[m["size"]][a]],
                **{a: res.get(a) for a in AXES + ROTATION_AXES},
-               "achieved_error": err.get("achieved_error"), "numerical_upper_bound": err.get("numerical_upper_bound")}
+               "achieved_error": err.get("achieved_error"), "numerical_upper_bound": err.get("numerical_upper_bound"),
+               **dict.fromkeys(BLOCK_FIELDS), "delta_target": None}
 
 
 def leaderboard_rows(board):
@@ -93,6 +97,8 @@ def leaderboard_rows(board):
             "scored": board["tasks"][tid]["task"]["role"] == "scored" if tid in board["tasks"] else None,
             "worst_at_size": [],
             **{a: res.get(a) for a in ROTATION_AXES},
+            **{a: res.get(a) for a in BLOCK_FIELDS},
+            "delta_target": err.get("delta_target"),
         }
         rows.extend(_member_rows(e, board, row) if e.get("family_id") else [row])
     return rows
@@ -102,7 +108,10 @@ def leaderboard_json(board):
     return json.dumps({"challenge": SITE_NAME, "suite_version": board["suite"]["version"],
                        "status": board["suite"].get("status"), "draft": board["suite"].get("status") != "frozen",
                        "significance_bar": board["suite"]["significance_bar"], "entries": leaderboard_rows(board),
-                       "contributors": board.get("contributors") or []},
+                       "contributors": board.get("contributors") or [],
+                       # Who leads each scored task, and each scored size of an open family, on its first ranked
+                       # axis, as the pages show it: display only, the levels and the frontier rank.
+                       "leaders": leaders(board)},
                       indent=1, sort_keys=True) + "\n"
 
 
@@ -138,6 +147,9 @@ def stats_json(board):
         "valid_submissions": sum(1 for e in subs if e["level"] != "invalid"),
         "significant_records": sum(1 for e in subs if e["level"] == "significant_record"),
         "draft": board["suite"].get("status") != "frozen",
+        # The files kept outside git, in the repository's release by SHA-256 (verify/blobs.py), from their pins.
+        "data_release": board.get("data_release") or data_release(),
+        **board_health(board),
     }, indent=1, sort_keys=True) + "\n"
 
 
@@ -216,6 +228,10 @@ def llms_txt(board):
              f"- Background, for a reader new to the subject: {SITE_URL}/background.html explains why Hamiltonian "
              "simulation matters, why T gates are the cost, and how a Hamiltonian becomes a Clifford+T circuit, with "
              "references.",
+             "- The block-encoding track ranks per task on alpha_x_t (alpha x T per use), t_depth and logical_qubits; "
+             "alpha, t_per_use and qpe_uses are shown and never ranked, and achieved_error there is a certified upper "
+             "bound on the encoding error, against delta_target. Its figures use no measurement, so they do not compare "
+             "one for one with published Toffoli counts that uncompute by measurement.",
              f"- Rules: {SITE_URL}/rules.html",
              f"- Source and submissions: {REPO_ROOT}", "", "## Tasks", ""]
     lines += [f"- {tid}: {SITE_URL}/tasks/{tid}.html" for tid in board["tasks"]]

@@ -233,6 +233,93 @@ def test_the_windows_count_towards_the_work_cap_before_any_is_computed(monkeypat
     assert certified.window_cost(10, 8) == 10 * 256 // certified.PATCH_PLACE + 256 ** 3 // certified.PATCH_FLOPS + 1
 
 
+def test_the_tuner_takes_the_patch_norm_at_the_step_count_it_judges():
+    """certified_row_ops and certified_patched_rows give the verifier's own rows at every step count.
+
+    _patch_rows picks the rows to patch from the scale it is handed, so a tuner cannot expand once at one step and
+    rescale: this keeps each row's operator from one expansion and takes a row's patch norm where the verifier's
+    rule would have it, so the rows it builds are the verifier's.
+    """
+    task = chain_task(8, "heisenberg_chain", 0.4, "chain", 6)
+    order = 6
+    f = unit_formula(task, order)
+    factors = [{(x, z): c for x, z, c, _ in fac} for fac in f.factors]
+    H = certified.hamiltonian(task)
+    work = lambda: certified._Work(10 ** 9)  # noqa: E731
+    ops = baselines.certified_row_ops(task, factors, H, order, work())
+    X, pauli, rest, windows = ops
+    assert pauli + [rest] == certified.formula_rows(factors, H, order, work())  # the Pauli rows are the verifier's
+    for r in (1, 2, 5, 11, 40):
+        patch = [None] * order  # the cache is filled on first use, as the scan fills it
+        got = baselines.certified_patched_rows(ops, patch, r, order, work())
+        # a patch norm is below the Pauli one
+        assert all(p is None or p[0] <= q * (1 + 1e-6) for p, q in zip(patch, pauli))
+        scaled = [{(x, z): c / r for x, z, c, _ in fac} for fac in f.factors]
+        Hr = {k: c / r for k, c in H.items()}
+        want = certified.formula_rows(scaled, Hr, order, work(), certified.patch_windows(task))
+        plain = certified.formula_rows(scaled, Hr, order, work())
+        lead = [m for m in range(order + 1) if want[m] >= 1e-6 * max(want)]
+        assert lead  # some row carries the bound
+        # The rows that carry the bound are the verifier's, to the patch grid (PATCH_GRID_BITS significant bits);
+        # the rows that hold only rounding residue differ in their last bits either way.
+        assert all(got[m] == pytest.approx(want[m], rel=1e-5) for m in lead)
+        # And this patches exactly the rows the verifier patches, where a patched row is well below its Pauli norm.
+        lead_rows = [m for m in lead if m < order]
+        assert [m for m in lead_rows if want[m] < 0.999 * plain[m]] == \
+               [m for m in lead_rows if got[m] < 0.999 * plain[m]]
+
+
+def test_the_certified_tuner_gains_from_the_windows_and_still_passes_the_verifier():
+    """The windowed tuner's formula passes the verifier, and it needs no more steps than the Pauli-norm tuner."""
+    task = chain_task(8, "heisenberg_chain", 0.4, "chain", 6)
+    plain_task = {k: v for k, v in task.items() if k != "patch_windows"}
+    windowed = baselines.tune_certified(task, 4, "even-odd", log=lambda m: None)
+    plain = baselines.tune_certified(plain_task, 4, "even-odd", log=lambda m: None)
+    assert windowed is not None and plain is not None
+    formula, recipe = windowed
+    assert recipe["steps"] <= plain[1]["steps"]
+    assert certified.certify(formula, task)["certified_error"] <= baselines.MAX_ERROR_OVER_EPSILON * task["epsilon"]
+
+
+def test_the_tuner_treats_patch_norms_over_the_work_cap_as_infeasible():
+    """A step count whose patch norms take the verifier over max_work is infeasible, not tuned on the Pauli norm.
+
+    certify raises WorkCap there and rejects the formula, so a tuner that fell back to the Pauli norm could return
+    a formula the verifier refuses. With the cap just above the expansion's work, BM4 with the first group in the
+    middle at 22 steps is such a formula.
+    """
+    task = chain_task(10, "heisenberg_chain", 2.0, "chain", 6)
+    grouping, H = GROUPING[task["model"]], certified.hamiltonian(task)
+    unit = baselines.certified_formula(task, baselines.GridSynth(), order="bm4", grouping=grouping, middle=0,
+                                       steps=1, precision=None)
+    factors = [{(x, z): c for x, z, c, _ in fac} for fac in unit.factors]
+    roomy = certified._Work(10 ** 12)
+    ops = baselines.certified_row_ops(task, factors, H, unit.order, roomy)
+    expansion = roomy.done
+    patch = [None] * unit.order
+    assert baselines.certified_patched_rows(ops, patch, 22, unit.order, roomy) is not None
+    assert roomy.done == expansion  # the patch norms are not charged to the expansion's work
+    # With room to spare, the tuner's work at 22 steps is the verifier's: the expansion and the rows it patches.
+    f22 = baselines.certified_formula(task, baselines.GridSynth(), order="bm4", grouping=grouping, middle=0,
+                                      steps=22, precision=1e-6)
+    spent = expansion + sum(p[1] for p in patch if p is not None)
+    assert certified.certify(f22, task)["work"] == spent
+
+    tight = {**task, "max_work": expansion + 1}
+    work = certified._Work(tight["max_work"])
+    ops = baselines.certified_row_ops(tight, factors, H, unit.order, work)
+    assert baselines.certified_patched_rows(ops, [None] * unit.order, 22, unit.order, work) is None
+    with pytest.raises(certified.WorkCap):
+        certified.certify(f22, tight)
+    # The tuner, given the tight cap, finds no step count for that group order, and returns a formula of another
+    # that the verifier accepts.
+    log = []
+    best = baselines.tune_certified(tight, "bm4", grouping, log=log.append)
+    assert "    middle=0: fewest steps None" in log
+    assert best is not None and best[1]["middle"] != 0
+    assert certified.certify(best[0], tight)["certified_error"] <= baselines.MAX_ERROR_OVER_EPSILON * tight["epsilon"]
+
+
 def test_a_mixed_task_gets_the_same_formula_bound():
     task = chain_task(6, "heisenberg_chain", 0.4, "chain", 4)
     f = baselines.certified_formula(task, baselines.GridSynth(), order=4, grouping="even-odd", middle=2, steps=3,

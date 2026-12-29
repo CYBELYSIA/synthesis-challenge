@@ -59,10 +59,19 @@ _SUN = ("This is the chain of <a href='{rel}references.html#sun2026quantum'>Sun 
         "transverse field, while in Eq. S14 it lies along the coupling; the task follows Eq. S14. Their error target is an "
         "additive error of 0.1 or 0.01 on one observable from the state |0&hellip;0&#10217;, not &epsilon; in the spectral "
         "norm on every state, and they give no T-count, so their figures do not compare with these.")
+_FARRELL_T14 = ("The Hamiltonian is that of <a href='{rel}references.html#farrell2024quantum'>Farrell et al.</a>, with their m = 0.5, "
+                "g = 0.3 and the electric interaction truncated beyond one spatial site (their Eq. 6). They run it on 112 qubits, "
+                "here 100, with a second-order formula for t = 1 to 14; here t = {t}, their longest evolution time. "
+                "Their truncation was derived for states of zero total charge, but the bound here certifies the operator on every "
+                "state. They give no fault-tolerant count, so no figure of theirs compares.")
+_HARIPRAKASH = ("The field digitization follows <a href='{rel}references.html#hariprakash2024strategies'>Hariprakash et al.</a> "
+                "(Eqs. 121 to 128) with the symmetric Fourier transform of <a href='{rel}references.html#klco2019digitization'>Klco and Savage</a>, "
+                "open boundaries, m = 1 and &lambda; = 1. The time t = {t} is nine times the spectral rule's time so second-order "
+                "formulas take 12 steps rather than one.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
-               "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
-               "ising_mixed_chain": _SUN}
+               "schwinger_truncated_t14": _FARRELL_T14, "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
+               "heisenberg_grid_10x10": _DECKER, "ising_mixed_chain": _SUN, "phi4_2x4": _HARIPRAKASH}
 
 
 def follows_spectral_rule(task):
@@ -165,10 +174,12 @@ def lowest_energy(task):
 
 def evolution_times(board):
     """The Rules page's account of t: which tasks follow the spectral rule, and what the others use."""
-    ruled = [t for tb in board["tasks"].values() if follows_spectral_rule(t := tb["task"])]
-    bound = [t for tb in board["tasks"].values() if (t := tb["task"]).get("check") == "bound"]
+    # A block-encoding task has no time: it asks for a block encoding, not an evolution.
+    evolution = [tb["task"] for tb in board["tasks"].values() if "t" in tb["task"]]
+    ruled = [t for t in evolution if follows_spectral_rule(t)]
+    bound = [t for t in evolution if t.get("check") == "bound"]
     families = [fb["family"] for fb in board["families"].values()]
-    out = [f"<p>{len(ruled)} of the {len(board['tasks'])} single tasks use t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), the extreme "
+    out = [f"<p>{len(ruled)} of the {len(evolution)} single evolution tasks use t = &pi; / (&lambda;<sub>max</sub> &minus; &lambda;<sub>min</sub>), the extreme "
            "eigenvalues of H on the full qubit space, rounded to two significant figures. The eigenphases of "
            f"{EVOLUTION} then span half the unit circle.</p>"]
     if families:
@@ -178,6 +189,9 @@ def evolution_times(board):
     if drives := [t for tb in board["tasks"].values() if driven(t := tb["task"])]:
         out.append("<p>Nor do the tasks whose Hamiltonian changes with time, which has no one spectrum: "
                    + _and([f"t = {t['t']} for the {DRIVEN_MODEL_NAME.get(t['model'], t['id'])}" for t in drives]) + ".</p>")
+    if fixed := [t for tb in board["tasks"].values() if (t := tb["task"]).get("time_rule") == "fixed"]:
+        out.append("<p>Nor do single tasks pinned to a longer fixed time: "
+                   + _and([f"t = {t['t']} for the {FIXED_TIME_MODEL_NAME.get(t['model'], t['id'])}" for t in fixed]) + ".</p>")
     if bound:
         out.append("<p>Nor do the tasks checked by a bound, whose spectrum cannot be computed. Their times are "
                    + _and([f"t = {t['t']} for the {BOUND_MODEL_NAME.get(t['model'], t['id'])}" for t in bound])
@@ -190,6 +204,11 @@ DRIVEN_MODEL_NAME = {
     "driven_heisenberg_chain": "driven Heisenberg chain, t = n as in the benchmark of Casares et al.",
 }
 
+# What the Rules page calls each single simulated model pinned to a fixed non-spectral time, after "the".
+FIXED_TIME_MODEL_NAME = {
+    "phi4_2x4": "lattice phi^4 chain, nine times the spectral rule's time",
+}
+
 
 # What the Rules page calls each model checked by a bound, after "the".
 BOUND_MODEL_NAME = {
@@ -199,9 +218,11 @@ BOUND_MODEL_NAME = {
     "tfim_grid": "Ising lattice, as for the Heisenberg chain",
     "ising_mixed_chain": "mixed-field Ising chain, the t = n / 2 of Sun et al.",
     "heisenberg_grid": "Heisenberg lattice, as for the Heisenberg chain",
+    "heisenberg_grid_10x10": "10 x 10 Heisenberg lattice, as for the Heisenberg chain",
     "hubbard_grid": "Hubbard lattice, as for the Hubbard chain",
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
     "schwinger_truncated": "Schwinger model, by the spectral rule on its 10-qubit member",
+    "schwinger_truncated_t14": "Schwinger model at t = 14, the longest time of Farrell et al.",
 }
 
 
@@ -283,6 +304,9 @@ _HEISENBERG_GRID = ("H = &Sigma;<sub>&#10216;a,b&#10217;</sub> (X<sub>a</sub> X<
 _HEISENBERG_GRID_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 6 &times; 6 grid with open edges, "
                             "each pair once. " + _HEISENBERG_FIELD.replace("<sub>j</sub>", "<sub>a</sub>"))
 _HEISENBERG_GRID_QUBITS = "Qubit 6r + c is the spin in row r and column c: |0&#10217; is up and |1&#10217; is down."
+_HEISENBERG_GRID_10X10_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 10 &times; 10 grid with open edges, "
+                                  "each pair once. " + _HEISENBERG_FIELD.replace("<sub>j</sub>", "<sub>a</sub>"))
+_HEISENBERG_GRID_10X10_QUBITS = "Qubit 10r + c is the spin in row r and column c: |0&#10217; is up and |1&#10217; is down."
 
 _TFIM = "H = &minus;&Sigma;<sub>&#10216;a,b&#10217;</sub> Z<sub>a</sub> Z<sub>b</sub> &minus; 3 &Sigma;<sub>a</sub> X<sub>a</sub>"
 _TFIM_SYMBOLS = ("&#10216;a,b&#10217; runs over the pairs of neighbouring sites of a 10 &times; 10 grid with open edges, each "
@@ -353,6 +377,14 @@ def _molecule_example(electrons, where):
         return (f"{where}, |{start}&#10217;. {_control_on(task)}After the evolution they are still there with probability "
                 f"{found[start]:.4f}. The next most likely state is |{other}&#10217;, with {found[other]:.4f}.")
     return example
+
+
+def _phi4_example(task):
+    start = "01100111"
+    found = basis_probabilities(task, start)
+    other = max((s for s in found if s != start), key=lambda s: (found[s], int(s, 2)))
+    return (f"Sites 0 and 1 start at field indices 6 and 7, |{start}&#10217;. After the evolution the state is still there with "
+            f"probability {found[start]:.4f}. The next most likely state is |{other}&#10217;, with {found[other]:.4f}.")
 
 
 def _control_on(task):
@@ -520,6 +552,15 @@ PROBLEMS = {
                    "work cap only when it is expanded to the formula's own order, 4, and it is loose: on grids of 8 and 9 "
                    "spins it came out more than a hundred times the true error.",
         kinds=_HEISENBERG_KINDS),
+    "heisenberg_grid_10x10": Problem(
+        lead="Simulate a 10 by 10 grid of spins, each coupled to its neighbours and to a random magnetic field of its own.",
+        formula=_HEISENBERG_GRID, symbols=_HEISENBERG_GRID_10X10_SYMBOLS, qubits=_HEISENBERG_GRID_10X10_QUBITS,
+        why="Many magnetic materials are made of layers of spins that couple to their neighbours, and this is the simplest model "
+            "of such a layer at 100 spins, well beyond exact classical simulation, here in the pinned random field of the 100-qubit chain.",
+        difficulty="Couplings that share a site do not commute. Grouped by letter, a step has three groups: XX, YY, and ZZ with "
+                   "the field. Grouped by bond it has five: four colours of disjoint bonds, and the field. With a work cap of "
+                   "180 million units (inside the 300 s runner budget), both groupings fit at expansion order 4.",
+        kinds=_HEISENBERG_KINDS),
     "tfim_grid": Problem(
         lead="Simulate a 10 by 10 grid of spins, each coupled to its neighbours along Z and turned by a field along X.",
         formula=_TFIM, symbols=_TFIM_SYMBOLS, qubits=_TFIM_QUBITS,
@@ -575,6 +616,31 @@ PROBLEMS = {
                    "reach three qubits apart and change size along the line, so a step has many different angles. The bound "
                    "fits the work cap only when it is expanded to the formula's own order, 4.",
         kinds=(lambda p: "X" in p or "Y" in p, "for hopping", "for the mass and the electric field")),
+    "schwinger_truncated_t14": Problem(
+        lead="Simulate electrons, positrons and the electric field between them on a line of {n} staggered sites out to t = 14.",
+        formula=_SCHWINGER, symbols=_SCHWINGER_SYMBOLS, qubits=_SCHWINGER_QUBITS,
+        why="The Schwinger model, quantum electrodynamics in one dimension, is the standard test bed for simulating gauge "
+            "theories: like the strong force, it confines charges and creates pairs of particles. This truncated form was "
+            "run on 112 qubits out to t = 14, and at this size it is out of reach of exact classical simulation.",
+        difficulty="Neighbouring hops do not commute, and the electric energy does not commute with the hops. The hops from "
+                   "an even qubit, those from an odd one, and every Z and ZZ term make three groups. At t = 14 with a "
+                   "work cap of 120 million, fourth-order formulas expand to order 5 and take hundreds of steps, so "
+                   "formula choice and rotation synthesis both weigh heavily.",
+        kinds=(lambda p: "X" in p or "Y" in p, "for hopping", "for the mass and the electric field")),
+    "phi4_2x4": Problem(
+        lead="Simulate a bosonic scalar &phi;<sup>4</sup> field on two coupled sites, four qubits per site.",
+        formula="H = &Sigma;<sub>i=0,1</sub> [ &frac12;&pi;<sub>i</sub><sup>2</sup> + &frac12;m&phi;<sub>i</sub><sup>2</sup> "
+                "+ (&lambda;/24)&phi;<sub>i</sub><sup>4</sup> ] + &frac12;(&phi;<sub>1</sub> &minus; &phi;<sub>0</sub>)<sup>2</sup>",
+        symbols="m = 1, &lambda; = 1; &phi;<sub>i</sub> is diagonal on 16 field levels and &pi;<sub>i</sub> is its Fourier conjugate",
+        qubits="Qubits 0 to 3 encode the field index at site 0 in binary (qubit 0 most significant), and qubits 4 to 7 encode site 1.",
+        why="Bosonic scalar field theory is the standard model for simulating continuous fields on a lattice. Unlike spin and "
+            "fermionic Hamiltonians, its kinetic term is diagonal in the momentum basis reached by a per-site quantum Fourier transform.",
+        difficulty="Compiling the 83 Pauli strings directly treats the kinetic energy as 64 non-commuting X/Y strings. A "
+                   "split-operator step diagonalises the kinetic energy with a 4-qubit QFT on each site, and merging the "
+                   "single-qubit phases of the QFT into neighbouring diagonal layers cuts T-count further. Pairing equal "
+                   "rotations across the two sites and arithmetic phase synthesis with up to four ancillas leave wide room.",
+        kinds=(lambda p: "X" in p or "Y" in p, "for the kinetic energy", "for the potential and link"),
+        example=_phi4_example),
 }
 
 BOUND_DIFFICULTY = (" Here the bound counts, not the true error, so a good entry is one whose error can be proven small. The "

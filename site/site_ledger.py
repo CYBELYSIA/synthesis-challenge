@@ -7,6 +7,7 @@ earlier. A significant record's figures are compared with the significance witne
 entry's with what was listed then with no more ancillas. Nothing here ranks or judges an entry.
 """
 
+from site_block import axis_name
 from site_data import frontier
 
 
@@ -93,7 +94,7 @@ def changes(board):
 
 
 def _signed(n):
-    return "\u00b10" if n == 0 else f"{n:+,}".replace("-", "\u2212")
+    return "\u00b10" if n == 0 else (f"{n:+,.1f}" if isinstance(n, float) else f"{n:+,}").replace("-", "\u2212")
 
 
 def axis_text(axis, cell):
@@ -102,12 +103,17 @@ def axis_text(axis, cell):
     The figure in brackets is the change against the earlier value it is compared with, then that as a share of it,
     and the entry that value is from. With nothing to compare with, only the value is given.
     """
-    name, value, best = frontier.AXIS_NAME[axis], cell["value"], cell["best_before"]
+    name, value, best = axis_name(axis), cell["value"], cell["best_before"]
     if best is None:
-        return f"{name} {value:,}"
+        return f"{name} {_figure(value)}"
     share = f", {cell['change'] / best * 100:+,.1f}%".replace("-", "\u2212") if best and cell["change"] else ""
     source = f" in {cell['against']}" if cell.get("against") else ""
-    return f"{name} {value:,} ({_signed(cell['change'])}{share}, against {best:,}{source})"
+    return f"{name} {_figure(value)} ({_signed(cell['change'])}{share}, against {_figure(best)}{source})"
+
+
+def _figure(v):
+    """A figure as text: an integer with its thousands, and alpha x T per use, a double, to one decimal."""
+    return f"{v:,.1f}" if isinstance(v, float) else f"{v:,}"
 
 
 def comparison_text(rec):
@@ -116,8 +122,9 @@ def comparison_text(rec):
         return (f"Each change is against its significance witness, {rec['significance_witness']}, the entry the "
                 "significance rule measured it against.")
     if rec["compared_with"] == "best_with_no_more_ancillas":
+        budget = "logical qubits" if rec["axes"] and rec["axes"][2] == "logical_qubits" else "ancillas"
         return ("Each change is against the lowest earlier value on that axis among the entries with no more "
-                "ancillas.")
+                f"{budget}.")
     return ""
 
 
@@ -147,7 +154,8 @@ LEDGER_FIELDS = {
     "axes": "the ranked axes, in order; null for an invalid entry",
     "compared_with": "what its figures are compared with: significance_witness for a significant record, its "
                      "significance witness on every axis; best_with_no_more_ancillas otherwise, the passed baselines "
-                     "and entries listed before it that use no more ancillas, as the board's ancilla cells group them. "
+                     "and entries listed before it that use no more ancillas (logical qubits on the block-encoding track), as "
+                     "the board's budget cells group them. "
                      "Null for an invalid entry",
     "figures": "one object per scored size (size null for a single task). Each ranked axis gives the entry's value, "
                "best_before, the lowest value on that axis alone among what it is compared with (so it may come from "

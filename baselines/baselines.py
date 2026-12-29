@@ -1353,7 +1353,8 @@ def run_layered(task_id, groupings, source_revision, out=SUBMISSIONS):
 
 CERTIFIED_GROUPING = {"heisenberg_chain": "even-odd", "hubbard_chain": "even-odd-hopping", "heisenberg_ring": "even-odd-ring",
                       "tfim_grid": "pauli-type", "hubbard_grid": "hopping-colours", "schwinger_truncated": "even-odd-diagonal",
-                      "hubbard_honeycomb": "honeycomb-colours", "heisenberg_grid": "pauli-type",
+                      "schwinger_truncated_t14": "even-odd-diagonal", "hubbard_honeycomb": "honeycomb-colours",
+                      "heisenberg_grid": "pauli-type", "heisenberg_grid_10x10": "pauli-type",
                       "ising_mixed_chain": "pauli-type"}
 CERTIFIED_EXPANSION = 6  # the order the bound is expanded to; one above the formula's own order is the least useful
 # Models whose bound fits the work cap only at a lower expansion order. At the formula's own order 4 the rows X_1 to X_3
@@ -1361,7 +1362,8 @@ CERTIFIED_EXPANSION = 6  # the order the bound is expanded to; one above the for
 # fieldnotes/2026-12-24-patch-norm-bound-pilot.md, fieldnotes/2026-12-25-schwinger-truncated-100q-pilot.md,
 # fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md and fieldnotes/2026-12-26-heisenberg-6x6-pilot.md.
 # Every other model keeps CERTIFIED_EXPANSION.
-CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "hubbard_honeycomb": 4, "heisenberg_grid": 4}
+CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "schwinger_truncated_t14": 5,
+                                "hubbard_honeycomb": 4, "heisenberg_grid": 4, "heisenberg_grid_10x10": 4}
 
 
 def certified_expansion(task):
@@ -1393,26 +1395,114 @@ def certified_formula(task, synth, *, order, grouping, middle, steps, precision)
     return certified.Formula(steps, certified_expansion(task), factors)
 
 
+def certified_row_ops(task, factors, H, order, work):
+    """The rows as operators, their Pauli norms and the remainder's, for a task whose file gives patch_windows.
+
+    `certified.formula_rows` takes the patch norm of the rows that qualify at the scale it is handed, and
+    `_patch_rows`'s threshold is not scale invariant: a row that holds a share of the bound at thousands of steps
+    need not hold it at one. A tuner that scans step counts therefore cannot expand once and rescale. This expands
+    once, keeping each row as an operator as spikes/patch_norm.py does, so that `certified_patched_rows` can apply
+    the verifier's own rule at any step count, taking each qualifying row's patch norm the first time it is asked
+    for. Returns None when the task takes the Pauli norm only.
+    """
+    windows = certified.patch_windows(task)
+    if windows is None:
+        return None
+    X = [{}] + [None] * (order - 1)
+    rest = []
+    for B in factors:
+        weight = certified._weight(B)
+        work.add(sum(len(x) for x in X if x))  # the copies
+        new = [None if x is None else dict(x) for x in X]
+        for m, x in enumerate(X):
+            if not x:
+                continue
+            ad = x
+            for q in range(1, order - m + 1):
+                ad, _, _ = certified._commutator(B, ad, work, weight)
+                if not ad:
+                    break
+                work.add(len(ad))
+                if m + q == order:
+                    rest.append(certified._norm(ad) / math.factorial(q))
+                else:
+                    new[m + q], _ = certified._add(new[m + q] or {}, ad, 1.0 / math.factorial(q))
+        new[0], _ = certified._add(new[0], B)
+        X = new
+    X[0], _ = certified._add(X[0], H, -1.0)
+    return X, [certified._norm(x or {}) for x in X], math.fsum(rest), windows
+
+
+def certified_patched_rows(rows, patch, steps, order, work):
+    """The verifier's rows at `steps` steps, from the rows `certified_row_ops` expanded at one step.
+
+    Row m of the one-step expansion is scaled by `steps^-(m+1)`, the remainder by `steps^-(order+1)`, and a row
+    whose share of that sum reaches `certified.PATCH_SHARE` takes the lesser of its Pauli norm and its patch norm,
+    as `_patch_rows` takes it. `patch` caches each row's (patch norm, units of work) by index, computed on first use,
+    so that a scan of step counts computes a row only once and only when the verifier's rule would have it.
+
+    `work` holds the expansion's work and the task's cap, and is not charged here. At `steps` steps the verifier
+    takes the expansion's work plus that of the rows it patches at that step count, and raises WorkCap when the sum
+    is over the cap, rejecting the formula: it never falls back to the Pauli norm. So this returns None, and the
+    step count is infeasible, exactly when that sum is over the cap. A row whose patch norm alone takes more than
+    the cap leaves is not computed, and makes every step count that patches it infeasible. Otherwise the result is
+    the rows `formula_bound` sums, each still divided by m + 1 by the caller.
+    """
+    X, pauli, rest, windows = rows
+    scaled = [pauli[m] / steps ** (m + 1) for m in range(order)]
+    total = math.fsum(c / (m + 1) for m, c in enumerate(scaled)) + rest / steps ** (order + 1)
+    out, spent = [], work.done
+    for m, c in enumerate(scaled):
+        if c and c / (m + 1) >= certified.PATCH_SHARE * total:
+            if patch[m] is None:
+                own = certified._Work(work.cap - work.done)
+                try:
+                    patch[m] = (certified.patch_norm(X[m], windows, own), own.done)
+                except certified.WorkCap:
+                    patch[m] = (math.inf, math.inf)
+            norm, cost = patch[m]
+            spent += cost
+            if spent > work.cap:  # the verifier raises WorkCap here
+                return None
+            out.append(min(c, norm / steps ** (m + 1)))
+        else:
+            out.append(c)
+    return out + [rest / steps ** (order + 1)]
+
+
 def tune_certified(task, order, grouping, log=print):
     """The cheapest (formula, parameters) of one product formula whose certified error is within the usual headroom.
 
-    The formula's bound is a polynomial in 1 / steps, so it is expanded once for each choice of the middle group.
-    An estimate of 3 log2(1 / precision) T gates a rotation picks the two most promising (middle group, steps);
-    for each, a bisection looks for the loosest rotation precision whose words fit what the bound leaves.
+    The formula's bound is expanded once for each choice of the middle group. On a task with patch_windows each
+    row's two norms are taken once, and the verifier's patch rule is applied at every step count the scan judges;
+    on any other task the rows are the verifier's own, a polynomial in 1 / steps. An estimate of 3 log2(1 /
+    precision) T gates a rotation picks the two most promising (middle group, steps); for each, a bisection looks
+    for the loosest rotation precision whose words fit what the bound leaves.
     """
     synth, limit, candidates = GridSynth(), MAX_ERROR_OVER_EPSILON * task["epsilon"], []
     H = certified.hamiltonian(task)
     for middle in range(len(certified_groups(task, grouping, 0))):
         unit = certified_formula(task, synth, order=order, grouping=grouping, middle=middle, steps=1, precision=None)
+        factors = [{(x, z): c for x, z, c, _ in f} for f in unit.factors]
+        work = certified._Work(task["max_work"])
         try:
-            rows = certified.formula_rows([{(x, z): c for x, z, c, _ in f} for f in unit.factors], H, unit.order,
-                                          certified._Work(task["max_work"]))
+            windowed = certified_row_ops(task, factors, H, unit.order, work)
+            rows = None if windowed is not None else certified.formula_rows(factors, H, unit.order,
+                                                                            certified._Work(task["max_work"]))
         except certified.WorkCap:  # this order of the groups takes more work than the task allows: no entry could use it
             log(f"    middle={middle}: over the work cap of {task['max_work']}")
             continue
+        patch = [None] * unit.order  # each row's patch norm and work, taken once, when a judged step count needs it
         first = None
         for steps in range(1, 100000):
-            bound = math.fsum(c / (m + 1) / steps ** (m + 1) for m, c in enumerate(rows)) * (1.0 + certified.ROUNDING)
+            if windowed is None:
+                bound = math.fsum(c / (m + 1) / steps ** (m + 1) for m, c in enumerate(rows))
+            else:
+                patched = certified_patched_rows(windowed, patch, steps, unit.order, work)
+                if patched is None:  # the verifier's patch norms at this step count are over the work cap
+                    continue
+                bound = math.fsum(c / (m + 1) for m, c in enumerate(patched))
+            bound *= 1.0 + certified.ROUNDING
             room = limit / steps - bound
             if room <= 0.05 * limit / steps:
                 continue
@@ -1470,14 +1560,33 @@ def _formula_slug(order):
 SUPERSEDED_CERTIFIED = {"baseline-heisenberg-ring-100q-suzuki4-certified": 10996}
 
 
+TIMED_CERTIFIED_MODELS = {"schwinger_truncated_t14"}
+
+
 def certified_baseline_id(task, order, steps=None):
     """The baseline's id; given its steps, a baseline that supersedes a committed one gets its own id."""
     # The task's name without its time and epsilon: "-t" and a digit, so that a name such as "schwinger-truncated" stays.
-    name = re.sub(r"-t[0-9][0-9.]*-eps.*$", "", task["id"].split(".", 1)[1])
+    slug = task["id"].split(".", 1)[1]
+    if task.get("model") in TIMED_CERTIFIED_MODELS:
+        name = re.sub(r"-eps.*$", "", slug)
+    else:
+        name = re.sub(r"-t[0-9][0-9.]*-eps.*$", "", slug)
     sid = f"baseline-{name}-{_formula_slug(order)}-certified"
     if steps is None or SUPERSEDED_CERTIFIED.get(sid, steps) == steps:
         return sid
     return f"{sid.removesuffix('-certified')}-{steps}-steps-certified"
+
+
+# provenance.references of a certified baseline (SUBMIT.md, section 3): the task's source where one is cited, the
+# formula's own source for the optimised fourth-order formulas, and the rotation synthesis. Envelopes written before
+# these lists carry none; the rebuild compares only the circuit.
+CERTIFIED_TASK_REFERENCES = {"schwinger_truncated_t14": ["farrell2024quantum"]}
+CERTIFIED_FORMULA_REFERENCES = {4: ["suzuki1991general"], O4: ["arXiv:2211.02691"],
+                                BM4: ["doi:10.1016/S0377-0427(01)00492-7"]}
+
+
+def certified_references(task, order):
+    return CERTIFIED_TASK_REFERENCES.get(task["model"], []) + CERTIFIED_FORMULA_REFERENCES.get(order, []) + ["ross2016optimal"]
 
 
 def certified_submission(task, suite, formula, recipe, *, source_repository, source_revision):
@@ -1494,7 +1603,8 @@ def certified_submission(task, suite, formula, recipe, *, source_repository, sou
                    "pygridsynth": version("pygridsynth"), "max_error_over_epsilon": MAX_ERROR_OVER_EPSILON},
         "artifact": {"kind": "synthesis-circuit", "path": verify.CIRCUIT_FILE,
                      "sha256": verify.sha256_bytes(text.encode("ascii"))},
-        "provenance": {"source_repository": source_repository, "source_revision": source_revision},
+        "provenance": {"source_repository": source_repository, "source_revision": source_revision,
+                       "references": certified_references(task, recipe["order"])},
     }
     return sid, {verify.CIRCUIT_FILE: text, verify.ENVELOPE_FILE: json.dumps(env, indent=1, ensure_ascii=False) + "\n"}
 
@@ -1843,6 +1953,19 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
         rec = env["recipe"]
         suite = verify.load_suite()
         accepted_versions = verify.accepted_suite_versions(suite)
+        if rec.get("check") == "block-encoding":  # the block-encoding track's own builders
+            import be_baselines
+            task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+            if task["system_qubits"] > be_baselines.HEAVY_QUBITS and not ids:  # minutes to write: rebuild it by id
+                print(f"{d.name}: skipped, {task['system_qubits']} system qubits", flush=True)
+                continue
+            raw = verify.read_entry_circuit(d, (d / verify.ENVELOPE_FILE).read_bytes())  # or the artifact by hash
+            if isinstance(raw, str):
+                raise SystemExit(f"{d.name}: {raw}")
+            got = be_baselines.reproduces(task, rec, raw.decode("ascii"))
+            print(f"{d.name}: {got or 'DIFFERS'}", flush=True)
+            bad += [] if got else [d.name]
+            continue
         if "mixed_from" in rec and skip_mixed:
             continue
         if "mixed_from" in rec:
@@ -1896,6 +2019,18 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
             order = next(o for o, v in driven.VARIANTS.items() if v == rec["variant"])
             circ = driven.circuit(task, order, rec["steps"], synth, rec["rotation_precision"])
+            same = verify.dumps_circuit(task["id"], circ["n_qubits"], circ["gates"]).encode() == (
+                d / verify.CIRCUIT_FILE).read_bytes()
+            print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
+            bad += [] if same else [d.name]
+            continue
+        if rec.get("script") == "baselines/bosonic.py":  # split-operator baseline for lattice phi^4
+            import bosonic
+            if rec["pygridsynth"] != version("pygridsynth"):
+                raise SystemExit(f"{d.name}: recorded pygridsynth {rec['pygridsynth']!r} is not installed")
+            task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+            circ = bosonic.circuit(task, rec["steps"], synth, rec["rotation_precision"],
+                                   order=rec.get("order", 2), merge=rec.get("merge", True))
             same = verify.dumps_circuit(task["id"], circ["n_qubits"], circ["gates"]).encode() == (
                 d / verify.CIRCUIT_FILE).read_bytes()
             print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)

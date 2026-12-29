@@ -6,6 +6,11 @@ submission are the base branch's, never the pull request's.
 
     python verify/verify_changed.py --root ../submitted --base origin/main [--out-dir DIR]
     python verify/verify_changed.py --root . --all [--jobs N] [--shard K/N] [--out-dir DIR]
+    python verify/verify_changed.py ... --heavy only
+
+An entry of a task this checkout's suite marks "heavy_check" (FeMoco: about 20 minutes and 6.3 GB a check) is
+left out by default (--heavy skip), and a line names it. CI verifies those entries in steps of their own, one at
+a time, with --heavy only (pr-checks.yml, site.yml and reverify.yml; CONTRIBUTING.md, "Time budget").
 
 A baseline that the change adds is not yet listed in the base branch's suite,
 so its submission.json cannot be judged here. Its circuit is, if the base branch
@@ -81,6 +86,12 @@ def sweep_cost(directory):
     It only balances the shards of --shard, so an unreadable file counts for its size, or nothing.
     """
     cost = 0
+    try:  # an artifact given by hash counts for its declared size
+        art = verify.layout.blob_artifact((pathlib.Path(directory) / verify.ENVELOPE_FILE).read_bytes())
+        if art is not None and isinstance(art.get("size"), int):
+            cost += art["size"]
+    except OSError:
+        pass
     for path in pathlib.Path(directory).glob("circuit*.txt"):
         try:
             with path.open("rb") as f:
@@ -103,8 +114,14 @@ def deferred_baselines(root, ids):
 
 def known_task_circuit(directory):
     """(circuit, sha256) of a submission whose task this checkout knows, or None if it cannot tell."""
-    raw = verify._read_regular(pathlib.Path(directory) / verify.CIRCUIT_FILE, verify.MAX_CIRCUIT_BYTES,
-                               verify.CIRCUIT_FILE)
+    directory = pathlib.Path(directory)
+    raw_env = verify._read_regular(directory / verify.ENVELOPE_FILE, verify.MAX_ENVELOPE_BYTES, verify.ENVELOPE_FILE)
+    try:
+        # circuit.txt, or the artifact the envelope gives by hash if this checkout's suite/blobs.json pins it
+        raw = (verify._read_regular(directory / verify.CIRCUIT_FILE, verify.MAX_RECIPE_BYTES, verify.CIRCUIT_FILE)
+               if isinstance(raw_env, str) else verify.read_entry_circuit(directory, raw_env))
+    except verify.blobs.BlobError:
+        return None
     if isinstance(raw, str):
         return None
     try:
@@ -219,6 +236,26 @@ def _restore_timeout_handlers(prev_term, prev_alrm, timeout_seconds):
     signal.signal(signal.SIGTERM, prev_term)
 
 
+def _unmirrored_reason(directory):
+    """Reason string if `directory` is a contributor 'blob': true entry not yet mirrored to this repo's release."""
+    env_path = pathlib.Path(directory) / verify.ENVELOPE_FILE
+    try:
+        art = verify.layout.blob_artifact(env_path.read_bytes())
+    except OSError:
+        return None
+    if art is None or art.get("sha256") in verify.blob_pins():
+        return None
+    release = verify.blobs.default_release(verify.SUITE_DIR / "blobs.json")
+    try:
+        entry, _ = verify.blobs.artifact_pin(art, release, max_uncompressed=verify.MAX_RECIPE_BYTES)
+    except ValueError as e:
+        return str(e)
+    if verify.blobs.check_mirror_exists(entry):
+        return None
+    return (f"artifact {entry['name']} is not yet mirrored to {entry['url']}; a maintainer must run the "
+            "mirror-blob workflow for this pull request before merging")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", required=True, help="the submitted tree")
@@ -228,6 +265,8 @@ def main(argv=None):
     ap.add_argument("--shard", type=shards.shard_arg, metavar="K/N",
                     help="with --all: verify only part K of the N parts the submissions are split into")
     ap.add_argument("--out-dir", help="write each receipt here")
+    ap.add_argument("--heavy", choices=("skip", "only", "include"), default="skip",
+                    help="entries of the tasks suite.json marks heavy_check: left out (default), alone, or with the rest")
     ap.add_argument("--timeout-seconds", type=float, default=None,
                     help="optional wall-clock timeout; exits 124 as an infrastructure timeout")
     args = ap.parse_args(argv)
@@ -242,6 +281,14 @@ def main(argv=None):
     except (subprocess.CalledProcessError, OSError, ValueError) as e:
         print(f"FAIL: cannot list the submissions to verify; failing closed ({e})")
         return 1
+    if args.heavy != "include":
+        heavy = verify.heavy_task_ids()
+        is_heavy = {sid: verify.entry_task_id(root / "submissions" / sid) in heavy for sid in ids}
+        if args.heavy == "skip":
+            for sid in ids:
+                if is_heavy[sid]:
+                    print(f"skip  {sid}: an entry of a heavy task, verified on its own with --heavy only", flush=True)
+        ids = [sid for sid in ids if is_heavy[sid] == (args.heavy == "only")]
     if args.shard:
         k, n = args.shard
         mine = shards.split({sid: sweep_cost(root / "submissions" / sid) for sid in ids}, n)[k - 1]
@@ -278,6 +325,11 @@ def main(argv=None):
                 print(f"ok    {sid}: {verify.figures(res)}"
                       + (" (a new baseline: circuit only, the tests job checks its submission.json)"
                          if sid in circuits else ""), flush=True)
+                if not args.all and sid not in circuits:
+                    mirror_why = _unmirrored_reason(root / "submissions" / sid)
+                    if mirror_why:
+                        failed += 1
+                        print(f"FAIL  {sid}: {mirror_why}", flush=True)
                 better = [] if args.all or sid in circuits else matched_or_beaten_by(res, verify.ROOT / "submissions")
                 if out and not args.all and sid not in circuits:
                     (out / f"{sid}.summary.json").write_text(json.dumps(pr_summary(res, better), indent=1) + "\n")

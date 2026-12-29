@@ -11,7 +11,7 @@ Look at the task's frontier first: `uv run --frozen python cli/synth.py frontier
 - **It moves the frontier.** An entry is worth filing when no existing entry matches or beats it on all three of T-count, T-depth and ancillas. A dominated circuit can still be valid, but it adds nothing to the board.
 - **It clears the 5% bar.** A significant record cuts T-count or T-depth by at least 5% while the other rises by at most 5%, against one point of the significance frontier that uses no more ancillas. A large gain on one axis bought with more than 5% on the other is a record, not a significant record.
 - **It opens an ancilla cell.** Each task shows a frontier per ancilla budget (`ancillas ≤ k`). Matching an entry with fewer ancillas is a record, though never significant on that ground alone.
-- **It explains itself.** A `notes/<id>.md` that says what was done and why it works, with code others can run, lets the next person build on it.
+- **It explains itself.** A `notes/<id>.md` that says what was done and why it works, what was searched and what did not work, and how to rebuild the circuit, lets the next person build on it. Code others can run, a [recipe](recipes/README.md) or a pinned public source, is best; without one, the note writes the circuit's final choices down as data.
 
 Three kinds of entry are welcome even when they lose. Each is verified and listed with its receipt like any entry, and a dominated one is never a frontier point.
 
@@ -19,7 +19,7 @@ Three kinds of entry are welcome even when they lose. Each is verified and liste
 - **A tool's own published configuration,** declared `"general"`. A tool's developers may file one more configuration per tool, beyond the run as it is: one entry with it on each task. It must meet four conditions:
   - **Published elsewhere:** it is published independently of this board, as a release preset or in a paper, and the note cites it by version.
   - **Every task:** it is filed on every scored task the tool supports, not only on those where it does well.
-  - **Chosen blind:** it was chosen without running it on these tasks. Nobody can check this; it rests on the filer's word. A configuration picked by running it on these tasks is `"instance_specific"` under the rule in [section 3](#3-write-submissionjson), and this exception does not cover it.
+  - **Chosen blind:** it was fixed without running it on these tasks, not even to set its steps or precisions. Nobody can check this; it rests on the filer's word. A configuration tuned by running it on these tasks may well be `"general"` under the rule in [section 3](#3-write-submissionjson), but this exception does not cover it: it is an ordinary entry, worth filing only if it reaches the frontier.
   - **From the developers:** the handle that opens the pull request is a public maintainer handle of the tool, such as one listed in its repository.
 - **The first entry with a method tag.** One dominated entry per method tag per task may be filed when no entry on that task uses the tag yet. It needs a `notes/<id>.md` and a [recipe](recipes/README.md) or a pinned public source. Tags are self-declared, so a maintainer checks at review that the tag fits the method. A person decides to file it; an agent does not file one on its own initiative.
 
@@ -156,18 +156,44 @@ uv run --frozen python cli/synth.py check-rz <task id> --gates rotations.json
 - The file must be written exactly as `json.dumps(doc, indent=1, ensure_ascii=False)` writes it, plus a final newline; `uv run --frozen python verify/check_submissions_format.py --fix` rewrites it that way.
 - If an AI model or tool helped, name it in `provenance.agent_model` and `provenance.agent_harness`, not in `authors`.
 - `provenance.references` is optional: leave it out, or list the works the entry builds on, each once. An item is an arXiv id (`arXiv:2209.03478`, or `arXiv:quant-ph/0505030`), a DOI (`doi:10.1073/pnas.1801723115`) or a key of [`refs.bib`](refs.bib) such as `childs2018toward`. The entry page links them to arxiv.org, doi.org and the board's References page. The pull-request checks refuse a key `refs.bib` lacks; cite such a work by its arXiv id or DOI. Check every item against its arXiv or DOI page: never list a work you have not read.
-- `training_regime` is required for a new entry. It says what you chose by looking at this task's own unitary or error, including by running the verifier:
-  - `"general"`: nothing, or only the number of steps and one rotation precision shared by the whole circuit. Everything else follows from a rule that applies unchanged to other Hamiltonians. Example: a standard fourth-order Suzuki formula, with the precision loosened until the circuit only just passes.
-  - `"instance_specific"`: anything else. Example: a term order found by annealing against the exact Trotter error. Fitted splitting coefficients, separate precisions for different rotations and searched gate words count too.
-  - **Trying a few variants of a method** is `"instance_specific"` when the verifier, or this task's own unitary or error, decided which one you kept, however short the list was. Examples: the formula order, the order of the groups, or a threshold picked from a grid of three. It is `"general"` when the choice was fixed in advance, or follows from a rule that looks only at the Hamiltonian's terms, such as "group by Pauli type" or "apply terms below 1% of the largest once".
-  - **Reusing another entry's structure.** A choice keeps the regime of how it was made. A grouping, order, weights or words that anyone picked by looking at this task's unitary or error is `"instance_specific"` when reused. A part that follows from a rule on the terms stays `"general"`, wherever you read it. A search on other instances, fixed beforehand, stays `"general"`.
+- `training_regime` is required for a new entry. It tells a reader whether your result would carry over to a new Hamiltonian without a new search on this one. The line falls between the circuit's accuracy and its structure. Running the verifier counts as looking at this task's own unitary or error.
+  - `"general"`: what you chose by looking at this task's own unitary or error sets only how accurate the circuit is, or picks a method from a fixed list you named in advance. That covers:
+    - the number of steps;
+    - rotation precisions, one for the whole circuit or one per class of rotation;
+    - bit widths and truncation thresholds, such as a block encoding's coin, angle and basis bits, its `pg_delta` and its factorization truncation;
+    - how many factors or terms to keep;
+    - a pick among standard methods named in advance, such as "Suzuki 2, Suzuki 4 or BM4, whichever is cheapest at ε".
+
+    Tuning these with the verifier in the loop is fine. The test: a reader could run the same procedure on another Hamiltonian of the same kind and get a comparable circuit, with no search that depends on this instance. Examples: a standard fourth-order Suzuki formula, with the precision loosened until the circuit only just passes; a double-factorized block encoding whose coin, angle and basis bit widths and factorization truncation were chosen to meet the task's δ.
+  - `"instance_specific"`: the circuit's structure was searched or fitted to this instance. Examples: a term order or grouping found by annealing against the exact Trotter error; fitted splitting coefficients or angles; searched gate words; per-term choices made by looking at this task's exact error; constants fitted on a set of instances that includes this one, as for the layered BeH₂ baselines.
+  - **Trying a few variants of a method.** What you varied decides, not how the one you kept was picked. Keeping the cheapest of a list of methods named in advance, or of a grid of steps, precisions, bit widths or thresholds, is `"general"`, even when the verifier decided. Keeping the best of several term orders, groupings, splittings or words, judged on this task's unitary or error, is `"instance_specific"`, however short the list was. A structure that follows from a rule that looks only at the Hamiltonian's terms, such as "group by Pauli type" or "apply terms below 1% of the largest once", is `"general"`.
+  - **Reusing another entry's structure.** A choice keeps the regime of how it was made. A grouping, order, weights or words that anyone searched or fitted against this task's unitary or error is `"instance_specific"` when reused. A part that follows from a rule on the terms stays `"general"`, wherever you read it. A search on other instances, fixed beforehand and excluding this one, stays `"general"`.
     - `submissions/hubbard-2x2-8q-suzuki4-diagonalised/` takes its three groups from `submissions/hubbard-2x2-8q-term-order-search/`, which found them by annealing against this task's exact error. Its author chose only the formula, the steps and one precision, but the groups make it `"instance_specific"`, as it declares.
     - The even-odd hopping groups of `submissions/baseline-hubbard-chain-suzuki4-even-odd-hopping-parallel/` follow from a rule on the terms (`even-odd-hopping` in `baselines/baselines.py`). Reused on the Hubbard 1x4 task, they stay `"general"`.
-  - Merged entries keep what they declared before these rules, so some that would now be `"general"` say `"instance_specific"`, and the reverse may happen.
+  - Merged entries keep what they declared under earlier, stricter rules, so many that would now be `"general"` say `"instance_specific"`. Their files are not changed.
   - The board shows the value as self-reported, filters on it and exports it in `leaderboard.json`. Below a task's frontier it names the lowest T-count and T-depth among the baselines and the entries that declare `"general"`, as an unranked comparison, unless the frontier holds only those. The value never affects the ranking.
-- `provenance` decides how the board marks your entry's source, which never affects its rank. A public web address with a full commit hash is marked `declared-source`, as your claim and not as checked. Without both, the entry is marked `unpublished`. If nothing is public, write `"unpublished"` in both fields. A merged [recipe](recipes/README.md) changes the mark to `recipe`, the only one the tests check. `leaderboard.json` exports the mark as `source_status`.
+- `provenance` decides how the board marks your entry's source, which never affects its rank. A public web address with a full commit hash is marked `declared-source`, as your claim and not as checked. Without both, the entry is marked `unpublished`. If nothing is public, write `"unpublished"` in both fields, and give the circuit's final choices as data in the Reproduction section of `notes/<id>.md` (see [Write-ups and fieldnotes](#write-ups-and-fieldnotes-optional)). A merged [recipe](recipes/README.md) changes the mark to `recipe`, the only one the tests check. `leaderboard.json` exports the mark as `source_status`.
 - `builds_on` is optional: a list of the ids of entries already on the board that yours builds on, such as `"builds_on": ["hubbard-1x4-8q-dst-splitting-mitm"]` for a circuit that starts from that entry's. Your entry page links to each one, and each one's page links back to yours. Name only baselines and entries merged before yours; the board drops any other id. It is a board-only field: the verifier and the pull-request checks do not read it, and the board ignores the whole field, with a warning in its build log, unless it is a non-empty list of entry ids. Nothing checks the claim, and it never affects the ranking. Credit an outside source, such as a paper or another repository, in `method.name` or your write-up instead.
 - The method, any self-reported numbers and the provenance are shown on the board as declared by you. Everything ranked is recomputed by the verifier.
+- **A circuit over 2 MB is given by hash.** A committed circuit file takes at most 2 MB (2,000,000 bytes) in git (`verify/check_added_blobs.py`, `MAX_GIT_CIRCUIT_BYTES`, mirrored by the pre-commit hook), matching any other file. That cap is apart from what the verifier reads, which stays 8 MiB for a gate list or formula and 16 MiB for a block-encoding recipe. A larger artifact is not committed: your directory holds `submission.json` alone, and its `artifact` pins the file outside git (issue #484).
+  1. **Host the file** as a release asset on your own public GitHub repository or fork (for example, `gh release upload <tag> <file>`). Only `https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>` URLs are fetched.
+  2. **Optionally compress with gzip** (`gzip -n -9 circuit.txt`, recommended for large block-encoding recipes). When compressed, set `"encoding": "gzip"` and include `"compressed_sha256"` and `"compressed_size"` for the downloaded `.gz` asset; `"sha256"` and `"size"` always refer to the **uncompressed** canonical circuit file so receipts and duplicate checks are invariant to compression settings. Decompression stops at the format's uncompressed cap (16 MiB for recipes, 8 MiB for gate lists/formulas). A `.gz` may not be declared larger than its contents by more than 0.1% plus 4 KiB (`verify/blobs.py`, `max_compressed_size`), and nothing may follow the gzip member.
+  3. **Write `submission.json`** with `"blob": true`:
+     ```json
+     "artifact": {
+       "kind": "synthesis-circuit",
+       "path": "circuit.txt",
+       "sha256": "<uncompressed SHA-256>",
+       "size": 14412269,
+       "blob": true,
+       "url": "https://github.com/<owner>/<repo>/releases/download/<tag>/circuit.txt.gz",
+       "encoding": "gzip",
+       "compressed_sha256": "<compressed SHA-256>",
+       "compressed_size": 2150432
+     }
+     ```
+     For an uncompressed upload, omit `"encoding"`, `"compressed_sha256"`, and `"compressed_size"`. An optional `"tag"` names the target release tag on this repository (default: `data`).
+  4. **Mirror before merge.** Pull-request checks verify mirror-first from this repository's release and may fall back to your `artifact.url` on HTTP 404. Before merging, a maintainer runs the `mirror-blob` workflow (`.github/workflows/mirror-blob.yml`, backed by `verify/mirror_blob.py`), which fetches your asset, verifies every hash and size, and uploads `<sha256>.txt` (or `<compressed_sha256>.txt.gz`) to this repository's release without `--clobber`. On `main` and in weekly `reverify.yml`, only this repository's mirrored release is trusted. Existing task baselines pinned in `suite/blobs.json` continue to omit `url`.
 
 ### Family entries
 
@@ -263,7 +289,7 @@ The cheapest mixtures make the mean exact: the elements' errors cancel on averag
 
 ### Entries for a block-encoding task
 
-No block-encoding task is open yet; [the README](README.md#the-block-encoding-track) states the track's rules. An entry there is a circuit U whose block ⟨0|U|0⟩ encodes (H + shift) / α. As a gate list, `circuit.txt` reads:
+The open tasks are the hydrogen chains `block-encoding.h4-chain-sto3g-8q-delta1e-2` and `block-encoding.h8-chain-sto3g-16q-delta1e-2`; [the README](README.md#the-block-encoding-track) states the track's rules. Write the file below with your own tool, then run `cli/synth.py new` as for any task, giving the file with `--block-encoding FILE` in place of `--gates`: it verifies the entry and writes it. An entry there is a circuit U whose block ⟨0|U|0⟩ encodes (H + shift) / α. As a gate list, `circuit.txt` reads:
 
 ```text
 synthesis-block-encoding 1
@@ -311,7 +337,8 @@ data basis <count> <bits> <base64>
 
 - **The builder** is one the verifier knows. Today there is one, `reflected-df-one-orbital-1`: double factorization with the reflection, one orbital rotated at a time, lean, with select-swap lookups. [`verify/be_recipe.py`](verify/be_recipe.py) states what each array holds.
 - **The data** are packed unsigned integers, most significant bit first, in standard base64. The arrays are `outer_alt`, `outer_keep`, `inner_alt`, `inner_keep`, `coef_negative`, `active`, `factor_negative` and `basis`, in that order, each with the count and bit width the layout implies.
-- **The bases** are each factor's Givens angles at `basis_bits`. The verifier rebuilds every label's angles from them and quantises them to `angle_bits`, so the file stays small: about 8.1 MB for FeMoco at 28 basis bits, under the 8 MiB cap.
+- **The bases** are each factor's Givens angles at `basis_bits`. The verifier rebuilds every label's angles from them and quantises them to `angle_bits`, so the file stays small: about 8.1 MB for FeMoco at 28 basis bits. A recipe may take 16 MiB, twice the cap of a gate list; one over 2 MB is [given by hash](#3-write-submissionjson), not committed.
+- **The check of a recipe is staged** ([`verify/be_staged.py`](verify/be_staged.py)): the same proof, with each lookup proven on its own gates and applied to all labels at once, in place of a walk over each of its gates. Every figure is still counted on the gate list as it is built.
 - **Nothing in it is trusted:** a wrong table, sign or basis builds a circuit whose block is not (H + shift) / α, and the check fails it. The receipt records the SHA-256 of the gate list the verifier built.
 - **The writer** of [`spikes/be_recipe_writer.py`](spikes/be_recipe_writer.py) makes a recipe from integrals, as an entrant's own tool would.
 
@@ -353,11 +380,17 @@ The pull request checks refuse a PR that:
 
 ## Write-ups and fieldnotes (optional)
 
-- **Entry write-up (`notes/<id>.md`):** a short UTF-8 Markdown note (up to 32 KiB) explaining how `<id>` was synthesized, rendered on the entry's page. Add it alongside `submissions/<id>/` or in a follow-up PR opened by one of `<id>`'s authors.
+- **Entry write-up (`notes/<id>.md`):** a short UTF-8 Markdown note (up to 32 KiB) explaining how `<id>` was synthesized, rendered on the entry's page. Add it alongside `submissions/<id>/` or in a follow-up PR opened by one of `<id>`'s authors. Start from [`notes/TEMPLATE.md`](notes/TEMPLATE.md), whose sections are:
+  - **Approach:** what the circuit does and why it should work.
+  - **What was searched:** what you varied, how many candidates you tried, the seeds, and what you scored them against.
+  - **Dead ends:** what did not work, with numbers.
+  - **Tools and compute:** the model and harness as in `provenance`, the libraries with their versions, and roughly how much compute it took.
+  - **Reproduction:** a recipe, a public source pinned at its full commit, or the circuit's final choices as data: the step count, every rotation precision in full, the term order and grouping, the rotation words or angles, and any seeds. An entry whose `provenance.source_repository` is `"unpublished"` and that has no recipe must give its final choices this way.
+  - **Results and tradeoffs:** the verified figures, and what drove the gain.
 - **Rebuild recipe (`recipes/<id>.py`):** a short script that builds the merged entry again, byte for byte. The tests check it and the entry's page links to it. See [`recipes/`](recipes/).
 - **Fieldnotes (`fieldnotes/YYYY-MM-DD-<slug>.md`):** dated Markdown notes (up to 32 KiB) on failed, abandoned, or exploratory synthesis attempts, rendered on the board's Fieldnotes page. Start with YAML frontmatter crediting your GitHub handle (`title`, `date`, `author: "@your-handle"`, `task` with one task id or several separated by commas; one lowercase `key: value` per line, each key once), and note the method/settings tried, the error and cost reached, why it was abandoned, and what would make a retry worthwhile.
 - Only the authors of an entry may later change or remove its `notes/<id>.md`, and only a fieldnote's author may change or remove that fieldnote (its `author:` line never changes).
-- Both `notes/` and `fieldnotes/` are checked by `verify/check_prose.py`: cite only paths that exist in the repository (or pin an external repository), leave no placeholder comments or checklist scaffolding, and never cite gitignored outputs.
+- Both `notes/` and `fieldnotes/` are checked by `verify/check_prose.py`: cite only paths that exist in the repository (or pin an external repository), leave no placeholder comments or checklist scaffolding, and never cite gitignored outputs. A note that a pull request adds must also have a Reproduction section: a heading that names Reproduction or Reproducibility, with text under it. Notes merged before this rule are left as they are.
 
 ## How it is ranked
 

@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/test_check_prose.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: pytest functions, synthesis paths and ignored directories; code-revision tests dropped
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: pytest functions (no main() harness or fullboard marker), synthesis paths and ignored directories; code-revision tests dropped
 """Tests for verify/check_prose.py.
 
 Fixtures are synthetic (written to a temp tree) so the suite does not depend on
@@ -692,3 +692,89 @@ def test_the_fieldnote_name_is_the_one_the_workflow_treats_as_data():
     root = pathlib.Path(__file__).resolve().parent.parent
     text = (root / ".github" / "workflows" / "pr-checks.yml").read_text()
     assert check_prose.FIELDNOTE_NAME.pattern + "$" in text
+
+
+# --- a new note says how to rebuild its entry --------------------------------------
+
+REPRO_NOTE = "# x\n\n## Approach\n\nTrotter.\n\n## Reproduction\n\n- 12 steps, precision 1e-4.\n"
+BARE_NOTE = "# x\n\n## Approach\n\nTrotter, 12 steps.\n"
+
+
+def _note_repo(tmp_path, head, base=None, rename=False):
+    """A repo whose `pr` branch adds notes/e.md (or edits the one `base` puts on main), then the check in diff mode."""
+    def git(*a):
+        subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    for sid in ("e", "f"):
+        (tmp_path / "submissions" / sid).mkdir(parents=True)
+        (tmp_path / "submissions" / sid / "circuit.txt").write_text("x\n")
+    if base is not None:
+        (tmp_path / "notes").mkdir()
+        (tmp_path / "notes" / "e.md").write_text(base)
+    git("add", "-A")
+    git("commit", "-qm", "base")
+    git("switch", "-qc", "pr")
+    (tmp_path / "notes").mkdir(exist_ok=True)
+    if rename:
+        git("mv", "notes/e.md", "notes/f.md")
+    (tmp_path / "notes" / ("f.md" if rename else "e.md")).write_text(head)
+    git("add", "-A")
+    git("commit", "-qm", "note")
+    return run("--root", tmp_path, "--base", "main")
+
+
+@pytest.mark.parametrize("heading", ["## Reproduction", "## Reproducibility", "## Key parameters and reproducibility",
+                                     "### How to reproduce", "## REPRODUCTION"])
+def test_a_new_note_with_a_reproduction_section_passes(heading):
+    assert check_prose.missing_reproduction(f"# x\n\n{heading}\n\n12 steps.\n") is None
+
+
+@pytest.mark.parametrize("text,why", [
+    (BARE_NOTE, "no \"## Reproduction\" section"),
+    ("# x\n\n## Reproduction\n\n## Results\n\nT-count 40.\n", "section is empty"),
+    ("# x\n\n## Reproduction\n", "section is empty"),
+    ("# x\n\nWe reproduce the paper.\n", "no \"## Reproduction\" section"),  # prose, not a heading
+    ("# x\n\n```\n## Reproduction\nsteps\n```\n", "no \"## Reproduction\" section"),  # inside a fence
+    ("##### Reproduction\n\nsteps\n", "no \"## Reproduction\" section"),  # the site renders no level-5 heading
+])
+def test_a_note_without_a_usable_reproduction_section_is_named(text, why):
+    assert why in check_prose.missing_reproduction(text)
+
+
+def test_the_template_has_the_reproduction_section_it_asks_for():
+    text = (ROOT / "notes" / "TEMPLATE.md").read_text()
+    assert check_prose.missing_reproduction(text) is None
+    for heading in ("Approach", "What was searched", "Dead ends", "Tools and compute", "Reproduction",
+                    "Results and tradeoffs"):
+        assert f"\n## {heading}\n" in text
+
+
+def test_an_added_note_without_reproduction_is_refused(tmp_path):
+    r = _note_repo(tmp_path, BARE_NOTE)
+    assert r.returncode == 1
+    assert "notes/e.md: new note does not say how to rebuild the entry" in r.stdout
+    assert "notes/TEMPLATE.md" in r.stdout
+
+
+def test_an_added_note_with_reproduction_passes(tmp_path):
+    r = _note_repo(tmp_path, REPRO_NOTE)
+    assert r.returncode == 0, r.stdout
+
+
+def test_an_edit_to_a_note_already_on_the_base_is_not_held_to_it(tmp_path):
+    r = _note_repo(tmp_path, BARE_NOTE + "\nA typo fixed.\n", base=BARE_NOTE)
+    assert r.returncode == 0, r.stdout
+
+
+def test_a_note_renamed_to_a_new_id_counts_as_added(tmp_path):
+    r = _note_repo(tmp_path, BARE_NOTE, base=BARE_NOTE, rename=True)
+    assert r.returncode == 1 and "notes/f.md: new note" in r.stdout
+
+
+def test_the_sweep_and_explicit_files_do_not_apply_the_rule(tmp_path):
+    _note_repo(tmp_path, BARE_NOTE)
+    assert run("--root", tmp_path, "--all").returncode == 0
+    assert run("--root", tmp_path, "--files", "notes/e.md").returncode == 0
+

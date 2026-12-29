@@ -1,8 +1,9 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: site/site_assets.py
-#   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: the board, detail and record-chart scripts dropped, and the styles that only that board's pages used;
-#     SYNTH_CSS appended for the draft banner, level chips, task facts and the charts
+#   commit: 5473ce16bee63f1248f01898ee5fe70966eb61e5
+#   adapted: the board, detail, lazy-loading and record-chart scripts, external share/model icons and styles that only
+#     that board's pages used dropped; SYNTH_CSS appended for the skip link, challenges footer, draft banner, level
+#     chips, task facts and charts
 """Static assets of the site: the palette, the inline SVG marks and icons, and the shared CSS."""
 
 # Palette (single source of truth; the CSS :root and the inline SVGs all draw
@@ -167,6 +168,7 @@ background:var(--bg);box-shadow:0 2px 0 var(--ln)}}
 .board td.num,.board th.num{{text-align:center;
 font-variant-numeric:tabular-nums}}
 .etal{{color:var(--mut)}}
+.board td.unranked,.board th.unranked{{color:var(--mut);font-style:italic}}
 .board tbody tr:hover{{background:#f6f3fb}}
 @media(max-width:1000px){{table.board{{table-layout:auto;min-width:820px}}}}
 /* Narrow screens: rather than drop columns (and hide g, a headline metric)
@@ -229,7 +231,7 @@ a.refkey:hover{{text-decoration:underline}}
 
 # Synthesis-specific styles, appended to the shared look.
 SYNTH_CSS = f"""
-.skip{{position:absolute;left:12px;top:12px;transform:translateY(calc(-100% - 24px));z-index:10;background:#fff;
+.skip{{position:absolute;left:12px;top:12px;transform:translateY(calc(-100% - 24px));z-index:70;background:#fff;
  color:{ACCENT};font-weight:700;padding:10px 16px;border-radius:8px;border:2px solid {ACCENT}}}
 .skip:focus{{transform:none}}
 main:focus{{outline:none}}
@@ -267,6 +269,9 @@ pre.cite{{white-space:pre-wrap;overflow-wrap:anywhere}}
  background:#fff8c5;color:{DARK};border:1px dashed #b59f00}}
 table.board tr.open td{{color:#555}}
 .taskcard p.target{{font-size:12.5px;margin:8px 0 0;color:#333}}
+/* Who leads a task on its first ranked axis: handles can be long, so they wrap anywhere. */
+.leader{{overflow-wrap:anywhere}}
+.taskcard p.leader{{font-size:13.5px;margin:6px 0 0;font-weight:600;color:{DARK}}}
 .trackid{{margin:-12px 0 4px;font-size:12px}}
 .trackid code{{background:none;padding:0;color:#666}}
 /* Task and entry pages open on their figures: one cell per ranked axis. */

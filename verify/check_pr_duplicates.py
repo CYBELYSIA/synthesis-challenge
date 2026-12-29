@@ -1,7 +1,7 @@
 # Provenance: copied from unitaryfoundation/qldpc-challenge
 #   path: verify/check_pr_duplicates.py
 #   commit: 738f95693dc8998f7218c45760931ae613e00c85
-#   adapted: the identity is layout.duplicate_fingerprint of the circuit files, compared with the base branch as well as open PRs; code identities, WL signatures and the (n, k) filter dropped; an entry on a -mixed task also compared with its parent task's
+#   adapted: the identity is layout.duplicate_fingerprint of the circuit files, compared with the base branch as well as open PRs; code identities, WL signatures and the (n, k) filter dropped; an entry on a -mixed task also compared with its parent task's; an entry given by hash (issue #484) compared by its artifact's SHA-256
 """Refuse a submission whose circuit is already on the board or in another open PR.
 
 The circuit grammar is strict (ASCII, LF line endings, one space between
@@ -41,6 +41,14 @@ parent entry: then it is the authors filing their own circuit on the other
 frontier. Only that direction is refused; an entry on a parent task is never
 compared with the -mixed task's.
 
+An entry whose submission.json gives its artifact by hash ("blob": true, verify/blobs.py) commits no circuit
+file. Its identity is the artifact's SHA-256 as the envelope records it, which is also the SHA-256 of a committed
+circuit file with the same bytes. Such an entry is compared, under the same two rules, with every entry given by
+hash and every single circuit.txt on the base branch and in the other open PRs, and a committed circuit with every
+entry given by hash; two committed circuits are compared by fingerprint as above. Nothing is downloaded: the hash
+is read from the envelope, so an artifact named by hash that holds a reordered copy of a circuit is not caught here
+(the verifier's warning about an entry that is matched or beaten still applies).
+
 Two PRs checked in the same window both see each other as open, and the one
 merged first then sits on the base branch, so the second is refused on its
 next run either way.
@@ -68,6 +76,7 @@ given.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -113,6 +122,50 @@ def is_circuit(path):
     """Return whether a changed path is a submission's circuit."""
     m = _SUBMISSION_PATH.fullmatch(path)
     return m is not None and layout.is_circuit(m.group(1))
+
+
+def is_envelope(path):
+    """Return whether a changed path is a submission's submission.json, which may give its artifact by hash."""
+    m = _SUBMISSION_PATH.fullmatch(path)
+    return m is not None and m.group(1) == layout.ENVELOPE_FILE
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def artifact_hashes(envelopes, circuits):
+    """{entry directory: (SHA-256, given by hash)} for the entries in {envelope path: bytes} and {circuit path: bytes}.
+
+    An envelope with `"blob": true` gives the SHA-256 it records; a single circuit.txt gives the SHA-256 of its
+    bytes, which is what a receipt records as the artifact's. A family entry has no one artifact and is left out.
+    """
+    found = {}
+    for path, data in circuits.items():
+        directory, name = path.rsplit("/", 1)
+        if name == layout.CIRCUIT_FILE:
+            found[directory] = (hashlib.sha256(data).hexdigest(), False)
+    for path, data in envelopes.items():
+        art = layout.blob_artifact(data)
+        sha = art.get("sha256") if art is not None else None
+        if isinstance(sha, str) and _SHA256.fullmatch(sha):
+            found[path.rsplit("/", 1)[0]] = (sha, True)
+    return found
+
+
+def hash_collisions(mine, theirs, number=None):
+    """Pairs of entries with one artifact SHA-256, at least one of them given by hash.
+
+    `mine` and `theirs` are artifact_hashes() results; `number` is the open PR `theirs` comes from, or None for the
+    base branch, where an entry at this PR's own path is the version it replaces. Two committed circuits are left
+    to the fingerprint comparison. Returns (path, other path, SHA-256, number) tuples.
+    """
+    by_sha = {}
+    for where, (sha, blob) in theirs.items():
+        by_sha.setdefault(sha, []).append((where, blob))
+    return [(path, other, sha, number)
+            for path, (sha, blob) in sorted(mine.items())
+            for other, oblob in sorted(by_sha.get(sha, []))
+            if (blob or oblob) and not (number is None and other == path)]
 
 
 # Bytes of circuits to reorder for one other open PR, so that no PR can slow this
@@ -209,17 +262,17 @@ def same_authors(new, old):
     return bool(new) and new <= old
 
 
-def changed_circuits(root, base):
+def changed_circuits(root, base, kind=is_circuit):
     """Return the paths of the submission circuits the PR adds or modifies relative to `base`.
 
     Three-dot, so only the PR's own side of the diff counts; a deletion carries
-    no circuit to compare.
+    no circuit to compare. With `kind=is_envelope`, the submission.json files instead.
     """
     out = _run_text(
         ["git", "diff", "-z", "--name-only", "--no-renames", "--diff-filter=AM", f"{base}...HEAD", "--", "submissions"],
         cwd=root,
     )
-    return [f for f in out.split("\0") if is_circuit(f)]
+    return [f for f in out.split("\0") if kind(f)]
 
 
 def _clean_env():
@@ -248,14 +301,22 @@ def _read_blobs(root, specs, git_dir=None):
     return blobs
 
 
-def base_circuits(root, base):
-    """Return {fingerprint: [path, ...]} for every submission circuit on `base`."""
+def base_circuits(root, base, hashes=None):
+    """Return {fingerprint: [path, ...]} for every submission circuit on `base`.
+
+    With a dict `hashes`, also fill it with artifact_hashes() of every entry on `base`, entries given by hash
+    included, from the same reading of the tree.
+    """
     out = _run_text(["git", "ls-tree", "-z", "-r", "--name-only", base, "--", "submissions/"], cwd=root)
     paths = [f for f in out.split("\0") if is_circuit(f)]
     found = {}
     blobs = dict(zip(paths, _read_blobs(root, [f"{base}:{p}" for p in paths])))
     for where, fp in fingerprints(blobs).items():
         found.setdefault(fp, []).append(where)
+    if hashes is not None:
+        envelopes = [f for f in out.split("\0") if is_envelope(f)]
+        hashes.update(artifact_hashes(dict(zip(envelopes, _read_blobs(root, [f"{base}:{p}" for p in envelopes]))),
+                                      blobs))
     return found
 
 
@@ -282,7 +343,7 @@ def open_prs(repo, exclude):
 
 
 def pr_circuits(repo, number):
-    """Return the paths of the submission circuits PR `number` adds or modifies."""
+    """Return the paths of the submission circuits and submission.json files PR `number` adds or modifies."""
     out = _run_text(
         [
             "gh",
@@ -293,7 +354,7 @@ def pr_circuits(repo, number):
             '.[] | select(.status != "removed") | .filename',
         ]
     )
-    return [f for f in out.splitlines() if is_circuit(f)]
+    return [f for f in out.splitlines() if is_circuit(f) or is_envelope(f)]
 
 
 def _remote_matches_repo(url, repo):
@@ -449,7 +510,7 @@ def _same(path):
     return layout.same_circuit(path.endswith("/"))
 
 
-def verdict(found, pr_number, prs, on_base=(), copies=()):
+def verdict(found, pr_number, prs, on_base=(), copies=(), by_hash=()):
     """Return (exit code, lines to print) for the collisions found.
 
     A circuit already on the base branch, or the same as one in a
@@ -460,9 +521,24 @@ def verdict(found, pr_number, prs, on_base=(), copies=()):
     parent task, `other`, on the base branch when `number` is None or else in
     open PR `number`; it is refused under the same rule. The lines carry
     GitHub's ::error:: and ::warning:: prefixes so they surface as annotations
-    on the run.
+    on the run. `by_hash` holds hash_collisions() tuples, (path, other, SHA-256,
+    number), for an entry that has the artifact of another, on the base branch
+    when `number` is None or else in open PR `number`, under the same rule.
     """
     lines, code = [], 0
+    for path, other, sha, number in sorted(by_hash, key=lambda c: (c[3] or 0, c[0], c[1])):
+        what = f"{path} has the same artifact as {other} (SHA-256 {sha})"
+        if number is None:
+            code = 1
+            lines.append(f"::error::{what}, already on the board; a circuit is submitted once")
+        elif pr_number <= 0 or number < pr_number:
+            code = 1
+            lines.append(f"::error::{what} in open PR #{number} by {prs.get(number, {}).get('author', '?')}: a circuit "
+                         f"is submitted once; this PR is the later filing, so it waits until #{number} has merged or "
+                         "been withdrawn")
+        else:
+            lines.append(f"::warning::{what} in open PR #{number} by {prs.get(number, {}).get('author', '?')}; this "
+                         f"PR is the earlier filing and may merge, #{number} is held by this check")
     for path, other in on_base:
         code = 1
         lines.append(
@@ -538,20 +614,31 @@ def main(argv=None):
 
     try:
         changed = changed_circuits(args.root, args.base)
+        changed_envelopes = changed_circuits(args.root, args.base, kind=is_envelope)
     except subprocess.CalledProcessError as e:
         print(f"could not diff vs {args.base}: {e.stderr.strip()}; failing closed")
         return 1
-    if not changed:
+    raw, envelopes = {}, {}
+    for path in changed_envelopes:
+        try:
+            envelopes[path] = read_capped(os.path.join(args.root, path), ENVELOPE_CAP)
+        except OSError as e:
+            print(f"could not read {path} ({e}); failing closed")
+            return 1
+    # Only an envelope that gives its artifact by hash has anything to compare.
+    envelopes = {path: data for path, data in envelopes.items() if layout.blob_artifact(data) is not None}
+    if not changed and not envelopes:
         print("no submission circuit added or changed; nothing to compare")
         return 0
-    raw = {}
     for path in changed:
         try:
-            raw[path] = read_capped(os.path.join(args.root, path), layout.MAX_CIRCUIT_BYTES)
+            raw[path] = read_capped(os.path.join(args.root, path), layout.MAX_READ_BYTES)
         except OSError as e:
             print(f"could not read {path} ({e}); failing closed")
             return 1
     mine = fingerprints(raw)
+    my_hashes = artifact_hashes(envelopes, raw)
+    by_hash = []
     # The entries on a -mixed task, as if on the parent task, and their authors.
     as_parents = parent_fingerprints(raw, mixed_parents())
     my_authors = {}
@@ -563,8 +650,10 @@ def main(argv=None):
     copies = []
 
     try:
-        board = base_circuits(args.root, args.base)
+        board_hashes = {}
+        board = base_circuits(args.root, args.base, board_hashes)
         on_base = base_collisions(mine, board)
+        by_hash += hash_collisions(my_hashes, board_hashes)
 
         def base_authors(other):
             try:
@@ -599,7 +688,7 @@ def main(argv=None):
             files[number] = paths
     others = []
     if prs is not None:
-        print(f"{len(prs)} other open PR(s), {len(files)} of them adding or changing circuits")
+        print(f"{len(prs)} other open PR(s), {len(files)} of them adding or changing entries")
     if files:
         try:
             store = fetch_heads(args.root, sorted(files), repo=args.repo)
@@ -618,6 +707,8 @@ def main(argv=None):
                               "failing closed")
                         return 1
                 blobs = {path: data for path, data in blobs.items() if data is not None}
+                their_envelopes = {path: blobs.pop(path) for path in list(blobs) if is_envelope(path)}
+                by_hash += hash_collisions(my_hashes, artifact_hashes(their_envelopes, blobs), number)
                 theirs = fingerprints(blobs, MAX_REORDERED_BYTES)
                 others += [(number, where, fp) for where, fp in theirs.items()]
                 by_fp = {}
@@ -635,13 +726,13 @@ def main(argv=None):
         finally:
             drop_heads(store, sorted(files))
 
-    code, lines = verdict(collisions(mine, others), args.pr_number, prs or {}, on_base, copies)
+    code, lines = verdict(collisions(mine, others), args.pr_number, prs or {}, on_base, copies, by_hash)
     for line in lines:
         print(line)
     if not lines:
         print(
             f"no circuit of this PR matches a circuit on {args.base} or in the "
-            f"{len(files)} open PR(s) that add or change circuits"
+            f"{len(files)} open PR(s) that add or change entries"
         )
     return code
 

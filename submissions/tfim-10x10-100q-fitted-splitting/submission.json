@@ -1,0 +1,41 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.tfim-10x10-100q-t0.4-eps1e-3@0.16.0"
+ ],
+ "submission_id": "tfim-10x10-100q-fitted-splitting",
+ "authors": [
+  "@vprusso"
+ ],
+ "method": {
+  "name": "fourth-order palindromic product formula, 12 passes with shares fitted to this task's certified bound (8 steps, expansion order 7)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "84cf3a60c85830acd46d6e82908789996a182890f4c3d1b1500b799d62f1c224"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "Claude Opus 5.5",
+  "agent_harness": "Claude Code",
+  "references": [
+   "doi:10.1016/S0377-0427(01)00492-7",
+   "doi:10.1093/comjnl/7.4.308",
+   "ross2016optimal"
+  ]
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "heisenberg-chain-100q-fitted-splitting"
+ ]
+}

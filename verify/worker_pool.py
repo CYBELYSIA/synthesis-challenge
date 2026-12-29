@@ -3,6 +3,8 @@
 numpy's BLAS starts one thread per CPU in every process, so N workers on N CPUs
 would run N*N threads. The thread count is read when numpy is loaded, so the
 workers are spawned, not forked, with the limit already in their environment.
+Every verification also holds the BLAS to one thread itself (verify/blas_threads.py),
+in a worker or not, so that a receipt does not depend on how it was run.
 """
 
 from concurrent.futures import ProcessPoolExecutor, wait

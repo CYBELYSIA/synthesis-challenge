@@ -20,6 +20,10 @@ OpenFermion). For each task it
 and writes the task JSON files plus suite/tasks/MANIFEST.json, whose SHA-256 it
 records in suite.json as tasks_manifest_sha256.
 
+A task on the block-encoding track (issue 381) has no evolution time: its file holds the target as integrals,
+inline from suite/hamiltonians/ or as a pinned file, with its electron number, encoding error delta and caps
+(`write_block_encoding_task`).
+
 A task with "mixtures": true admits mixed-unitary synthesis (verify/mixtures.py).
 It is a variant of the task named by its "mixed_variant_of": the same model, size,
 control, time and ancilla cap, under its own id, which is that task's id with
@@ -43,6 +47,7 @@ HERE = pathlib.Path(__file__).parent.resolve()
 SUITE = HERE.parent
 sys.path.insert(0, str(SUITE.parent / "verify"))
 from hamiltonian import PAULI, hamiltonian_matrix, pauli_matrix  # noqa: E402,F401
+import block_encoding  # noqa: E402
 import certified  # noqa: E402
 import time_ordered  # noqa: E402
 
@@ -522,6 +527,12 @@ def _heisenberg_6x6(task):
     return heisenberg_grid(6, 6, J=1.0, fields=task["field"])
 
 
+def _heisenberg_10x10(task):
+    if task["system_qubits"] != 100:
+        raise ValueError("heisenberg_grid_10x10 is the 10 x 10 lattice")
+    return heisenberg_grid(10, 10, J=1.0, fields=task["field"])
+
+
 ISING_MIXED = {"J": 1.0, "hx": 0.8, "hz": 0.9}  # Sun et al., arXiv:2607.16116, Sec. IV and Eq. S14
 
 
@@ -542,10 +553,12 @@ BOUND_BUILDERS = {
     "hubbard_chain": lambda task: FAMILY_BUILDERS["hubbard_chain"]({"size": task["system_qubits"]}),
     "heisenberg_ring": lambda task: heisenberg_ring(task["system_qubits"], J=1.0, fields=task["field"]),
     "heisenberg_grid": _heisenberg_6x6,
+    "heisenberg_grid_10x10": _heisenberg_10x10,
     "tfim_grid": _tfim_10x10,
     "hubbard_grid": _hubbard_10x5,
     "hubbard_honeycomb": _honeycomb_50,
     "schwinger_truncated": _schwinger_50,
+    "schwinger_truncated_t14": _schwinger_50,
     "ising_mixed_chain": _ising_mixed_100,
 }
 
@@ -589,16 +602,82 @@ DRIVEN_BOUND_FACTOR = 10.0
 MOLECULAR_MODELS = {"h4_chain_sto3g_jw", "lih_sto3g_fc_2e4o_jw", "n2_stretched_sto3g_6e6o_jw_tapered",
                     "beh2_stretched_sto3g_fc_4e5o_jw"}
 
+def _walsh_z_terms(values, n, drop=1e-12):
+    """Exact {Z string: coefficient} of a diagonal operator via fast Walsh-Hadamard transform."""
+    f = np.asarray(values, dtype=float).copy()
+    h = 1
+    while h < len(f):
+        for i in range(0, len(f), 2 * h):
+            a, c = f[i:i + h].copy(), f[i + h:i + 2 * h].copy()
+            f[i:i + h], f[i + h:i + 2 * h] = a + c, a - c
+        h *= 2
+    f /= len(f)
+    return {"".join("Z" if (s >> (n - 1 - q)) & 1 else "I" for q in range(n)): float(c)
+            for s, c in enumerate(f) if abs(c) > drop}
+
+
+PHI4_DECIMALS = 11  # decimals of the lattice phi^4 coefficients (bosonic_phi4)
+
+
+def bosonic_phi4(sites=2, nq=4, m=1.0, lam=1.0, drop=1e-12):
+    """Open chain of lattice scalar phi^4 sites digitized as in Hariprakash et al. (arXiv:2312.11637, Eqs. 121-128).
+
+    H = sum_i [pi_i^2 / 2 + (m / 2) phi_i^2 + (lam / 24) phi_i^4] + sum_{i=0}^{sites-2} (phi_{i+1} - phi_i)^2 / 2.
+    Site s holds qubits nq*s .. nq*s + nq - 1 (most significant bit first).
+    """
+    n, N = sites * nq, 1 << nq
+    k = np.arange(N)
+    phi_max = N * math.sqrt(2.0 * math.pi / (2 * N + 1))
+    dphi = 2.0 * phi_max / (N - 1)
+    phi = -phi_max + dphi * k
+    pi_max = math.pi / dphi
+    p = -pi_max + (2.0 * pi_max / (N - 1)) * k
+    c_mid = (N - 1) / 2.0
+    FT = np.exp(2j * math.pi * np.outer(k - c_mid, k - c_mid) / N) / math.sqrt(N)
+
+    idx = np.arange(N ** sites)
+    fields = [phi[(idx >> (nq * (sites - 1 - s))) & (N - 1)] for s in range(sites)]
+    vals = np.zeros(len(idx))
+    for f in fields:
+        vals += 0.5 * m * f ** 2 + (lam / 24.0) * f ** 4
+    for s in range(sites - 1):
+        vals += 0.5 * (fields[s + 1] - fields[s]) ** 2
+    terms = _walsh_z_terms(vals, n, drop=drop)
+
+    kin_mat = FT @ np.diag(0.5 * p ** 2) @ FT.conj().T
+    kin = {}
+    for code in range(4 ** nq):
+        s = "".join("IXYZ"[(code >> (2 * (nq - 1 - q))) & 3] for q in range(nq))
+        val = np.trace(pauli_matrix(nq, s) @ kin_mat) / N
+        if abs(val.imag) > 1e-12:
+            raise ValueError("kinetic operator is not Hermitian")
+        if abs(val.real) > drop:
+            kin[s] = float(val.real)
+    for s in range(sites):
+        for q, coef in kin.items():
+            key = "I" * n if set(q) == {"I"} else "I" * (nq * s) + q + "I" * (nq * (sites - 1 - s))
+            terms[key] = terms.get(key, 0.0) + coef
+    ident = "I" * n
+    order = sorted(terms, key=lambda s: (s != ident, any(ch in "XY" for ch in s), s))
+    # The coefficients come out of matrix products and a Walsh transform with an error of up to about 1e-14, which
+    # depends on the processor's kernels, so 15 decimals differed between machines and between the two sites.
+    # Rounded to 11 decimals they equal the exact values rounded (checked against 40-digit arithmetic), and no exact
+    # value lies within 1.5e-13 of a rounding boundary.
+    rounded = [(s, round(terms[s], PHI4_DECIMALS)) for s in order if abs(terms[s]) > drop]
+    return [(s, c) for s, c in rounded if c != 0.0]
+
+
 BUILDERS = {
     "h2_sto3g_jw": lambda: h2_sto3g_jw(),
     "hubbard_2x2_jw": lambda: fermi_hubbard_jw(4, [(0, 1), (1, 2), (2, 3), (3, 0)], t_hop=1.0, U=2.0),
     "hubbard_1x4_jw": lambda: fermi_hubbard_jw(4, [(0, 1), (1, 2), (2, 3)], t_hop=1.0, U=2.0),
     "heisenberg_10q_obc_disordered": lambda: heisenberg_1d(10, J=1.0),
+    "phi4_2x4": lambda: bosonic_phi4(2, 4, m=1.0, lam=1.0),
 }
 
 # Physical sector of each model's ground state: (electrons, 2*Sz) on the
 # interleaved Jordan-Wigner ordering (even qubits spin up, odd spin down), or
-# None for a spin model, whose ground state is taken over the full space.
+# None for a spin or bosonic model, whose ground state is taken over the full space.
 GROUND_SECTOR = {
     "h2_sto3g_jw": (2, 0),
     "h4_chain_sto3g_jw": (4, 0),
@@ -608,6 +687,7 @@ GROUND_SECTOR = {
     "hubbard_2x2_jw": (4, 0),  # half filling
     "hubbard_1x4_jw": (4, 0),  # half filling
     "heisenberg_10q_obc_disordered": None,
+    "phi4_2x4": None,
 }
 
 # Models with the last orbital's two qubits tapered away: the conserved parities (0 or 1) of the spin-up and the
@@ -746,6 +826,59 @@ def write_bound_task(task, suite, out_dir, manifest):
     print(f"{tid}: n_tgt={n} terms={len(terms):3d} checked by a bound")
 
 
+BE_KEYS = ("electrons", "delta", "qpe", "shift", "max_qubits", "max_operations", "max_label_bits")
+
+
+def write_block_encoding_task(task, suite, out_dir, manifest):
+    """A task of the block-encoding track: the target as integrals, its electron number N0, delta and caps.
+
+    The integrals come from `make_be_targets.py`: a JSON file of at most a few hundred kB under suite/hamiltonians/
+    ("target_source"), copied into the task; or a large .npz kept outside git and pinned in suite/blobs.json
+    ("target_data_sha256", issue 484), which the task names by its hash alone ("data_sha256", target form
+    "integrals-data") and `verify.block_encoding_target` fetches and checks through verify/blobs.py.
+    """
+    tid = task["id"]
+    n = task["system_qubits"] // 2
+    data_sha = task.get("target_data_sha256")
+    src = None if data_sha else SUITE / "hamiltonians" / task["target_source"]
+    if src is not None:
+        data = json.loads(src.read_text())
+        if data["orbitals"] != n or data["electrons"] != task["electrons"]:
+            raise RuntimeError(f"{tid}: {src.name} is not {n} orbitals with {task['electrons']} electrons")
+        target = {"form": "integrals", "orbitals": n, "constant": data["constant"], "traceless": True,
+                  "one_body": data["one_body"], "two_body": data["two_body"]}
+        h, g = np.array(data["one_body"]), np.array(data["two_body"]).reshape((n,) * 4)
+    else:
+        import verify
+        z = verify.task_data({"data_sha256": data_sha})
+        h, g, electrons = z["one_body"], verify.eightfold(z["two_body_unique"], n), int(z["electrons"])
+        if electrons != task["electrons"]:
+            raise RuntimeError(f"{tid}: its data file {data_sha} has {electrons} electrons, not {task['electrons']}")
+        target = {"form": "integrals-data", "orbitals": n, "constant": 0.0, "traceless": True}
+    if not (np.allclose(h, h.T, atol=0, rtol=0) and h.shape == (n, n) and g.shape == (n,) * 4):
+        raise RuntimeError(f"{tid}: the integrals are not a symmetric h and an n^4 g")
+    missing = [k for k in ("electrons", "delta", "max_qubits", "max_operations", "max_label_bits") if k not in task]
+    if missing or task["track"] != "block-encoding":
+        raise RuntimeError(f"{tid}: a block-encoding task needs {missing} and the track block-encoding")
+    op = block_encoding.Integrals(h, g, traceless=True).fermion()
+    # The l1 norm of the target's stored coefficients (normal-ordered, two-body antisymmetrised): a scale only.
+    scale = float(block_encoding.l1(op))
+    bundle = {
+        "id": tid, "suite_version": task["suite_version"], "track": task["track"], "role": task["role"],
+        "description": task["description"], "scenario": task.get("scenario"), "model": task["model"],
+        "hamiltonian_source": None if src is None else f"suite/hamiltonians/{src.name}",
+        **({"data_sha256": data_sha} if data_sha else {}), "system_qubits": task["system_qubits"],
+        **{k: task[k] for k in BE_KEYS if k in task},
+        "target_coefficient_l1": round(scale, DERIVED_DECIMALS),
+        "target": target,
+    }
+    text = json.dumps(bundle, indent=1) + "\n"
+    (out_dir / f"{tid}.json").write_text(text)
+    manifest["tasks"][tid] = {"sha256": sha256_text(text), "track": task["track"], "role": task["role"],
+                              "system_qubits": task["system_qubits"], **{k: task[k] for k in BE_KEYS if k in task}}
+    print(f"{tid}: {2 * n} system qubits, {task['electrons']} electrons, delta {task['delta']:g}")
+
+
 def write_driven_task(task, suite, out_dir, manifest):
     """A task whose target is a time-ordered exponential (verify/time_ordered.py).
 
@@ -836,6 +969,9 @@ def main():
         if task["track"] not in suite["tracks"]:
             raise RuntimeError(f"{tid}: unknown track {task['track']!r}")
         source = None
+        if task["track"] == "block-encoding":
+            write_block_encoding_task(task, suite, out_dir, manifest)
+            continue
         if task.get("check") == "bound":
             write_bound_task(task, suite, out_dir, manifest)
             continue
@@ -853,9 +989,11 @@ def main():
         # Cross-check expm(-iHt) vs Hermitian eigendecomposition to certify reference target.
         t = task["t"]
         evals, ref_delta = expm_vs_eigh_check(H, t)
-        if not member and t != spectral_rule_time(evals):
+        if not member and task.get("time_rule") != "fixed" and t != spectral_rule_time(evals):
             raise RuntimeError(f"{tid}: t = {t} does not follow the spectral rule, which gives "
                                f"{spectral_rule_time(evals)}")
+        if task.get("time_rule") == "fixed" and not task.get("time_reason"):
+            raise RuntimeError(f"{tid}: time_rule 'fixed' requires a non-empty time_reason")
         if f"-t{t:g}-" not in tid:
             raise RuntimeError(f"{tid}: the task id does not carry t = {t:g}")
         reference_tol = FAMILY_REFERENCE_TOL if member else REFERENCE_TOL
@@ -898,6 +1036,8 @@ def main():
             "max_dense_ops": task["max_dense_ops"],
             **mixed_fields(task, suite),
             "t": t,
+            **({"time_rule": task["time_rule"], "time_reason": task["time_reason"]}
+               if task.get("time_rule") == "fixed" else {}),
             "epsilon": eps,
             **({"gate_set": task["gate_set"]} if "gate_set" in task else {}),
             "ground_state_energy": round(e_ground, DERIVED_DECIMALS),

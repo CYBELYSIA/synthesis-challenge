@@ -1,0 +1,36 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.16.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3@0.16.0"
+ ],
+ "submission_id": "ring100-parallel-singlets",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Parallel singlet indicators for disjoint exchange bonds",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product",
+   "parity-ancillas"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "6a99ece9b113591a1e9f418e0e92365b32792f640de1d08d8614791c0bb76eeb"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI",
+  "references": [
+   "doi:10.1016/S0377-0427(01)00492-7"
+  ]
+ },
+ "training_regime": "instance_specific"
+}

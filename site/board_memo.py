@@ -5,7 +5,8 @@ cache) a receipt computed by an earlier build is served again when its key match
 the SHA-256 of everything its receipt depends on, worked out from what verify/verify.py reads on that entry's
 path (`dependencies`):
 
-- the entry's own files;
+- the entry's own files, of which an artifact given by hash ("blob": true) is its SHA-256: the pinned file is
+  checked against that hash before it is read;
 - the runtime (Python, numpy, scipy, the machine) and every file of `site_data.memo_key_paths` that is not one of
   the verifier's files (uv.lock, pyproject.toml, .python-version);
 - each verifier file whole (verify.VERIFIER_FILES), except four that are cut down to the part the entry reads:
@@ -13,7 +14,11 @@ path (`dependencies`):
     id is a baseline, whether its declared version and tags are accepted (or the whole lists when they are not),
     and every other key, except the ones no verifier module reads (UNREAD_SUITE_KEYS);
   - suite/tasks/MANIFEST.json: the entries of the entry's tasks, with the SHA-256 of each task file;
-  - schemas/PINS.json: the one pin the verifier checks, that of the envelope schema;
+  - schemas/PINS.json: the one pin the verifier checks, that of the envelope schema (the schema of a block-encoding
+    declaration is a verifier file whole; its pin, like that of suite/blobs.json's schema, is checked when the memo
+    starts);
+  - suite/blobs.json: the pins of the files kept outside git that the entry reads, its artifact if it gives it by
+    hash and the data file of each of its tasks (verify/blobs.py);
   - verify/certified.py and verify/mixtures.py (PATH_MODULES), on a path that never runs them: only the names the
     other paths read from them. certified.py runs for a task checked by a bound and for a formula file; mixtures.py
     for those, for a task with mixtures and for a circuit file with a "{" in it.
@@ -49,10 +54,13 @@ import envelope_schema  # noqa: E402
 import layout  # noqa: E402
 import verify  # noqa: E402
 
-MEMO_FORMAT = 4
+# 5: every receipt computed with one BLAS thread (verify/blas_threads.py, issue #429). A format-4 file was computed
+# with a thread per core in the main process and is never served again, so the first build after the change is cold.
+MEMO_FORMAT = 5
 SUITE_FILE = "suite/suite.json"
 MANIFEST_FILE = "suite/tasks/MANIFEST.json"
 PINS_FILE = "schemas/PINS.json"
+BLOBS_FILE = "suite/blobs.json"
 SCHEMA_NAME = "submission.schema.json"
 RUNTIME = ("python", "machine", "numpy", "scipy")
 
@@ -179,6 +187,11 @@ class Context:
         self.manifest_sha256 = verify.sha256_file(manifest_path)
         self.manifest_tasks = json.loads(manifest_path.read_text()).get("tasks", {})
         self.pins = json.loads((verify.ROOT / PINS_FILE).read_text())
+        try:  # {sha256: pin}; a pin file that cannot be read this way puts every entry's key on the whole file
+            blobs_doc = json.loads((verify.SUITE_DIR / "blobs.json").read_text())
+            self.blob_pins = {b["sha256"]: b for b in blobs_doc["blobs"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            self.blob_pins = None
         try:
             self.accepted_versions = verify.accepted_suite_versions(suite)
         except ValueError:
@@ -202,12 +215,16 @@ def _read_entry(d: pathlib.Path):
     if d.is_symlink():
         return None
     files = sorted(d.iterdir())
-    if layout.problem(p.name for p in files) or any(p.is_symlink() or not p.is_file() for p in files):
+    if any(p.is_symlink() or not p.is_file() for p in files):
+        return None
+    env = d / verify.ENVELOPE_FILE
+    blob = env in files and layout.blob_artifact(env.read_bytes()) is not None
+    if layout.problem((p.name for p in files), blob=blob):
         return None
     return {p.name: p.read_bytes() for p in files}
 
 
-def _scope(sid, env_raw, circuits, ctx):
+def _scope(sid, env_raw, circuits, ctx, blob=None):
     """What the entry reads beyond its own files: its tasks, its family and the paths it takes. None if unclear."""
     try:
         env = verify.parse_strict_json(env_raw)
@@ -225,12 +242,20 @@ def _scope(sid, env_raw, circuits, ctx):
             task_ids = [m["task_id"] for m in meta[0]["members"]]
         except (KeyError, TypeError):
             return None
+    elif blob is not None:
+        # The task is named inside the pinned file, which the key does not read: it takes the envelope's. A file
+        # that names another task is refused on its task_ids, by a reason that depends only on the two.
+        named = env.get("task_ids")
+        if not isinstance(named, list) or len(named) != 1 or not isinstance(named[0], str):
+            return None
+        task_ids = [named[0].partition("@")[0]]
     else:
         lines = circuits.get(verify.CIRCUIT_FILE, b"").split(b"\n", 2)
         if len(lines) < 3 or not lines[1].startswith(b"task "):
             return None
         task_ids = [lines[1][5:].decode("ascii", "replace")]
     tasks, bound, mixed = {}, False, False
+    read_blobs = {blob["sha256"]} if blob is not None and isinstance(blob.get("sha256"), str) else set()
     for tid in task_ids:
         if not isinstance(tid, str) or not _SAFE_TASK_ID.fullmatch(tid):
             return None
@@ -243,12 +268,14 @@ def _scope(sid, env_raw, circuits, ctx):
         if not isinstance(task, dict):
             return None
         tasks[tid] = {"manifest": ctx.manifest_tasks.get(tid), "sha256": _sha(raw) if raw is not None else None}
+        if isinstance(task.get("data_sha256"), str):
+            read_blobs.add(task["data_sha256"])
         bound |= task.get("check") == "bound"
         mixed |= bool(task.get("mixtures"))
     # Either formula format (synthesis-formula 1, or 2 with local blocks) runs certified.py, on any task.
     magics = tuple(m.encode("ascii") + b"\n" for m in verify.certified.MAGICS)
     certified = bound or any(c.startswith(magics) for c in circuits.values())
-    return {"env": env, "task_ids": task_ids, "family_id": family_id, "tasks": tasks,
+    return {"env": env, "task_ids": task_ids, "family_id": family_id, "tasks": tasks, "blobs": sorted(read_blobs),
             "runs": {"verify/certified.py": certified,
                      # certified.py imports mixtures.py, and parses the mixtures of a formula with it
                      "verify/mixtures.py": certified or mixed or any(b"{" in c for c in circuits.values())}}
@@ -287,8 +314,14 @@ def dependencies(d, sid, ctx):
     if files is None:
         return None
     env_raw = files.pop(verify.ENVELOPE_FILE)
-    circuit_sha = layout.fingerprint({name: _sha(data) for name, data in files.items()})
-    scope = _scope(sid, env_raw, files, ctx)
+    blob = layout.blob_artifact(env_raw)
+    if blob is not None:
+        if not isinstance(blob.get("sha256"), str):
+            return None
+        circuit_sha = blob["sha256"]
+    else:
+        circuit_sha = layout.fingerprint({name: _sha(data) for name, data in files.items()})
+    scope = _scope(sid, env_raw, files, ctx, blob)
     if scope is None:
         verifier = {"whole": ctx.whole}
     else:
@@ -300,6 +333,8 @@ def dependencies(d, sid, ctx):
                 verifier[f] = scope["tasks"]
             elif f == PINS_FILE:
                 verifier[f] = ["pin", ctx.pins.get(SCHEMA_NAME)]
+            elif f == BLOBS_FILE and ctx.blob_pins is not None:
+                verifier[f] = ["pins", {sha: ctx.blob_pins.get(sha) for sha in scope["blobs"]}]
             elif f in ctx.interfaces and not scope["runs"].get(f, True):
                 verifier[f] = ["interface", ctx.interfaces[f]]
             else:
@@ -416,8 +451,12 @@ class Memo:
         self.used = set()
         self.pending = {}
         self.stats = {"reused": 0, "adopted": 0, "computed": 0}
-        # The pins the key does not hold are checked here, since a reused receipt skips the verifier's own check.
+        # The pins the key does not hold are checked here, since a reused receipt skips the verifier's own check:
+        # the envelope schema's, the block-encoding declaration schema's, and the pin file of the files kept outside
+        # git with its schema's.
         envelope_schema.load()
+        envelope_schema.load("block_encoding_declaration.schema.json")
+        verify.blob_pins()
 
     def lookup(self, sid, d):
         """The memoized receipt of one entry, or None; either way a receipt passed to store() is memoized for it."""
@@ -467,9 +506,29 @@ class Memo:
         return removed
 
 
-def _same(a, b, path=""):
-    """Where two receipts differ, verify_seconds aside, with floats equal to 1e-9 relative (another CPU)."""
+# Two receipts' float figures of one error block (achieved_error, its bounds and margin, the drift, the leakage, the
+# phase) are the same when they differ by at most FLOAT_TOL times the larger of the two and the block's epsilon_target:
+# 1e-9 at epsilon 1e-3. They are computed in floating point, and their last bits change with the processor, whose
+# kernels OpenBLAS and numpy pick (issue #429). Across the board's builds of 27 December 2026 on GitHub's runners, with
+# the same verifier code, they moved by up to 2.0e-8 times epsilon: the unitarity drift of a 10-qubit entry went from
+# 2.41e-11 to 2.62e-11, and the margin, ten times the drift, with it. A passing entry's drift is at most
+# numerical_unitarity_tol (1e-10), so its margin cannot move by more than 1e-9 = FLOAT_TOL * epsilon; and the smallest
+# gap between a merged entry's numerical_upper_bound and its epsilon, 2.2e-6, is some 2000 times the tolerance. Every
+# other field is compared exactly, the verdict (`passed`) and every integer figure among them, so a change that moves
+# an entry across epsilon or changes its counts is always found.
+FLOAT_TOL = 1e-6
+# A block-encoding receipt's error block has its delta_target in place of an epsilon_target, and the same rule.
+EXACT_ERROR_KEYS = frozenset({"epsilon_target", "delta_target"})
+
+
+def _same(a, b, path="", scale=None):
+    """Where two receipts differ, verify_seconds aside. Floats of an error block are compared within FLOAT_TOL of
+    the larger of their size and its epsilon (`scale`, set on entering a block with an epsilon_target); every other
+    value exactly, type included."""
     if isinstance(a, dict) and isinstance(b, dict):
+        key = "epsilon_target" if "epsilon_target" in a else "delta_target"
+        eps = a.get(key)
+        inner = eps if isinstance(eps, float) and eps == b.get(key) else None
         out = []
         for k in sorted(set(a) | set(b)):
             if k == "verify_seconds":
@@ -477,14 +536,15 @@ def _same(a, b, path=""):
             if k not in a or k not in b:
                 out.append(f"{path}/{k}: only in one")
             else:
-                out += _same(a[k], b[k], f"{path}/{k}")
+                out += _same(a[k], b[k], f"{path}/{k}", None if k in EXACT_ERROR_KEYS else inner)
         return out
     if isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             return [f"{path}: lengths {len(a)} and {len(b)}"]
         return [d for i, (x, y) in enumerate(zip(a, b)) for d in _same(x, y, f"{path}/{i}")]
-    if isinstance(a, float) and isinstance(b, float):
-        return [] if math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-300) else [f"{path}: {a!r} and {b!r}"]
+    if scale is not None and type(a) is float and type(b) is float and math.isfinite(a) and math.isfinite(b):
+        ok = abs(a - b) <= FLOAT_TOL * max(abs(a), abs(b), scale)
+        return [] if ok else [f"{path}: {a!r} and {b!r}"]
     return [] if a == b and type(a) is type(b) else [f"{path}: {a!r} and {b!r}"]
 
 

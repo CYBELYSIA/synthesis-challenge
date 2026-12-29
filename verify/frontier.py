@@ -54,12 +54,21 @@ A significant record records every axis on which it clears the bar
 (`advances_by`).
 """
 
+import math
 from fractions import Fraction
 
 OBJECTIVES = ("t_count", "t_depth", "ancillas")
-AXES = {"clifford+t": OBJECTIVES, "clifford+rz": ("rotation_count", "rotation_depth", "ancillas")}
+# The block-encoding track (issue 381) ranks alpha x T per use, T-depth and logical qubits (README, "The
+# block-encoding track"). The axes are positional: the first two trade against each other under the bar,
+# and the third is the budget, so logical qubits play the part of ancillas. alpha x T is a double: it is
+# compared exactly, as a Fraction, like the integers.
+BLOCK_AXES = ("alpha_x_t", "t_depth", "logical_qubits")
+# First, as a block-encoding receipt also reports a t_count (`objectives` takes the first that fits).
+AXES = {"block-encoding": BLOCK_AXES, "clifford+t": OBJECTIVES,
+        "clifford+rz": ("rotation_count", "rotation_depth", "ancillas")}
 AXIS_NAME = {"t_count": "T-count", "t_depth": "T-depth", "ancillas": "ancillas",
-             "rotation_count": "rotation count", "rotation_depth": "rotation depth"}
+             "rotation_count": "rotation count", "rotation_depth": "rotation depth",
+             "alpha_x_t": "alpha x T per use", "logical_qubits": "logical qubits"}
 
 
 def objectives(resources: dict):
@@ -81,9 +90,11 @@ def _same_axes(entries):
 
 
 def _exact(resources: dict):
-    v = tuple(resources[k] for k in objectives(resources))
-    if not all(isinstance(x, int) and not isinstance(x, bool) and x >= 0 for x in v):
-        raise ValueError(f"resources must be non-negative integers, got {v!r}")
+    names = objectives(resources)
+    v = tuple(resources[k] for k in names)
+    if not all((isinstance(x, int) and not isinstance(x, bool) or k == "alpha_x_t" and isinstance(x, float)
+                and math.isfinite(x)) and x >= 0 for k, x in zip(names, v)):
+        raise ValueError(f"resources must be non-negative integers (alpha x T a finite double), got {v!r}")
     return v
 
 
