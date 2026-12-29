@@ -80,6 +80,95 @@ def test_scheduling_changes_t_depth_only_between_gates_that_share_a_qubit():
     assert len({fingerprint(verify.dumps_circuit("t", 2, gates).encode()) for gates in (early, late)}) == 2
 
 
+# An arithmetic circuit (verify/arithmetic.py): the ops on qubits 0, 1, 4 and on 2, 3, 5 share no qubit.
+ARITH_HEADER = b"synthesis-arithmetic 1\ntask arithmetic.mod-mul-12b\nqubits 8\ninput 0..1\noutput 6..7\nops\n"
+ARITH_LEFT, ARITH_RIGHT = b"AND 0 1 4\nCNOT 4 6\n", b"X 2\nAND_UNC 2 3 5\n"
+ARITH_TAIL = b"AND_UNC 0 1 4\nCNOT 6 7\n"
+ARITH = ARITH_HEADER + ARITH_LEFT + ARITH_RIGHT + ARITH_TAIL
+
+
+def test_the_fingerprint_ignores_only_the_order_of_arithmetic_ops_on_disjoint_qubits():
+    """AGENTS.md and SUBMIT.md promise that a copy with ops on disjoint qubits listed in another order is a duplicate."""
+    swapped = ARITH_HEADER + ARITH_RIGHT + ARITH_LEFT + ARITH_TAIL
+    interleaved = ARITH_HEADER + b"X 2\nAND 0 1 4\nAND_UNC 2 3 5\nCNOT 4 6\n" + ARITH_TAIL
+    assert len({ARITH, swapped, interleaved}) == 3
+    late_tail = ARITH_HEADER + ARITH_LEFT + ARITH_RIGHT + b"CNOT 6 7\nAND_UNC 0 1 4\n"  # also on disjoint qubits
+    assert fingerprint(swapped) == fingerprint(interleaved) == fingerprint(late_tail) == fingerprint(ARITH)
+    assert fingerprint(ARITH) != hashlib.sha256(ARITH).hexdigest()  # the canonical order is not the file's own
+    assert layout.arithmetic_reordered(layout.arithmetic_reordered(ARITH)) == layout.arithmetic_reordered(ARITH)
+    for other in (
+            ARITH_HEADER + b"CNOT 4 6\nAND 0 1 4\n" + ARITH_RIGHT + ARITH_TAIL,  # share qubit 4
+            ARITH.replace(b"X 2\n", b"X 2\nX 2\nX 2\n"),  # a different circuit with the same map
+            ARITH.replace(b"CNOT 6 7", b"CNOT 7 6"), ARITH.replace(b"task arithmetic.mod-mul-12b", b"task t"),
+            ARITH.replace(b"qubits 8", b"qubits 9"), ARITH.replace(b"output 6..7", b"output 6 7")):
+        assert fingerprint(other) != fingerprint(ARITH), other
+
+
+def test_arithmetic_reordering_keeps_the_order_of_ops_that_share_a_qubit():
+    rng = random.Random(11)
+    names = {"X": 1, "CNOT": 2, "AND": 3, "AND_UNC": 3}
+    moved = 0
+    for _ in range(30):
+        ops = []
+        for _ in range(rng.randrange(1, 60)):
+            g = rng.choice(list(names))
+            ops.append((g, *rng.sample(range(8), names[g])))
+        text = (ARITH_HEADER + b"".join(" ".join(map(str, op)).encode() + b"\n" for op in ops))
+        out = layout.arithmetic_reordered(text)
+        assert out.split(b"\n")[:6] == text.split(b"\n")[:6]
+        got = [tuple(line.split()) for line in out.decode()[:-1].split("\n")[6:]]
+        want = [tuple(map(str, op)) for op in ops]
+        assert sorted(got) == sorted(want)
+        moved += got != want
+        for q in range(8):  # the ops on each qubit, in the same order
+            assert [op for op in got if str(q) in op[1:]] == [op for op in want if str(q) in op[1:]]
+        for _ in range(100):  # any swap of neighbouring ops on disjoint qubits: the same text
+            i = rng.randrange(len(ops) - 1) if len(ops) > 1 else 0
+            if len(ops) > 1 and set(ops[i][1:]).isdisjoint(ops[i + 1][1:]):
+                ops[i], ops[i + 1] = ops[i + 1], ops[i]
+        again = ARITH_HEADER + b"".join(" ".join(map(str, op)).encode() + b"\n" for op in ops)
+        assert layout.arithmetic_reordered(again) == out
+    assert moved > 10
+
+
+@pytest.mark.parametrize("data", [
+    ARITH.replace(b"CNOT 4 6", b"CNOT 04 6"), ARITH.replace(b"CNOT 4 6", b"CNOT 4 4"),
+    ARITH.replace(b"CNOT 4 6", b"CNOT 4"), ARITH.replace(b"CNOT 4 6", b"CCX 0 4 6"), ARITH.replace(b"\nops\n", b"\n"),
+    ARITH.replace(b"CNOT 4 6", b"CNOT  4 6"), ARITH[:-1], ARITH + b"\n", ARITH.replace(b"X 2", b"X \xd9\xa3"),
+    b"synthesis-arithmetic 2" + ARITH[len(b"synthesis-arithmetic 1"):], ORDERED, SWAPPED, A,
+])
+def test_canonical_leaves_other_bytes_as_they_are(data):
+    """Bytes off the arithmetic grammar come back unchanged; a Clifford+T file is reordered exactly as before."""
+    assert layout.arithmetic_reordered(data) == data
+    assert layout.canonical(data) == layout.reordered(data)
+
+
+def test_arithmetic_reordering_never_turns_a_refused_file_into_an_accepted_one():
+    import arithmetic
+    rng = random.Random(3)
+    for _ in range(300):
+        lines = ARITH.split(b"\n")
+        i = rng.randrange(6, len(lines) - 1)
+        j = rng.randrange(len(lines[i]))
+        lines[i] = lines[i][:j] + rng.choice([b"0", b"9", b" ", b"X", b"_"]) + lines[i][j + 1:]
+        data = b"\n".join(lines)
+        out = layout.arithmetic_reordered(data)
+        ok = []
+        for text in (data, out):
+            try:
+                arithmetic.parse(text.decode())
+                ok.append(True)
+            except arithmetic.Refused:
+                ok.append(False)
+        assert ok[0] == ok[1], data
+
+
+def test_the_arithmetic_magic_is_the_parsers():
+    import arithmetic
+    assert layout.ARITHMETIC_MAGIC == arithmetic.MAGIC
+    assert set(layout._ARITH_ARITY.items()) == set(arithmetic.ARITY.items())
+
+
 def test_the_fingerprint_order_is_the_fixed_order_of_dumps_circuit(monkeypatch):
     """What the standard-library check reorders line by line is what the verifier would write from the gates."""
     rng = random.Random(5)

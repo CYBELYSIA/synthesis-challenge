@@ -353,8 +353,9 @@ The four `arithmetic.*` tasks ([TRACKS.md](TRACKS.md#the-arithmetic-track)) take
 
 - **Gates:** `X q`, `CNOT c t`, `AND a b t` (t = a AND b, and t must be 0 on every input: Gidney's 4-T AND, arXiv:1709.06648) and `AND_UNC a b t` (t must equal a AND b on every input; t becomes 0 by measurement and a CZ fix-up).
 - **Registers:** the input and the output list their qubits, least significant bit first; every other qubit is an ancilla, starts at 0 and must end at 0 on every input, in the task's domain or not. The input must be left as it was.
-- **The check** ([`verify/arithmetic.py`](verify/arithmetic.py)) runs every input at once, exactly, and accepts the output when it is within the task's tolerance of the exact value on the domain.
+- **The check** ([`verify/arithmetic.py`](verify/arithmetic.py)) runs every input at once, exactly, and accepts the output when it is within the task's tolerance of the exact value on the domain. The receipt's `error.achieved_error` is the measured worst case of \|y(x) − f(x)\| over the domain, in output units like the tolerance beside it, and `error.worst_input` an input that attains it. It is shown and never ranked.
 - **The file has one spelling:** indices without leading zeros or signs, single spaces, `lo..hi` for a register of consecutive qubits, and a newline after every line. The parser refuses any other, so a copy of an entry cannot be re-spelled past the duplicate check.
+- **The order of ops on disjoint qubits is not yours to choose:** the duplicate check puts them in one fixed order, by layer and then by smallest qubit, before it compares two entries, so swapping neighbouring ops that share no qubit does not make a new circuit. Ops that share a qubit keep their order.
 - **What is ranked:** AND-count, AND-depth (an AND puts its qubits one layer past the latest of them; a CNOT or AND_UNC brings its qubits to the latest of theirs; X is free) and ancillas, under eps-dominance: a significant record is at or under an earlier point on all three axes, at least 5% under it on one, and no earlier point is within 5% of it on all three.
 
 ## 4. Check it locally

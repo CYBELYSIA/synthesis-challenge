@@ -172,3 +172,68 @@ class TestArithmeticEpsDominance:
         assert v["is_significant"] is True
         assert v["witness"] == "old"
         assert v["advances_by"] == ["and_count"]
+
+
+class TestArithmeticMeasuredError:
+    """error.achieved_error is the measured worst |y(x) - f(x)|, in output units like the tolerance."""
+
+    @staticmethod
+    def _brute(task, outputs):
+        import decimal
+        with decimal.localcontext() as ctx:
+            ctx.prec = 50
+            pi = arithmetic._decimal_pi(50)
+            err, x = max((abs(decimal.Decimal(y) - arithmetic._exact_value(task["spec"], x, pi)), -x)
+                         for x, y in outputs.items())
+        return float(err), -x
+
+    @pytest.mark.parametrize("spec", [
+        {"function": "rsqrt", "input_bits": 8, "output_bits": 6, "shift_bits": 3, "tolerance": 1},
+        {"function": "arcsin", "input_bits": 8, "output_bits": 8, "tolerance": 1},
+    ])
+    def test_the_screen_finds_the_true_maximum(self, spec):
+        import random
+        task = {"spec": spec}
+        lo, hi, domain = arithmetic.targets(task)
+        rng = random.Random(1)
+        for _ in range(20):
+            outputs = {x: rng.randint(lo[x], hi[x]) for x in range(1 << spec["input_bits"]) if domain[x]}
+            got = arithmetic.measured_error(task, outputs)
+            assert got == self._brute(task, outputs)
+            assert 0 <= got[0] <= spec["tolerance"]
+
+    def test_mod_mul_error_is_an_exact_integer(self):
+        task = {"spec": {"function": "mod_mul", "input_bits": 2, "output_bits": 2, "multiplier": 2, "modulus": 3,
+                         "tolerance": 0}}
+        assert arithmetic.measured_error(task, {0: 0, 1: 2, 2: 1}) == (0.0, 0)
+        assert arithmetic.measured_error(task, {0: 0, 1: 0, 2: 1}) == (2.0, 1)
+
+    def test_the_receipt_reports_the_measured_error_beside_the_tolerance(self):
+        task = TestArithmeticVerifier()._tiny_task()
+        text = arithmetic.format_circuit(task["id"], 4, [0, 1], [2, 3], [("CNOT", 0, 3), ("CNOT", 1, 2)])
+        e = arithmetic.check_entry(text, task)["error"]
+        assert (e["achieved_error"], e["worst_input"], e["tolerance"]) == (0.0, 0, 0)
+
+    def test_a_baseline_reports_its_own_error_not_the_tolerance(self):
+        """baseline-arith-rsqrt-10b-lookup is off by at most 0.99966... output units, at x = 38271."""
+        d = ROOT / "submissions" / "baseline-arith-rsqrt-10b-lookup"
+        if not d.is_dir():
+            pytest.skip("no arithmetic baselines in this tree")
+        task, _ = verify.load_task("arithmetic.rsqrt-10b")
+        e = arithmetic.check_entry((d / "circuit.txt").read_text(), task)["error"]
+        assert e["tolerance"] == 1 and e["achieved_error"] == 0.9996629692399333 and e["worst_input"] == 38271
+
+    def test_decimal_asin_ends_near_one_over_root_two(self):
+        """Inputs 2764 to 2921 of arcsin-16b give u = e^(-x/2^13) in (0.7, sqrt(0.51)), where both u and sqrt(1 - u^2)
+        are over 0.7: a cut at 0.7 recursed there without end."""
+        import decimal
+        import math
+        with decimal.localcontext() as ctx:
+            ctx.prec = 50
+            pi = arithmetic._decimal_pi(50)
+            for x in (2764, 2839, 2921):
+                u = (-decimal.Decimal(x) / decimal.Decimal(1 << 13)).exp()
+                assert decimal.Decimal("0.7") < u < decimal.Decimal("0.51").sqrt()
+                assert abs(float(arithmetic._decimal_asin(u, pi / 2, decimal.Decimal(10) ** -70)) - math.asin(float(u))) < 1e-15
+                full = arithmetic._exact_value({"function": "arcsin", "output_bits": 16}, x, pi)
+                assert abs(float(full) - 2 ** 17 / math.pi * math.asin(math.exp(-x / 8192))) < 1e-9

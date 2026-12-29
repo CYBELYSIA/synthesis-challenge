@@ -144,7 +144,13 @@ def parse(text):
 
 
 def _decimal_pi(dps=60):
-    """Machin's formula for pi using stdlib Decimal."""
+    """Machin's formula for pi using stdlib Decimal, rounded to the caller's context."""
+    return +_machin_pi(dps)
+
+
+@functools.lru_cache(maxsize=None)
+def _machin_pi(dps):
+    """pi to dps + 10 digits by Machin's formula; computed once per dps, as the series takes about a second."""
     def _arctan(x):
         x2 = x * x
         term = x
@@ -163,19 +169,25 @@ def _decimal_pi(dps=60):
         ctx.prec = dps + 10
         one = decimal.Decimal(1)
         pi = 4 * (4 * _arctan(one / 5) - _arctan(one / 239))
-    return +pi
+    return pi
 
 
-def _decimal_asin(u, pi_half):
-    """asin(u) for u in [0, 1] using power series near 0 and identity near 1."""
+def _decimal_asin(u, pi_half, eps=None):
+    """asin(u) for u in [0, 1] using power series near 0 and identity near 1.
+
+    Without `eps` the series runs until its term underflows to 0, which takes
+    some 10^5 to 10^6 terms; with it, until the term is under `eps`.
+    """
     one = decimal.Decimal(1)
     if u == 0:
         return decimal.Decimal(0)
     if u == 1:
         return pi_half
-    # For u > 0.7, use asin(u) = pi/2 - asin(sqrt(1 - u^2)) for fast convergence
-    if u > decimal.Decimal("0.7"):
-        return pi_half - _decimal_asin((one - u * u).sqrt(), pi_half)
+    # For u > 1/sqrt(2), use asin(u) = pi/2 - asin(sqrt(1 - u^2)) for fast convergence. The argument then is under
+    # 1/sqrt(2), so it recurses once. (A cut at 0.7 recursed without end for u in (0.7, sqrt(0.51)), where
+    # sqrt(1 - u^2) is over 0.7 too; the bounds of the four tasks never call it there.)
+    if u * u > decimal.Decimal("0.5"):
+        return pi_half - _decimal_asin((one - u * u).sqrt(), pi_half, eps)
     u2 = u * u
     term = u
     total = term
@@ -183,7 +195,7 @@ def _decimal_asin(u, pi_half):
     while True:
         k += 1
         term = term * u2 * (2 * k - 1) * (2 * k - 1) / ((2 * k) * (2 * k + 1))
-        if term == 0:
+        if term == 0 or (eps is not None and term < eps):
             break
         total += term
     return total
@@ -269,6 +281,64 @@ def _mod_mul_bounds(k, a, N):
         lo[x] = v
         hi[x] = v
     return tuple(lo), tuple(hi), tuple(domain)
+
+
+# Inputs whose float64 error is within this of the largest are recomputed in 50-digit Decimal. float64 puts each
+# error within about 1e-9 of the true one (the arcsin's slope near z = 0 is the worst case), so the true worst input
+# is always among them, and the maximum, taken over the Decimal values, is the same on every platform.
+_WORST_MARGIN = 1e-6
+
+
+def _exact_value(spec, x, pi):
+    """The task's real function at input x, as a 50-digit Decimal, in output units (the units of its tolerance)."""
+    fn = spec["function"]
+    D = decimal.Decimal
+    if fn == "rsqrt":
+        return (D(1 << (2 * (spec["output_bits"] + spec["shift_bits"]))) / D(x)).sqrt()
+    if fn == "arcsin":
+        if x == 0:
+            return D(1 << spec["output_bits"])
+        u = (-D(x) / D(1 << 13)).exp()
+        # The terms fall below 10^-70, under a 50-digit ulp of any asin here (e^(-x/2^13) >= e^(-8) for x < 2^16).
+        return D(1 << (spec["output_bits"] + 1)) / pi * _decimal_asin(u, pi / 2, D(10) ** -70)
+    raise ValueError(f"no real-valued function {fn!r}")
+
+
+def _float_value(spec, x):
+    """The task's real function at input x in float64, for the screen of measured_error."""
+    if spec["function"] == "rsqrt":
+        return math.sqrt(float(1 << (2 * (spec["output_bits"] + spec["shift_bits"]))) / x)
+    if x == 0:
+        return float(1 << spec["output_bits"])
+    return float(1 << (spec["output_bits"] + 1)) / math.pi * math.asin(math.exp(-x / 8192.0))
+
+
+def measured_error(task, outputs):
+    """The worst |y(x) - f(x)| over the domain, in the units of the task's tolerance, and an input attaining it.
+
+    `outputs` is {x: y} for every input x of the domain. f is the task's function
+    before rounding: 2^(w + shift) / sqrt(x) for rsqrt, 2^(w + 1) / pi * arcsin(e^(-x / 2^13))
+    for arcsin, and (a * x) mod N for mod_mul, whose error is an exact integer.
+    The real-valued ones are screened in float64 and the inputs near the
+    largest recomputed in 50-digit Decimal (`_WORST_MARGIN`), so the figure is
+    the true maximum rounded once to float64. Returns (error as a float, x), or
+    (0.0, None) for an empty domain.
+    """
+    spec = task["spec"]
+    if not outputs:
+        return 0.0, None
+    if spec["function"] == "mod_mul":
+        a, n = spec["multiplier"], spec["modulus"]
+        err, x = max((abs(y - (a * x) % n), -x) for x, y in outputs.items())
+        return float(err), -x
+    screen = {x: abs(y - _float_value(spec, x)) for x, y in outputs.items()}
+    top = max(screen.values())
+    with decimal.localcontext() as ctx:
+        ctx.prec = 50
+        pi = _decimal_pi(50) if spec["function"] == "arcsin" else None
+        err, x = max((abs(decimal.Decimal(outputs[x]) - _exact_value(spec, x, pi)), -x)
+                     for x, e in screen.items() if e >= top - _WORST_MARGIN)
+    return float(err), -x
 
 
 def targets(task):
@@ -400,6 +470,7 @@ def check_entry(text, task):
 
     lo, hi, domain = targets(task)
     size = 1 << k
+    outputs = {}
     for x in range(size):
         if not domain[x]:
             continue
@@ -407,6 +478,7 @@ def check_entry(text, task):
         for bit_pos, q in enumerate(out):
             if (b[q] >> x) & 1:
                 y |= 1 << bit_pos
+        outputs[x] = y
         if not (lo[x] <= y <= hi[x]):
             return {
                 "passed": False,
@@ -414,12 +486,14 @@ def check_entry(text, task):
                 "resources": resources,
             }
 
+    achieved, worst = measured_error(task, outputs)
     return {
         "passed": True,
         "reason": "verified exhaustively on all inputs",
         "resources": resources,
         "error": {
-            "achieved_error": float(spec.get("tolerance", 0)),
+            "achieved_error": achieved,
+            "worst_input": worst,
             "tolerance": spec.get("tolerance", 0),
             "domain_size": sum(domain),
             "checked_inputs": size,
