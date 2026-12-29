@@ -207,6 +207,19 @@
    "t": 0.38,
    "epsilon": 0.001
   },
+  "lattice-evolution.schwinger-truncated-100q-t14-eps1e-3": {
+   "sha256": "385045151685aaf809a8944a0e35d5f483a1510eb0cb96d09e3796af1e9dcac1",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "target_qubits": 100,
+   "max_ancillas": 50,
+   "check": "bound",
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "num_terms": 540,
+   "t": 14,
+   "epsilon": 0.001
+  },
   "lattice-evolution.hubbard-honeycomb-100q-t0.97-eps1e-3": {
    "sha256": "64901aeddaed88154c4ab5663839c7af78192ab95a9c88746c864ee9161c26b4",
    "track": "lattice-evolution",

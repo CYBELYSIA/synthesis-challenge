@@ -1353,16 +1353,17 @@ def run_layered(task_id, groupings, source_revision, out=SUBMISSIONS):
 
 CERTIFIED_GROUPING = {"heisenberg_chain": "even-odd", "hubbard_chain": "even-odd-hopping", "heisenberg_ring": "even-odd-ring",
                       "tfim_grid": "pauli-type", "hubbard_grid": "hopping-colours", "schwinger_truncated": "even-odd-diagonal",
-                      "hubbard_honeycomb": "honeycomb-colours", "heisenberg_grid": "pauli-type",
-                      "heisenberg_grid_10x10": "pauli-type", "ising_mixed_chain": "pauli-type"}
+                      "schwinger_truncated_t14": "even-odd-diagonal", "hubbard_honeycomb": "honeycomb-colours",
+                      "heisenberg_grid": "pauli-type", "heisenberg_grid_10x10": "pauli-type",
+                      "ising_mixed_chain": "pauli-type"}
 CERTIFIED_EXPANSION = 6  # the order the bound is expanded to; one above the formula's own order is the least useful
 # Models whose bound fits the work cap only at a lower expansion order. At the formula's own order 4 the rows X_1 to X_3
 # vanish and the whole bound is in the remainder pieces: looser, but much cheaper. See
 # fieldnotes/2026-12-24-patch-norm-bound-pilot.md, fieldnotes/2026-12-25-schwinger-truncated-100q-pilot.md,
 # fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md and fieldnotes/2026-12-26-heisenberg-6x6-pilot.md.
 # Every other model keeps CERTIFIED_EXPANSION.
-CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "hubbard_honeycomb": 4,
-                                "heisenberg_grid": 4, "heisenberg_grid_10x10": 4}
+CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "schwinger_truncated_t14": 5,
+                                "hubbard_honeycomb": 4, "heisenberg_grid": 4, "heisenberg_grid_10x10": 4}
 
 
 def certified_expansion(task):
@@ -1559,14 +1560,33 @@ def _formula_slug(order):
 SUPERSEDED_CERTIFIED = {"baseline-heisenberg-ring-100q-suzuki4-certified": 10996}
 
 
+TIMED_CERTIFIED_MODELS = {"schwinger_truncated_t14"}
+
+
 def certified_baseline_id(task, order, steps=None):
     """The baseline's id; given its steps, a baseline that supersedes a committed one gets its own id."""
     # The task's name without its time and epsilon: "-t" and a digit, so that a name such as "schwinger-truncated" stays.
-    name = re.sub(r"-t[0-9][0-9.]*-eps.*$", "", task["id"].split(".", 1)[1])
+    slug = task["id"].split(".", 1)[1]
+    if task.get("model") in TIMED_CERTIFIED_MODELS:
+        name = re.sub(r"-eps.*$", "", slug)
+    else:
+        name = re.sub(r"-t[0-9][0-9.]*-eps.*$", "", slug)
     sid = f"baseline-{name}-{_formula_slug(order)}-certified"
     if steps is None or SUPERSEDED_CERTIFIED.get(sid, steps) == steps:
         return sid
     return f"{sid.removesuffix('-certified')}-{steps}-steps-certified"
+
+
+# provenance.references of a certified baseline (SUBMIT.md, section 3): the task's source where one is cited, the
+# formula's own source for the optimised fourth-order formulas, and the rotation synthesis. Envelopes written before
+# these lists carry none; the rebuild compares only the circuit.
+CERTIFIED_TASK_REFERENCES = {"schwinger_truncated_t14": ["farrell2024quantum"]}
+CERTIFIED_FORMULA_REFERENCES = {4: ["suzuki1991general"], O4: ["arXiv:2211.02691"],
+                                BM4: ["doi:10.1016/S0377-0427(01)00492-7"]}
+
+
+def certified_references(task, order):
+    return CERTIFIED_TASK_REFERENCES.get(task["model"], []) + CERTIFIED_FORMULA_REFERENCES.get(order, []) + ["ross2016optimal"]
 
 
 def certified_submission(task, suite, formula, recipe, *, source_repository, source_revision):
@@ -1583,7 +1603,8 @@ def certified_submission(task, suite, formula, recipe, *, source_repository, sou
                    "pygridsynth": version("pygridsynth"), "max_error_over_epsilon": MAX_ERROR_OVER_EPSILON},
         "artifact": {"kind": "synthesis-circuit", "path": verify.CIRCUIT_FILE,
                      "sha256": verify.sha256_bytes(text.encode("ascii"))},
-        "provenance": {"source_repository": source_repository, "source_revision": source_revision},
+        "provenance": {"source_repository": source_repository, "source_revision": source_revision,
+                       "references": certified_references(task, recipe["order"])},
     }
     return sid, {verify.CIRCUIT_FILE: text, verify.ENVELOPE_FILE: json.dumps(env, indent=1, ensure_ascii=False) + "\n"}
 

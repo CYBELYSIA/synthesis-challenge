@@ -558,6 +558,7 @@ BOUND_BUILDERS = {
     "hubbard_grid": _hubbard_10x5,
     "hubbard_honeycomb": _honeycomb_50,
     "schwinger_truncated": _schwinger_50,
+    "schwinger_truncated_t14": _schwinger_50,
     "ising_mixed_chain": _ising_mixed_100,
 }
 
