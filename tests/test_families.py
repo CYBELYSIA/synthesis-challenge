@@ -210,7 +210,14 @@ def check_family_page_and_exports(site, board, receipt, by_size):
         t = s["resources"]["t_count"]
         hollow = "" if s["scored"] else " (not scored)"
         assert f"chain-a: T-count {t:,} at {size} qubits{hollow}</title>" in page
-        assert f"{t:,} / {s['resources']['t_depth']:,} / 0</td>" in page
+        d = s["resources"]["t_depth"]
+        assert (
+            f"<span class=mstack>"
+            f"<span class=mrow><span class=mlbl>T</span><span class=mval>{t:,}</span></span>"
+            f"<span class=mrow><span class=mlbl>depth</span><span class=mval>{d:,}</span></span>"
+            f"<span class=mrow><span class=mlbl>anc</span><span class=mval>0</span></span>"
+            f"</span></td>"
+        ) in page
     row = {sid: page.split("<h2>Entries</h2>")[1].split(f">{sid}</a>")[1].split("</tr>")[0] for sid in ("chain-a", "chain-b")}
     assert "record" in row["chain-b"] and "'Leads at'>3, 4 qubits</td>" in row["chain-b"] and "class='num lead'" in row["chain-b"]
     assert "record" not in row["chain-a"] and "'Leads at'>-</td>" in row["chain-a"]
