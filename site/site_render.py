@@ -415,7 +415,8 @@ def page_hero(title, lead, rel="", sub="", path=None):
         f'<a class="lbcta herocta" href="{REPO}/SUBMIT.md">Submit a circuit</a>'
         "</div>"
         f"<h1>{title}</h1>"
-        + (f"<p class=heroid><code>{sub}</code></p>" if sub else "") +
+        + (f'<p class=heroid><code>{sub}</code> '
+           f'<button type=button class=copyid data-copy="{sub}" aria-label="Copy id">Copy</button></p>' if sub else "") +
         f"<p>{lead}</p>"
         "<nav class=topnav aria-label=Site>"
         f'{links}<a href="{REPO_ROOT}">{GH_ICON}GitHub</a>'

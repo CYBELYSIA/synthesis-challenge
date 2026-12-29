@@ -18,7 +18,8 @@ import site_problems
 import site_purpose
 from datetime import datetime
 
-from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, scatter_svg, size_chart_svg
+from site_charts import KINDS, OTHER, SERIES, SIZE_STYLES, marker, progress_svg, progress_table as progress_sr_table, \
+    scatter_svg, scatter_table, size_chart_svg, size_chart_table
 from site_data import BADGE_INFO, HEADROOM_RATIO, ROOT, SOURCE_STATUS, best, cheapest_reference, frontier, frontmatter, \
     layout, leading_sizes, source_status, verify
 from site_block import axis_name
@@ -394,9 +395,18 @@ ROW_CAP_SCRIPT = (
     "tbl.parentNode.insertBefore(btn,tbl.nextSibling);});})();</script>"
 )
 
+COPY_ID_SCRIPT = (
+    "<script>(function(){document.addEventListener('click',function(ev){"
+    "var b=ev.target.closest('button.copyid');if(!b||!navigator.clipboard)return;"
+    "var text=b.getAttribute('data-copy')||'';"
+    "navigator.clipboard.writeText(text).then(function(){"
+    "var orig=b.textContent;b.textContent='Copied';"
+    "setTimeout(function(){b.textContent=orig;},1200);});});})();</script>"
+)
 
-def _close(rel=""):
-    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + "</body></html>"
+
+def _close(rel="", *, copy_id=False):
+    return "</main>" + page_footer(rel) + ROW_CAP_SCRIPT + (COPY_ID_SCRIPT if copy_id else "") + "</body></html>"
 
 
 def family_row_figures(receipt):
@@ -1030,9 +1040,10 @@ def ancilla_budgets(tb, ents, axes, rel=""):
     return "".join(P)
 
 
-def chart_box(svg):
+def chart_box(svg, sr_table=""):
     """A chart that scrolls sideways on a narrow screen, where shrinking it would make its text too small to read."""
-    return f"<div class=chartbox tabindex=0 role=region aria-label='Chart, scrolls sideways on a narrow screen'>{svg}</div>"
+    return (f"<div class=chartbox tabindex=0 role=region aria-label='Chart, scrolls sideways on a narrow screen'>"
+            f"{svg}{sr_table}</div>")
 
 
 KIND_NAMES = {"instance_specific": "fitted to this task", "general": "general method", "baseline": "baseline",
@@ -1055,7 +1066,7 @@ def cost_scatter(ents, on_frontier, axes, rel=""):
     return (f"<h2>{y} against {x}</h2><p>Cheaper is down and to the left. The outlined, named entries are on the Pareto "
             f"frontier, which also counts {budget}.{declared} Each point links to its entry. Points can "
             f"overlap: the table of <a href='#entries'>all entries</a> lists every one.</p>"
-            f"<ul class=chartkey>{key}</ul>" + chart_box(scatter_svg(points, x, y)))
+            f"<ul class=chartkey>{key}</ul>" + chart_box(scatter_svg(points, x, y), scatter_table(points, x, y)))
 
 
 def _epoch(iso):
@@ -1131,7 +1142,8 @@ def progress(board, b, axes, sizes=None):
         if any(e["level"] != "significant_record" for e in subs):
             key.append(dot.format("pt") + "other entry" + (", in its size's shape" if sizes else ""))
         P.append(f"<h3>{f'Fewest {name}' if axis in ('ancillas', 'logical_qubits') else f'Best {name}'} so far</h3><ul class=chartkey>" + "".join(f"<li>{k}</li>" for k in key) + "</ul>"
-                 + chart_box(progress_svg(series, name, start=start, end=end, timed=timed, what=what)))
+                 + chart_box(progress_svg(series, name, start=start, end=end, timed=timed, what=what),
+                             progress_sr_table(series, name, timed=timed)))
     return "".join(P)
 
 
@@ -1520,7 +1532,7 @@ def task_page(board, tid):
     P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True) for e in all_entries) + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1665,7 +1677,7 @@ def block_task_page(board, tid):
              + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
@@ -1895,7 +1907,9 @@ def family_page(board, fid):
                 continue
             for s in series:
                 s["points"] = [(n, figures[s["id"]][n][axis]) for n in sizes]
-            P.append(f"<h3>{_axis_label(axis)}</h3>" + chart_box(size_chart_svg(series, axis, _axis_label(axis), scored)))
+            P.append(f"<h3>{_axis_label(axis)}</h3>" + chart_box(
+                size_chart_svg(series, axis, _axis_label(axis), scored),
+                size_chart_table(series, _axis_label(axis), scored)))
 
     if family["status"] != "draft":
         P.append(progress(board, fb, axes, sizes=[n for n in sizes if scored[n]]))
@@ -1940,7 +1954,7 @@ def family_page(board, fid):
                      f"<td data-label='Leads at'>{', '.join(map(str, at)) + ' qubits' if at else '-'}</td>{cells}"
                      f"<td data-label=Authors><span>{authors_compact([str(a) for a in authors]) if authors else '-'}</span></td></tr>")
         P.append("</tbody></table>")
-    P.append(_close(rel))
+    P.append(_close(rel, copy_id=True))
     return "\n".join(P)
 
 
