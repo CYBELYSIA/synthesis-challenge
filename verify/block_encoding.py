@@ -2665,7 +2665,7 @@ class Figures:
 
     def __init__(self, pg):
         self.pg, self.depth, self.in_block = set(pg), {}, False
-        self.t_use = self.t_grad = self.gates = self.ands = self.ops = 0
+        self.t_use = self.t_grad = self.gates = self.ands = self.and_uncs = self.ops = 0
 
     def add(self, op):
         self.ops += 1
@@ -2674,6 +2674,7 @@ class Figures:
             return
         word = op[0] in ONE_QUBIT and op[1] in self.pg and not self.in_block
         self.ands += op[0] in ("AND", "AND_UNC")
+        self.and_uncs += op[0] == "AND_UNC"
         depth = self.depth
         for name, qs in expand([op]):
             self.gates += 1
@@ -2691,7 +2692,7 @@ class Figures:
     def result(self, n):
         return {"t_per_use": self.t_use, "t_depth": max(self.depth.values(), default=0), "logical_qubits": n,
                 "gradient_t_count": self.t_grad, "t_count": self.t_use + self.t_grad, "and_gadgets": self.ands,
-                "expanded_gates": self.gates, "operations": self.ops}
+                "and_unc_gadgets": self.and_uncs, "expanded_gates": self.gates, "operations": self.ops}
 
 
 def resources(circuit):

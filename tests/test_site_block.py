@@ -65,8 +65,8 @@ def test_the_task_page_shows_the_frontier_with_the_unranked_figures_beside_it(bu
     heads = re.findall(r"<th[^>]*>(.*?)</th>", frontier_table)
     names = [_text(h).strip() for h in heads]
     assert names[2:5] == ["\u03b1 \u00d7 T per use", "T-depth", "Logical qubits"]
-    assert names[5:8] == ["\u03b1 not ranked", "T per use not ranked", "QPE uses not ranked"]
-    assert frontier_table.count("<th class='num unranked'") == 3
+    assert names[5:9] == ["\u03b1 not ranked", "T per use not ranked", "QPE uses not ranked", "T (meas. eq.) not ranked"]
+    assert frontier_table.count("<th class='num unranked'") == 4
     assert "uses of U for QPE to the task's target accuracy" in html.unescape(frontier_table)
     # Each row's figures are the receipt's, in that order.
     for e in board["tasks"][H4]["baselines"]:
@@ -75,7 +75,8 @@ def test_the_task_page_shows_the_frontier_with_the_unranked_figures_beside_it(bu
         cells = [_text(c).strip() for c in re.findall(r"<td class='?num[^>]*>(.*?)</td>", row)]
         assert cells[:6] == [f"{res['alpha_x_t']:,.2f}", f"{res['t_depth']:,}", f"{res['logical_qubits']:,}",
                              f"{res['alpha']:.4f}", f"{res['t_per_use']:,}", f"{res['qpe_uses']:,}"], e["id"]
-        assert cells[6] == f"{e['receipt']['error']['achieved_error'] / BLOCK[H4]['delta']:.3f}", e["id"]
+        assert cells[6] == f"{res['t_per_use'] - 4 * res['and_unc_gadgets']:,}", e["id"]
+        assert cells[7] == f"{e['receipt']['error']['achieved_error'] / BLOCK[H4]['delta']:.3f}", e["id"]
     text = _text(page)
     assert "certified upper bound" in text and "never ranked" in text and "e\u2212iHt" not in text
     # The budget with fewer qubits has a frontier of its own, so the page shows it.
