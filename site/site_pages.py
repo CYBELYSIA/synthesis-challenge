@@ -1904,20 +1904,36 @@ def family_page(board, fid):
     if not everyone:
         P.append("<p>No entries yet.</p>")
     else:
-        short = " / ".join(_axis_label(a) for a in axes)
-        P.append(f"<p>Each cell gives {short}. An entry is a record when no other entry is at least as good on every axis "
-                 "at every scored size and better on one, so it can be a record by leading at one size only. A size is in "
-                 "bold where the entry is on that size's own frontier.</p>")
+        short_labels = {"t_count": "T", "t_depth": "depth", "ancillas": "anc", "rz_count": "RZ", "rz_depth": "RZ depth"}
+
+        def metric_label(a):
+            return short_labels.get(a, _axis_label(a))
+
+        short = ", ".join(metric_label(a) for a in axes)
+        P.append(f"<p>Each cell lists {short} stacked on separate lines. An entry is a record when no other entry is at "
+                 "least as good on every axis at every scored size and better on one, so it can be a record by leading "
+                 "at one size only. A size is in bold where the entry is on that size's own frontier.</p>")
         P.append("<table class=board><thead><tr><th>Entry</th><th>Level</th><th>Leads at</th>"
                  + "".join(f"<th class=num>{n} qubits{'' if scored[n] else ' (not scored)'}</th>" for n in sizes)
                  + "<th>Authors</th></tr></thead><tbody>")
         lead = leading_sizes(fb)
+
+        def metric_cell(eid, n):
+            if eid not in figures:
+                return "-"
+            rows = "".join(
+                f"<span class=mrow><span class=mlbl>{esc(metric_label(a))}</span>"
+                f"<span class=mval>{num(figures[eid][n][a])}</span></span>"
+                for a in axes
+            )
+            return f"<span class=mstack>{rows}</span>"
+
         for e in everyone:
             at = lead.get(e["id"], [])
             authors = e["envelope"].get("authors") if isinstance(e["envelope"].get("authors"), list) else []
             cells = "".join(
                 f"<td class='num{' lead' if n in at else ''}' data-label='{n} qubits{'' if scored[n] else ' (not scored)'}'>"
-                + (" / ".join(num(figures[e["id"]][n][a]) for a in axes) if e["id"] in figures else "-") + "</td>"
+                + metric_cell(e["id"], n) + "</td>"
                 for n in sizes)
             P.append(f"<tr><td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}</td>"
                      f"<td data-label=Level><span>{level_chip(e)}</span></td>"
