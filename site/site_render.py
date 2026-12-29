@@ -396,15 +396,47 @@ NAV_GROUPS = (
 NAV = tuple(link for _, links in NAV_GROUPS for link in links)
 
 
+def _nav_links(rel="", path=None):
+    def group(name, links):
+        out = "".join(f'<a href="{rel}{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, t in links)
+        return f"<span class=navgroup><span class=navname>{name}</span>{out}</span>" if name else out
+    return "".join(group(name, links) for name, links in NAV_GROUPS)
+
+
+def page_topbar(rel="", path=None):
+    """Return the slim sticky header bar used on subpages: logo, navigation links and Submit button."""
+    links = _nav_links(rel, path)
+    return (
+        "<header class=topbar><div class=wrap><div class=toprow>"
+        f'<a class=topbrand href="{rel}index.html">'
+        f'<svg width=26 height=26 viewBox="0 0 64 64" aria-hidden="true">{MARK}</svg>'
+        "<span>Synthesis Challenge</span></a>"
+        f'<a class="lbcta topcta" href="{REPO}/SUBMIT.md">Submit a circuit</a>'
+        "</div>"
+        "<nav class=topnav aria-label=Site>"
+        f'{links}<a href="{REPO_ROOT}">{GH_ICON}GitHub</a>'
+        "</nav>"
+        "</div></header>"
+    )
+
+
+def page_title(title, lead, sub=""):
+    """Return the subpage heading block placed at the top of <main>."""
+    return (
+        "<div class=pagehead>"
+        f"<h1>{title}</h1>"
+        + (f"<p class=heroid><code>{sub}</code></p>" if sub else "")
+        + f"<p class=pagelead>{lead}</p>"
+        "</div>"
+    )
+
+
 def page_hero(title, lead, rel="", sub="", path=None):
     """Return the hero banner: brand, title, an optional identifier in small type below it, lead and navigation.
 
     `path` is the page's own path in the site; the navigation marks its link if it has one.
     """
-    def group(name, links):
-        out = "".join(f'<a href="{rel}{p}"{" aria-current=page" if p == path else ""}>{t}</a>' for p, t in links)
-        return f"<span class=navgroup><span class=navname>{name}</span>{out}</span>" if name else out
-    links = "".join(group(name, links) for name, links in NAV_GROUPS)
+    links = _nav_links(rel, path)
     return (
         "<header class=hero>" + HERO_FLOW + "<div class=wrap>"
         "<div class=brand>"

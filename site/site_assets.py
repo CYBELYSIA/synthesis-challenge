@@ -490,6 +490,25 @@ table.board tr.capped{{display:none}}
  border:1px solid var(--ln);background:var(--soft);color:var(--ac);font-size:13px;
  font-weight:600;cursor:pointer}}
 .showmore:hover{{border-color:var(--ac)}}
+/* Compact sticky header bar for subpages (issue #511). */
+header.topbar{{position:sticky;top:0;z-index:40;background:var(--dark);color:#fff;
+ border-bottom:2px solid {HILITE};padding:8px 0}}
+header.topbar .toprow{{display:flex;align-items:center;justify-content:space-between;gap:12px}}
+.topbrand{{display:inline-flex;align-items:center;gap:9px;color:#fff;font-weight:700;
+ font-size:15px;text-decoration:none;white-space:nowrap}}
+.topbrand:hover{{color:{HILITE};text-decoration:none}}
+.topbrand svg{{flex:0 0 auto}}
+.topcta{{padding:5px 11px;font-size:12px}}
+header.topbar .topnav{{margin-top:6px;gap:6px}}
+header.topbar .topnav a{{font-size:12px;padding:4px 8px}}
+.pagehead{{margin:22px 0 12px;padding-bottom:10px;border-bottom:1px solid var(--ln)}}
+.pagehead h1{{font-size:clamp(24px,4.5vw,32px);margin:0;letter-spacing:-.5px}}
+.pagehead .heroid{{font-size:12.5px;margin:4px 0 6px;overflow-wrap:anywhere}}
+.pagehead .heroid code{{color:var(--mut)}}
+.pagehead .pagelead{{margin:6px 0 0;font-size:16px;color:var(--mut);max-width:72ch}}
+@media(max-width:560px){{header.topbar{{position:static;padding:10px 0}}
+ header.topbar .topnav{{gap:4px 12px;margin-top:8px}}
+ header.topbar .topnav a{{padding:2px 0;font-size:13px}}}}
 /* Inline error headroom bar in the ε_op/ε column (issue #512). */
 .headroom{{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
  font-variant-numeric:tabular-nums}}
