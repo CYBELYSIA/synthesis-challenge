@@ -559,4 +559,29 @@ header.topbar .topnav a{{font-size:12px;padding:4px 8px}}
 .mrow{{display:flex;justify-content:space-between;gap:8px;align-items:baseline}}
 .mlbl{{font-family:'Space Mono',ui-monospace,monospace;font-size:11px;color:var(--mut);font-weight:400}}
 .mval{{font-variant-numeric:tabular-nums;text-align:right}}
+/* Phones (issue #569): the navigation in two rows, shorter task cards, and commands that fit the screen without
+   scrolling sideways. A card's description is cut to two lines, and its task id, its significance target
+   and the facts every scored card shares are left to the task page, as are an entry's unranked two-qubit figures.
+   Entry rows and the table of where each task stands lay their figures out side by side instead of one per line.
+   A command wraps, which leaves the text a reader copies unchanged. */
+@media(max-width:560px){{
+.navname,.navlong{{display:none}}
+.topnav,header.topbar .topnav{{gap:4px 9px}}
+.topnav a{{text-transform:capitalize}}
+.taskgrid{{gap:10px}}
+.taskcard{{padding:10px 12px}}
+.taskcard p.cardlead{{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;
+ margin:6px 0;font-size:14px}}
+.taskcard dl.facts{{gap:2px 12px;font-size:13.5px}}
+.taskcard dl.facts .minor,.taskcard p.taskid,.taskcard p.target{{display:none}}
+table.board td[data-label='2q gates'],table.board td[data-label='2q depth']{{display:none}}
+table.entries tr,table.stands tr{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 12px}}
+table.stands tr{{grid-template-columns:repeat(3,minmax(0,1fr))}}
+table.entries td,table.stands td{{flex-direction:column;align-items:flex-start;text-align:left;gap:0;min-width:0}}
+table.entries td:first-child,table.entries td[data-label=Level],table.entries td[data-label='Method tags'],
+ table.entries td[data-label=Authors],table.stands td:first-child{{grid-column:1/-1}}
+table.stands .openchip{{white-space:normal}}
+pre.quickstart,.problem pre.command{{white-space:pre-wrap;overflow-wrap:anywhere}}
+.herocta,.topcta{{padding:6px 10px;font-size:12.5px}}
+}}
 """
