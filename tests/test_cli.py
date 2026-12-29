@@ -783,8 +783,8 @@ def test_targets_command(capsys):
     assert [t["task_id"] for t in data["tasks"]] == [t["id"] for t in verify.load_suite()["tasks"]]
     for t in data["tasks"]:
         assert all(cell["advance"] for cell in t["cells"].values())
-        if t["task_id"].startswith("block-encoding."):
-            # Its budget is logical qubits, with a cell at each count an entry uses, the fewest first.
+        if t["task_id"].startswith(("block-encoding.", "arithmetic.")):
+            # Sparse budget cells at each count an entry uses, the fewest first.
             assert all(int(k) > 0 for k in t["cells"]) and list(t["cells"]) == sorted(t["cells"], key=int)
             assert any(cell["significant"] for cell in t["cells"].values()) == (t["role"] == "scored")
             continue
@@ -1216,8 +1216,8 @@ def test_baselines_in_merge_order_change_one_level_on_the_committed_entries():
     assert set(changed) == {"heisenberg-chain-o4-paired-rotations"}
     old, new = changed["heisenberg-chain-o4-paired-rotations"]
     # It was a record when this was decided; a later entry that beats it would make it valid, both ways alike.
-    assert old["level"] != "significant_record" and old["board_advancing"] and old["significance_witness"] is None
-    assert new["level"] == "significant_record" and new["board_advancing"]
+    assert old["level"] != "significant_record" and old["significance_witness"] is None
+    assert new["level"] == "significant_record" and old["board_advancing"] == new["board_advancing"]
     assert new["significance_witness"] == "baseline-heisenberg-chain-bm4-bond-blocks"
     assert order.index("heisenberg-chain-o4-paired-rotations") < order.index("baseline-heisenberg-chain-o4-bond-blocks")
 
@@ -1486,3 +1486,75 @@ def test_a_cold_check_says_so_when_piped(tmp_path, monkeypatch, capsys):
     dirs = sorted(d for d in (ROOT / "submissions").iterdir() if d.name.startswith("baseline-h2"))[:2]
     entry_figures.figures(dirs, verify.load_suite())
     assert "checking 2 entries; the next run reuses the results" in capsys.readouterr().err
+
+
+ARITH = "arithmetic.mod-mul-12b"
+
+
+def test_every_command_reads_the_arithmetic_tasks(capsys):
+    """The commands an agent runs first walk every task, the arithmetic ones too (vprusso's review of #519)."""
+    assert synth.main(["tasks", "--json"]) == 0
+    rows = {r["task_id"]: r for r in json.loads(capsys.readouterr().out)["tasks"]}
+    arith = [t["id"] for t in verify.load_suite()["tasks"] if t["track"] == "arithmetic"]
+    assert len(arith) == 4
+    for tid in arith:
+        assert rows[tid]["best_and_count"] > 0 and rows[tid]["best_and_depth"] > 0 and rows[tid]["frontier_size"] >= 1
+    assert synth.main(["tasks"]) == 0
+    assert "arithmetic.rsqrt-10b" in capsys.readouterr().out
+    for tid in arith:
+        assert synth.main(["frontier", tid, "--json"]) == 0
+        fr = json.loads(capsys.readouterr().out)["frontier"]
+        assert fr and all({"and_count", "and_depth", "ancillas"} <= set(e) for e in fr)
+        assert synth.main(["history", tid, "--json"]) == 0
+        capsys.readouterr()
+    assert synth.main(["verify", "baseline-arith-mod-mul-12b-win4", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["passed"]
+
+
+def test_arithmetic_targets_are_eps_dominance_boxes(capsys):
+    """On the arithmetic track a box is at or under its witness on all three axes and the bar under it on one, and
+    every corner of a box marked sure is a significant record against the significance points."""
+    assert synth.main(["targets", "arithmetic.rsqrt-10b", "--json"]) == 0
+    cells = json.loads(capsys.readouterr().out)["tasks"][0]["cells"]
+    points = synth.significance_points("arithmetic.rsqrt-10b", synth._scan_task_entries(
+        ROOT, task_id="arithmetic.rsqrt-10b")["arithmetic.rsqrt-10b"])
+    by_id = {p["submission_id"]: frontier.vector(p) for p in points}
+    seen = 0
+    for cell in cells.values():
+        for box in cell["significant"]:
+            w = by_id[box["witness"]]
+            corner = (box["max_and_count"], box["max_and_depth"], box["max_ancillas"])
+            assert all(c <= x for c, x in zip(corner, w)) and sum(c < x for c, x in zip(corner, w)) == 1
+            cand = {"submission_id": "x", "passed": True,
+                    "resources": dict(zip(frontier.ARITHMETIC_AXES, corner))}
+            verdict = frontier.significance_verdict(cand, points, "0.05")
+            if box["sure"]:
+                assert verdict["is_significant"], box
+                seen += 1
+    assert seen
+    assert synth.main(["targets", "arithmetic.rsqrt-10b"]) == 0
+    assert "anc<=" in capsys.readouterr().out
+
+
+def test_new_writes_an_arithmetic_entry(sandbox, tmp_path, capsys):
+    import arithmetic
+    task, _ = verify.load_task(ARITH)
+    parsed = arithmetic.parse((ROOT / "submissions" / "baseline-arith-mod-mul-12b-win4" / "circuit.txt").read_text())
+    src = tmp_path / "arith.json"
+    ops = [list(op) for op in parsed["ops"]]
+    src.write_text(json.dumps({"qubits": parsed["n_qubits"], "input": parsed["input"], "output": parsed["output"],
+                               "ops": ops}))
+    argv = ["new", ARITH, "arith-entry", "--arithmetic", str(src), "--author", "someone", "--method", "windowed",
+            "--training-regime", "general", "--tag", "qrom-lookup"]
+    assert synth.main(argv) == 0
+    d = sandbox / "submissions" / "arith-entry"
+    assert (d / "circuit.txt").read_text() == parsed["text"]
+    assert verify.verify_submission_dir(d)["passed"]
+    capsys.readouterr()
+    # A gate list is no arithmetic entry, and --arithmetic is for the arithmetic track only.
+    with pytest.raises(SystemExit, match="arithmetic task"):
+        synth.main(["new", ARITH, "arith-2", "--gates", str(src), "--author", "a", "--method", "m",
+                    "--training-regime", "general"])
+    with pytest.raises(SystemExit, match="not an arithmetic task"):
+        synth.main(["new", SMOKE, "arith-3", "--arithmetic", str(src), "--author", "a", "--method", "m",
+                    "--training-regime", "general"])

@@ -51,6 +51,8 @@ def _task_entry(d, suite, tasks_by_id):
             return None
         if task.get("track") == verify.BLOCK_ENCODING_TRACK:
             return _block_entry(d, task, artifact, suite)
+        if task.get("track") == verify.ARITHMETIC_TRACK:
+            return _arithmetic_entry(d, task, circuit, artifact, suite)
         n_qubits, n_anc, parsed = verify.validate_circuit_structure(circuit, task, suite)
     except (ValueError, RecursionError):
         return None
@@ -61,6 +63,22 @@ def _task_entry(d, suite, tasks_by_id):
         "passed": True,
         "artifact_sha256": artifact,
         "resources": verify.count_resources(n_qubits, n_anc, parsed, verify.task_gate_set(task)),
+    }
+
+
+def _arithmetic_entry(d, task, circuit, artifact, suite):
+    """An arithmetic entry's counted figures (no full simulation)."""
+    spec = task["spec"]
+    and_count, and_depth, ancillas = verify.arithmetic.figures(
+        circuit["n_qubits"], circuit["ops"], spec["input_bits"], spec["output_bits"]
+    )
+    return {
+        "submission_id": d.name,
+        "task_id": task["id"],
+        "baseline": d.name in suite["baselines"],
+        "passed": True,
+        "artifact_sha256": artifact,
+        "resources": {"and_count": and_count, "and_depth": and_depth, "ancillas": ancillas},
     }
 
 

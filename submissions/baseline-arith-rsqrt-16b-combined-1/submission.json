@@ -1,0 +1,61 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.17.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-16b@0.17.0"
+ ],
+ "submission_id": "baseline-arith-rsqrt-16b-combined-1",
+ "authors": [
+  "@MathysRennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "combined pilot builder: masked multiplier, joint coefficient search, SelectSwap (degree=1, F=18, guard=1, b=9, mask=True, joint=True, cap=0, share=1, mult=tree, keep_lookup=True, keep_arith=True, fan=16, lanes=8)",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "b8a59aa80a9f4a9f789a5f194f50a4a607196fa44233940b593cf45a3684ae33",
+  "size": 71876
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "aa4b8e8f7c9c249a9197ac5485c1740a8d175578",
+  "references": [
+   "arXiv:2007.07391",
+   "arXiv:2612.14542",
+   "arXiv:1812.00954"
+  ]
+ },
+ "training_regime": "general",
+ "recipe": {
+  "script": "baselines/arith_baselines.py",
+  "check": "arithmetic",
+  "method": "combined",
+  "builder": "poly",
+  "args": [
+   1,
+   18,
+   1,
+   9
+  ],
+  "kwargs": {
+   "mask": true,
+   "joint": true,
+   "cap": 0,
+   "share": 1,
+   "mult": "tree",
+   "keep_lookup": true,
+   "keep_arith": true,
+   "fan": 16,
+   "lanes": 8
+  },
+  "numpy": "2.4.6",
+  "source": "spikes/arith_reopen_pilot.py run_task_baselines"
+ }
+}

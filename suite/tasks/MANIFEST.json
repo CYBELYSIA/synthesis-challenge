@@ -1,5 +1,5 @@
 {
- "suite_version": "0.17.0",
+ "suite_version": "0.18.0",
  "tasks": {
   "molecular-evolution.h2-4q-uncontrolled-t1.5-eps1e-3": {
    "sha256": "f92fff0ac1f98ac5977e61c97326c73f247dda60f65e82baf2e62d47a9d9ec5f",
@@ -492,6 +492,46 @@
    "ground_state_energy": 1.49812276,
    "identity_circuit_error": 1.994591484,
    "expm_vs_eigh_below": 1e-12
+  },
+  "arithmetic.rsqrt-10b": {
+   "sha256": "2ae96fce7dd82a22b01f37819c74ecc0487fc6f6484e1349ae350a7b7956be31",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 26,
+   "max_ancillas": 8166,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
+  },
+  "arithmetic.rsqrt-16b": {
+   "sha256": "a9fb270598afed45fbfd6caae83bdffaa0874a22308e6f607dcf114ad521792a",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 32,
+   "max_ancillas": 8160,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
+  },
+  "arithmetic.arcsin-16b": {
+   "sha256": "472eb7100acbf42aab644f8fb090136aae7d3d6bca0b2787a23620d980f9b98c",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 32,
+   "max_ancillas": 8160,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
+  },
+  "arithmetic.mod-mul-12b": {
+   "sha256": "f491c6e62035bb1444b2b6ea91320bb967379bfad158ad811b802e06c63a664e",
+   "track": "arithmetic",
+   "role": "scored",
+   "target_qubits": 24,
+   "max_ancillas": 8168,
+   "max_ops": 1000000,
+   "max_qubits": 8192,
+   "check": "arithmetic"
   },
   "lattice-evolution.heisenberg-chain-4q-t0.4-eps1e-3": {
    "sha256": "83c343ffcf073bf0b7849d9389ea7ac2d50605e248e2b456ad1ff0445c1788e2",

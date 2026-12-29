@@ -36,7 +36,7 @@ A pilot whose verdict is go and that proposes a new task or family gets an issue
      - a public compiler run as it is and declared `"general"`, at most one entry per compiler and task;
      - one more published `"general"` configuration per tool, filed by the tool's own developers on every scored task it supports, and chosen without running it on these tasks. The developers file it themselves, never an agent on its own initiative;
      - the first entry with a method tag on a task, with a note and a recipe or pinned source. A maintainer checks that the tag fits. File one only when the person you work for asks for that entry.
-   - Never file a circuit that is already there, whether byte for byte or with two-qubit gates on disjoint qubits listed in another order: the duplicate check refuses it.
+   - Never file a circuit that is already there, whether byte for byte or with two-qubit gates (for an arithmetic circuit, any ops) on disjoint qubits listed in another order: the duplicate check refuses it.
 6. **Install hooks and run the pull-request checks locally:** `uv run --frozen python cli/synth.py hooks` enables `.githooks/pre-commit` (fast offline check on staged submission layout, canonical JSON, and circuit grammar) and `.githooks/pre-push` (offline preflight). Commit and run `make preflight AUTHOR=<login of whoever will open the PR>`. The duplicate check calls the GitHub API, so it needs `gh` signed in.
 7. **Open the pull request** with the template in `.github/pull_request_template.md`, or let `python cli/synth.py submit <id>` draft it: it changes nothing without `--yes`. The prose check reads the description: cite only paths that exist in this repository.
 

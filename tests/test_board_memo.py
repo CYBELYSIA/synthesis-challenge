@@ -553,6 +553,7 @@ def test_the_keys_the_memo_narrows_are_read_where_it_says():
         "verify_submission_dir": {"baselines"},          # the same
         "_rejection": {"version"},                       # the suite version a receipt records, restamped
         "_certified_receipt": {"version"},
+        "_arithmetic_receipt": {"version"},
         "_block_encoding_receipt": {"version"},
         "heavy_task_ids": {"tasks"},                     # which CI step verifies an entry, never its receipt
         "verify_circuit": {"version"},
