@@ -429,10 +429,13 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
             e["significance"] = lv
         cells = (frontier.cell_frontiers(listed, max_ancillas) if max_ancillas is not None else
                  qubit_cells(listed))
+        general_listed = [e for e in listed if e["baseline"]
+                          or entries[e["submission_id"]]["envelope"].get("training_regime") == "general"]
         return {
             "baselines": bases,
             "submissions": subs,
             "frontier": [e["submission_id"] for e in frontier.board_order(frontier.pareto_frontier(listed))],
+            "general_frontier": [e["submission_id"] for e in frontier.board_order(frontier.pareto_frontier(general_listed))],
             "cells": {k: [e["submission_id"] for e in v] for k, v in cells.items()},
             "significance_frontier": [e["submission_id"] for e in sig_frontier],
         }

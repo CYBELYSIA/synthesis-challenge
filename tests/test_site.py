@@ -1253,6 +1253,7 @@ def test_the_declared_regime_and_a_recipe_change_no_ranked_figure(tmp_path, smok
         rows = json.loads((tmp_path / f"{name}-site" / "leaderboard.json").read_text())["entries"]
         for r in rows:
             assert r.pop("training_regime") == (regime if r["submission_id"] == "alpha-entry" else None)
+            assert r.pop("on_general_frontier") == (regime == "general" and r["submission_id"] == "alpha-entry")
             assert r.pop("source_status") == ("recipe" if recipe and r["submission_id"] == "alpha-entry" else "declared-source")
         page = (tmp_path / f"{name}-site" / "tasks" / f"{SMOKE}.html").read_text()
         assert ("class=recipe" in page) is recipe
