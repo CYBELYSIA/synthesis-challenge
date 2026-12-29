@@ -1310,7 +1310,7 @@ def _is_int(v):
 
 def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
     """Compute cap utilization, headroom, near-binding status and documented method exclusions for one task."""
-    task = tb["task"]
+    task = tb.get("task") or {}
     tid = task.get("id", "")
     all_entries = list(tb.get("baselines") or []) + list(tb.get("submissions") or [])
     ents = {e["id"]: e for e in all_entries}
@@ -1408,7 +1408,7 @@ def cap_pressure_report(board, near_threshold=CAP_NEAR_BINDING):
 def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
     """Concise Cap headroom section rendered on each task page."""
     info = task_cap_headroom(tb, near_threshold=near_threshold)
-    parts = ["<section id=cap-headroom><h2>Cap headroom</h2>"]
+    parts = ["<h2 id=cap-headroom>Cap headroom</h2>"]
     peak = info["frontier_peak"]
     if peak:
         labels = {"gates": "Gates", "dense_ops": "Dense ops", "terms": "Terms", "work": "Bound work"}
@@ -1432,7 +1432,6 @@ def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
     if info["exclusions"]:
         items = "".join(f"<li>{esc(x)}</li>" for x in info["exclusions"])
         parts.append(f"<p><b>Method exclusions from caps:</b></p><ul>{items}</ul>")
-    parts.append("</section>")
     return "".join(parts)
 
 
