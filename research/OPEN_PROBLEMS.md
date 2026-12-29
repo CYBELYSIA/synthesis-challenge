@@ -4,7 +4,10 @@ Method families that the rules admit and that no entry has tried yet, task by ta
 
 ## How this page was read, and how to refresh it
 
-Read on 2026-12-24 at `main` commit 439c8f9, suite 0.3.0. Entries merge every day, so run these again before you start; one merged since may have closed an item:
+[//]: # (GENERATED:stamp)
+Read on 2026-12-29 at `main` commit `aa0c6d0`, suite `0.17.0`.
+[//]: # (/GENERATED:stamp)
+Refresh the generated per-task blocks and stamp with `uv run --frozen python research/refresh_open_problems.py` (check staleness with `--check`). Entries merge every day, so run these again before you start; one merged since may have closed an item:
 
 - **What no entry declares:** `uv run --frozen python research/method_tags.py --task <task id>` lists the method tags of `suite/suite.json` that no committed entry of that task or family carries. Each task below names those that could apply to it. A tag is self-declared, so read the entries' notes too.
 - **The figure to beat:** `uv run --frozen python cli/synth.py targets <task id>` for a single task, `frontier <family id>` for a family. The figures below come from these.
@@ -43,9 +46,11 @@ Not tried yet, each with why it may fail:
 
 `molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3`, 8 qubits, up to 4 ancillas.
 
-- **To beat:** 27,298 T, T-depth 5,247, 0 ancillas (`submissions/h4-chain-8q-fitted-angles-word-choice/`, `instance_specific`).
+[//]: # (GENERATED:molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3)
+- **To beat:** 2 Pareto points — 21,844 T, T-depth 2,875, 4 ancillas (`submissions/h4-excitation-sweeps/` (`instance_specific`)); 27,258 T, T-depth 5,240, 0 ancillas (`submissions/h4-chain-8q-fitted-angles-pauli-merging/` (`instance_specific`)).
 - **Best general:** 94,281 T, T-depth 59,751, 0 ancillas (`submissions/h4-chain-8q-qiskit-default/`).
-- **No entry declares:** `higher-order-product`, `term-ordering`, `symmetry-reduction`, `rotation-merging`, `hamming-weight-phasing`, `parity-ancillas`, `unitary-synthesis`, `t-optimization`.
+- **No entry declares:** `higher-order-product`, `randomized-product`, `mixed-unitary`, `symmetry-reduction`, `term-ordering`, `rotation-merging`, `hamming-weight-phasing`, `parity-ancillas`, `control-fanout`, `unitary-synthesis`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:molecular-evolution.h4-chain-8q-uncontrolled-t0.62-eps1e-3)
 
 Open:
 
@@ -59,9 +64,11 @@ Closed or measured: `fieldnotes/2026-12-22-public-compilers.md` (default compile
 
 `molecular-evolution.lih-8q-controlled-t0.63-eps1e-3`, 8 + 1 qubits, up to 3 ancillas.
 
-- **To beat:** 7,082 T, T-depth 1,090, 0 ancillas (`submissions/lih-8q-orbrot-duhamel-mitm/`, `instance_specific`).
+[//]: # (GENERATED:molecular-evolution.lih-8q-controlled-t0.63-eps1e-3)
+- **To beat:** 2 Pareto points — 6,221 T, T-depth 1,012, 3 ancillas (`submissions/lih-parity-echo/` (`instance_specific`)); 7,082 T, T-depth 1,090, 0 ancillas (`submissions/lih-8q-orbrot-duhamel-mitm/` (`instance_specific`)).
 - **Best general:** 19,274 T, T-depth 13,591, 0 ancillas (`submissions/lih-8q-qiskit-default/`).
-- **No entry declares:** `higher-order-product`, `rotation-merging`, `hamming-weight-phasing`, `parity-ancillas`, `t-optimization`.
+- **No entry declares:** `higher-order-product`, `randomized-product`, `mixed-unitary`, `rotation-merging`, `hamming-weight-phasing`, `parity-ancillas`, `t-optimization`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:molecular-evolution.lih-8q-controlled-t0.63-eps1e-3)
 
 Open:
 
@@ -74,9 +81,11 @@ Closed or measured: `fieldnotes/2026-12-24-baseline-headroom.md` (words alone le
 
 `molecular-evolution.n2-stretched-10q-uncontrolled-t0.64-eps1e-3`, 10 qubits, up to 2 ancillas. Only the baselines are on the board, and they are `general`.
 
-- **To beat:** at 0 ancillas, 35,264 T with T-depth 10,516, and 58,936 with 8,448; at 1 ancilla, 35,264 with 9,630, and 58,936 with 7,892 (`submissions/baseline-n2-stretched-10q-layered*`). A significant record at 0 ancillas needs at most 33,500 T with at most 11,041 depth.
-- **Best general:** the frontier itself.
-- **No entry declares:** `higher-order-product`, `term-ordering`, `rotation-merging`, `hamming-weight-phasing`, `error-budget-allocation`, `unitary-synthesis`, `search`.
+[//]: # (GENERATED:molecular-evolution.n2-stretched-10q-uncontrolled-t0.64-eps1e-3)
+- **To beat:** 2 Pareto points — 15,791 T, T-depth 4,726, 1 ancilla (`submissions/n2-excitation-sweeps/` (`instance_specific`)); 17,376 T, T-depth 5,206, 0 ancillas (`submissions/n2-stretched-10q-fitted-multirate-pauli-merging/` (`instance_specific`)).
+- **Best general:** 35,264 T, T-depth 9,630, 1 ancilla (`submissions/baseline-n2-stretched-10q-layered-pairs-1-ancilla/`).
+- **No entry declares:** `higher-order-product`, `randomized-product`, `mixed-unitary`, `symmetry-reduction`, `term-ordering`, `hamming-weight-phasing`, `control-fanout`, `error-budget-allocation`, `unitary-synthesis`, `peephole-optimization`, `search`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:molecular-evolution.n2-stretched-10q-uncontrolled-t0.64-eps1e-3)
 
 Open:
 
@@ -90,9 +99,11 @@ Also open, without a paper: one doubly controlled rotation for each set of four 
 
 `lattice-evolution.hubbard-2x2-8q-uncontrolled-t0.26-eps1e-3`, 8 qubits, up to 4 ancillas.
 
-- **To beat:** 1,568 T, T-depth 314, 0 ancillas (`submissions/hubbard-2x2-8q-ffft-splitting-word-choice/`), and 1,144 T, T-depth 313, 2 ancillas (`submissions/hubbard-2x2-8q-ffft-hamming-weight/`), both `instance_specific`.
+[//]: # (GENERATED:lattice-evolution.hubbard-2x2-8q-uncontrolled-t0.26-eps1e-3)
+- **To beat:** 2 Pareto points — 1,144 T, T-depth 313, 2 ancillas (`submissions/hubbard-2x2-8q-ffft-hamming-weight/` (`instance_specific`)); 1,568 T, T-depth 314, 0 ancillas (`submissions/hubbard-2x2-8q-ffft-splitting-word-choice/` (`instance_specific`)).
 - **Best general:** 23,023 T, T-depth 13,341, 0 ancillas (`submissions/hubbard-2x2-8q-qiskit-default/`).
-- **No entry declares:** `multirate`, `unitary-synthesis`.
+- **No entry declares:** `randomized-product`, `mixed-unitary`, `multirate`, `control-fanout`, `unitary-synthesis`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:lattice-evolution.hubbard-2x2-8q-uncontrolled-t0.26-eps1e-3)
 
 Open:
 
@@ -105,9 +116,11 @@ The headroom fieldnote finds this task near the word floor of its structure: at 
 
 `lattice-evolution.hubbard-1x4-8q-controlled-t0.28-eps1e-3`, 8 + 1 qubits, up to 3 ancillas.
 
-- **To beat:** 2,520 T, T-depth 566, 0 ancillas (`submissions/hubbard-1x4-8q-dst-splitting-mitm/`), and 2,324 T, T-depth 550, 1 ancilla (`submissions/hubbard-1x4-8q-dst-hamming-weight/`), both `instance_specific`.
+[//]: # (GENERATED:lattice-evolution.hubbard-1x4-8q-controlled-t0.28-eps1e-3)
+- **To beat:** 2 Pareto points — 2,324 T, T-depth 550, 1 ancilla (`submissions/hubbard-1x4-8q-dst-hamming-weight/` (`instance_specific`)); 2,520 T, T-depth 566, 0 ancillas (`submissions/hubbard-1x4-8q-dst-splitting-mitm/` (`instance_specific`)).
 - **Best general:** 19,572 T, T-depth 11,550, 0 ancillas (`submissions/hubbard-1x4-8q-tket-default/`).
-- **No entry declares:** `multirate`, `rotation-merging`, `parity-ancillas`, `t-optimization`.
+- **No entry declares:** `randomized-product`, `mixed-unitary`, `multirate`, `rotation-merging`, `parity-ancillas`, `t-optimization`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:lattice-evolution.hubbard-1x4-8q-controlled-t0.28-eps1e-3)
 
 Open:
 
@@ -122,9 +135,11 @@ Closed or measured: `fieldnotes/2026-12-21-hubbard-rate-classes-by-magnitude.md`
 
 `lattice-evolution.heisenberg-10q-uncontrolled-t0.11-eps1e-3`, 10 qubits, no ancillas.
 
-- **To beat:** 2,952 T, T-depth 507 (`submissions/heisenberg-10q-parity-blocks-word-choice/`, `instance_specific`).
-- **Best general:** 17,558 T, T-depth 12,262 (`submissions/heisenberg-10q-tket-default/`).
-- **No entry declares:** `rotation-merging`, `t-optimization` (the ancilla cap of 0 rules out Hamming-weight phasing and parity ancillas).
+[//]: # (GENERATED:lattice-evolution.heisenberg-10q-uncontrolled-t0.11-eps1e-3)
+- **To beat:** 2,948 T, T-depth 505, 0 ancillas (`submissions/heisenberg-10q-parity-blocks-pauli-merging/` (`instance_specific`)).
+- **Best general:** 17,558 T, T-depth 12,262, 0 ancillas (`submissions/heisenberg-10q-tket-default/`).
+- **No entry declares:** `randomized-product`, `mixed-unitary`, `rotation-merging`, `hamming-weight-phasing`, `parity-ancillas`, `control-fanout`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:lattice-evolution.heisenberg-10q-uncontrolled-t0.11-eps1e-3)
 
 Open:
 
@@ -137,9 +152,11 @@ The headroom fieldnote finds at most about 14% left from words; only fewer rotat
 
 `lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3`. An entry is an explicit product formula ([`README.md`](../README.md#tasks-at-application-size)), so circuit optimisers cannot enter; since suite 0.16.0 its factors may hold local blocks of at most 10 qubits with up to 50 ancillas, so rotations can be shared within a block. The pilot's bond blocks reach 838,320 T and T-depth 13,454 with 50 ancillas (`fieldnotes/2026-12-25-certified-blocks-pilot.md`); no entry uses blocks yet.
 
-- **To beat:** 1,567,248 T, T-depth 25,968 (`submissions/heisenberg-chain-100q-fitted-splitting/`, `instance_specific`).
-- **Best general:** 2,558,232 T, T-depth 42,264 (`submissions/baseline-heisenberg-chain-100q-suzuki4-certified/`).
-- **No entry declares:** `term-ordering`, `error-budget-allocation`, `multirate`.
+[//]: # (GENERATED:lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3)
+- **To beat:** 2 Pareto points — 838,320 T, T-depth 13,454, 50 ancillas (`submissions/heisenberg-chain-100q-bm4-local-blocks/` (`instance_specific`)); 1,567,248 T, T-depth 25,968, 0 ancillas (`submissions/heisenberg-chain-100q-fitted-splitting/` (`instance_specific`)).
+- **Best general:** 2,558,232 T, T-depth 42,264, 0 ancillas (`submissions/baseline-heisenberg-chain-100q-suzuki4-certified/`).
+- **No entry declares:** `trotter-product`, `randomized-product`, `mixed-unitary`, `multirate`, `symmetry-reduction`, `term-ordering`, `phase-gadget-optimization`, `parity-ancillas`, `control-fanout`, `error-budget-allocation`, `unitary-synthesis`, `peephole-optimization`, `t-optimization`, `search`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3)
 
 Open:
 
@@ -150,9 +167,11 @@ Open:
 
 `lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3`, with the same rules.
 
-- **To beat:** 2,041,632 T, T-depth 65,376 (`submissions/baseline-hubbard-chain-100q-bm4-certified/`). Only the baselines are on the board.
-- **Best general:** 3,018,176 T, T-depth 96,576 (`submissions/baseline-hubbard-chain-100q-suzuki4-certified/`).
-- **No entry declares** anything beyond `commuting-groups` and `higher-order-product`.
+[//]: # (GENERATED:lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3)
+- **To beat:** 2 Pareto points — 1,125,990 T, T-depth 17,982, 50 ancillas (`submissions/hubbard-chain-100q-bm4-local-blocks/` (`instance_specific`)); 1,438,248 T, T-depth 45,864, 0 ancillas (`submissions/hubbard-chain-100q-fitted-splitting/` (`instance_specific`)).
+- **Best general:** 3,018,176 T, T-depth 96,576, 0 ancillas (`submissions/baseline-hubbard-chain-100q-suzuki4-certified/`).
+- **No entry declares:** `trotter-product`, `randomized-product`, `mixed-unitary`, `multirate`, `symmetry-reduction`, `term-ordering`, `phase-gadget-optimization`, `parity-ancillas`, `control-fanout`, `error-budget-allocation`, `unitary-synthesis`, `peephole-optimization`, `t-optimization`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:lattice-evolution.hubbard-chain-100q-t0.97-eps1e-3)
 
 Open:
 
@@ -162,9 +181,11 @@ Open:
 
 `lattice-evolution.heisenberg-chain-t0.4-eps1e-3`, scored at 8 and 10 qubits with three fields each, up to 2 ancillas.
 
-- **To beat:** `submissions/heisenberg-chain-o4-paired-rotations/` (`general`): 9,874 T and T-depth 2,769 at 8 qubits, 12,794 and 2,841 at 10. And `submissions/baseline-heisenberg-chain-o4-bond-blocks/`: 12,196 and 2,532 at 8 qubits, 15,502 and 2,525 at 10.
-- **Best general:** the first of these.
-- **No entry declares:** `multirate`, `term-ordering`, `error-budget-allocation`, `parity-ancillas`, `t-optimization`, `search`.
+[//]: # (GENERATED:lattice-evolution.heisenberg-chain-t0.4-eps1e-3)
+- **To beat:** 8q: 6,198 T, T-depth 1,762, 0 anc; 10q: 8,262 T, T-depth 1,845, 0 anc (`submissions/heisenberg-chain-family-fitted-splitting/` (`instance_specific`)).
+- **Best general:** 8q: 9,874 T, T-depth 2,769, 0 anc; 10q: 12,794 T, T-depth 2,841, 0 anc (`submissions/heisenberg-chain-o4-paired-rotations/`).
+- **No entry declares:** `randomized-product`, `mixed-unitary`, `multirate`, `term-ordering`, `parity-ancillas`, `control-fanout`, `error-budget-allocation`, `t-optimization`, `search`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:lattice-evolution.heisenberg-chain-t0.4-eps1e-3)
 
 Open:
 
@@ -178,9 +199,11 @@ Closed or measured: `fieldnotes/2026-12-24-first-wave-size-families.md`, `fieldn
 
 `lattice-evolution.hubbard-chain-t0.97-eps1e-3`, scored at 8 and 10 qubits, up to 2 ancillas.
 
-- **To beat:** four points, from `uv run --frozen python cli/synth.py frontier lattice-evolution.hubbard-chain-t0.97-eps1e-3`. At 0 ancillas, `submissions/hubbard-chain-bm4-paired-rotations/` (6,776 T and T-depth 2,638 at 8 qubits, 15,698 and 4,508 at 10) and `submissions/hubbard-chain-o4-paired-rotations/` (9,120 and 3,576, and 13,058 and 3,764).
-- **Best general:** `submissions/hubbard-chain-o4-paired-rotations/`.
-- **No entry declares:** `multirate`, `term-ordering`, `phase-gadget-optimization`, `parity-ancillas`, `error-budget-allocation`, `peephole-optimization`, `t-optimization`, `search`.
+[//]: # (GENERATED:lattice-evolution.hubbard-chain-t0.97-eps1e-3)
+- **To beat:** 2 Pareto points — `submissions/hubbard-chain-family-fitted-splitting/` (`instance_specific`) (8q: 6,300 T, T-depth 2,454, 0 anc; 10q: 10,312 T, T-depth 2,978, 0 anc); `submissions/baseline-hubbard-chain-bm4-even-odd-hopping-parallel/` (baseline) (8q: 12,096 T, T-depth 2,372, 0 anc; 10q: 24,448 T, T-depth 3,734, 0 anc).
+- **Best general:** 8q: 9,120 T, T-depth 3,576, 0 anc; 10q: 13,058 T, T-depth 3,764, 0 anc (`submissions/hubbard-chain-o4-paired-rotations/`).
+- **No entry declares:** `randomized-product`, `mixed-unitary`, `multirate`, `term-ordering`, `phase-gadget-optimization`, `parity-ancillas`, `control-fanout`, `error-budget-allocation`, `peephole-optimization`, `t-optimization`, `search`, `time-quadrature`, `other`, `pauli-lcu`, `double-factorization`, `electron-number-shift`, `qrom-lookup`.
+[//]: # (/GENERATED:lattice-evolution.hubbard-chain-t0.97-eps1e-3)
 
 Open:
 

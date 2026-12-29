@@ -12,7 +12,8 @@
 # logo node), near-black surfaces. Green is kept as the functional tier
 # signal (certified exact) for chart and badge legibility.
 ACCENT = "#36006c"  # UF deep purple (links, accents, stars) — reads on white
-HILITE = "#ffff00"  # UF signature yellow (highlight node, hero glow, records)
+HILITE = "#ffff00"  # UF signature yellow (highlight node, hero glow, borders, chart highlights)
+HILITE_SOFT = "#fff59d"  # softer yellow tint for filled bars and chips on white pages
 EXACT = "#047857"  # certified-exact green, on light backgrounds: 5.0:1 on the badge tint, past the 4.5:1 of WCAG AA
 GREEN_BRIGHT = HILITE  # marks on the dark surface (logo highlight) — now yellow
 DARK = "#111111"  # near-black surface: hero background + logo/UI tiles
@@ -169,6 +170,7 @@ background:var(--bg);box-shadow:0 2px 0 var(--ln)}}
 font-variant-numeric:tabular-nums}}
 .etal{{color:var(--mut)}}
 .board td.unranked,.board th.unranked{{color:var(--mut);font-style:italic}}
+.board tbody tr:nth-child(even){{background:rgba(15,23,42,.025)}}
 .board tbody tr:hover{{background:#f6f3fb}}
 @media(max-width:1000px){{table.board{{table-layout:auto;min-width:820px}}}}
 /* Narrow screens: rather than drop columns (and hide g, a headline metric)
@@ -331,10 +333,10 @@ a.anchor:hover{{color:{ACCENT}}}
 header.hero .heroid{{font-size:13px;margin:4px 0 10px;overflow-wrap:anywhere}}
 .taskid code,.heroid code{{background:none;padding:0}}
 .heroid code{{color:#c4c4cc}}
-.draftbar{{background:{HILITE};color:{DARK};font-size:14px;padding:8px 0}}
+.draftbar{{background:{HILITE_SOFT};color:{DARK};font-size:14px;padding:8px 0}}
 .lvl{{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;
  border:1px solid var(--line,#ddd);white-space:nowrap}}
-.lvl.significant_record{{background:{HILITE};color:{DARK};border-color:{DARK}}}
+.lvl.significant_record{{background:{HILITE_SOFT};color:{DARK};border-color:{DARK}}}
 .lvl.record{{background:{ACCENT};color:#fff;border-color:{ACCENT}}}
 .lvl.valid{{background:transparent}}
 .lvl.baseline{{background:#eee;color:#333}}
@@ -490,6 +492,12 @@ dl.facts dd{{min-width:0;margin-left:0}}
 .mdtable code{{overflow-wrap:normal}}
 .mdtable .r{{text-align:right;font-variant-numeric:tabular-nums}}
 .mdtable .c{{text-align:center}}
+/* Collapsible row cap for long board tables (issue #514). */
+table.board tr.capped{{display:none}}
+.showmore{{display:inline-block;margin:6px 0 12px;padding:5px 12px;border-radius:8px;
+ border:1px solid var(--ln);background:var(--soft);color:var(--ac);font-size:13px;
+ font-weight:600;cursor:pointer}}
+.showmore:hover{{border-color:var(--ac)}}
 /* Compact sticky header bar for subpages (issue #511). */
 header.topbar{{position:sticky;top:0;z-index:40;background:var(--dark);color:#fff;
  border-bottom:2px solid {HILITE};padding:8px 0}}
