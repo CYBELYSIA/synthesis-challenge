@@ -454,6 +454,21 @@ def test_the_audit_takes_the_noise_between_two_runners():
     assert board_memo._same({"error": a}, {"error": {**b, "numerical_upper_bound": 0.000977808}}) != []
 
 
+def test_the_audit_inherits_scale_into_nested_error_dicts_and_tolerates_block_error_drift():
+    # reverify run 52459315552: mpmath_recheck/bound inherits delta_target from its parent error dict.
+    be_a = {"delta_target": 0.01, "mpmath_recheck": {"passed": True, "bound": 0.0027648419495854143}}
+    be_b = {"delta_target": 0.01, "mpmath_recheck": {"passed": True, "bound": 0.0027648419506169086}}
+    assert board_memo._same({"error": be_a}, {"error": be_b}) == []
+    # A real change in the nested bound or verdict is still caught.
+    assert board_memo._same({"error": be_a}, {"error": {**be_b, "mpmath_recheck": {"passed": True, "bound": 0.0028}}}) != []
+    assert board_memo._same({"error": be_a}, {"error": {**be_b, "mpmath_recheck": {"passed": False, "bound": be_b["mpmath_recheck"]["bound"]}}}) != []
+    # reverify run 52459315552: ring100-paired-singlets (4240 steps, 100 qubits).
+    r_a = {"epsilon_target": 0.001, "achieved_error": 0.0008805898246728382, "block_error": 8.487422637444514e-05}
+    r_b = {"epsilon_target": 0.001, "achieved_error": 0.0008805920280159563, "block_error": 8.487642971756324e-05}
+    assert board_memo._same({"error": r_a}, {"error": r_b}) == []
+    assert board_memo._same({"error": r_a}, {"error": {**r_b, "achieved_error": 0.0009}}) != []
+
+
 # --- the lists in board_memo.py stay true to what the verifier reads ---
 
 VERIFIER_MODULES = [f for f in verify.VERIFIER_FILES if f.endswith(".py")]

@@ -83,7 +83,9 @@ def all_submission_ids(root):
 def sweep_cost(directory):
     """A rough relative cost of verifying a submission directory: circuit bytes times 2^qubits.
 
-    It only balances the shards of --shard, so an unreadable file counts for its size, or nothing.
+    For block-encoding circuits, use the `system` qubit count rather than total `qubits` (which
+    includes block/ancilla qubits and would otherwise swamp the shard weights). It only balances
+    the shards of --shard, so an unreadable file counts for its size, or nothing.
     """
     cost = 0
     try:  # an artifact given by hash counts for its declared size
@@ -95,8 +97,14 @@ def sweep_cost(directory):
     for path in pathlib.Path(directory).glob("circuit*.txt"):
         try:
             with path.open("rb") as f:
-                qubits = re.search(rb"^qubits ([0-9]{1,2})$", f.read(1000), re.M)
-            cost += path.stat().st_size * 2 ** (int(qubits[1]) if qubits else 0)
+                head = f.read(1000)
+            sys_m = re.search(rb"^system (.+)$", head, re.M)
+            if sys_m:
+                n_qubits = len(sys_m[1].split())
+            else:
+                qubits = re.search(rb"^qubits ([0-9]+)$", head, re.M)
+                n_qubits = int(qubits[1]) if qubits else 0
+            cost += path.stat().st_size * 2 ** min(n_qubits, 20)
         except OSError:
             pass  # the verifier reports it
     return cost
@@ -236,6 +244,26 @@ def _restore_timeout_handlers(prev_term, prev_alrm, timeout_seconds):
     signal.signal(signal.SIGTERM, prev_term)
 
 
+def _unmirrored_reason(directory):
+    """Reason string if `directory` is a contributor 'blob': true entry not yet mirrored to this repo's release."""
+    env_path = pathlib.Path(directory) / verify.ENVELOPE_FILE
+    try:
+        art = verify.layout.blob_artifact(env_path.read_bytes())
+    except OSError:
+        return None
+    if art is None or art.get("sha256") in verify.blob_pins():
+        return None
+    release = verify.blobs.default_release(verify.SUITE_DIR / "blobs.json")
+    try:
+        entry, _ = verify.blobs.artifact_pin(art, release, max_uncompressed=verify.MAX_RECIPE_BYTES)
+    except ValueError as e:
+        return str(e)
+    if verify.blobs.check_mirror_exists(entry):
+        return None
+    return (f"artifact {entry['name']} is not yet mirrored to {entry['url']}; a maintainer must run the "
+            "mirror-blob workflow for this pull request before merging")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", required=True, help="the submitted tree")
@@ -305,6 +333,11 @@ def main(argv=None):
                 print(f"ok    {sid}: {verify.figures(res)}"
                       + (" (a new baseline: circuit only, the tests job checks its submission.json)"
                          if sid in circuits else ""), flush=True)
+                if not args.all and sid not in circuits:
+                    mirror_why = _unmirrored_reason(root / "submissions" / sid)
+                    if mirror_why:
+                        failed += 1
+                        print(f"FAIL  {sid}: {mirror_why}", flush=True)
                 better = [] if args.all or sid in circuits else matched_or_beaten_by(res, verify.ROOT / "submissions")
                 if out and not args.all and sid not in circuits:
                     (out / f"{sid}.summary.json").write_text(json.dumps(pr_summary(res, better), indent=1) + "\n")

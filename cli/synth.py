@@ -1338,7 +1338,7 @@ def _print_receipt(r, *, cmp=None, as_json=False, written=None, dry_run=False, w
 
 
 def report(d, *, as_json=False):
-    r = verify.verify_submission_dir(d)
+    r = verify.verify_submission_dir(d, allow_upstream=True)
     warnings = []
     if r.get("passed") and not r.get("baseline") and "training_regime" not in json.loads(
             (pathlib.Path(d) / verify.ENVELOPE_FILE).read_text()):
