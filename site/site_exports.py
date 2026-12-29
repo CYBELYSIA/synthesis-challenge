@@ -75,6 +75,7 @@ def leaderboard_rows(board):
             "task_id": tid,
             "submission_id": e["id"],
             "baseline": e["baseline"],
+            "baseline_class": e.get("baseline_class"),
             "level": e["level"],
             "board_advancing": bool(e.get("board_advancing")),
             "on_frontier": e["id"] in frontier_of.get(tid, set()),

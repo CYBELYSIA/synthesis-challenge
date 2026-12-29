@@ -1,0 +1,242 @@
+{
+ "baseline-be-femoco-reiher-108q-delta8e-4-df-reflected": {
+  "class": "published_single_paper"
+ },
+ "baseline-be-femoco-reiher-108q-df-reflected": {
+  "class": "published_single_paper"
+ },
+ "baseline-be-h4-chain-8q-df-plain": {
+  "class": "published_single_paper"
+ },
+ "baseline-be-h4-chain-8q-df-reflected": {
+  "class": "published_single_paper"
+ },
+ "baseline-be-h4-chain-8q-pauli-lcu": {
+  "class": "published_single_paper"
+ },
+ "baseline-be-h8-chain-16q-df-plain": {
+  "class": "published_single_paper"
+ },
+ "baseline-be-h8-chain-16q-df-reflected": {
+  "class": "published_single_paper"
+ },
+ "baseline-be-h8-chain-16q-pauli-lcu": {
+  "class": "published_single_paper"
+ },
+ "baseline-beh2-stretched-10q-layered": {
+  "class": "tuned_combination"
+ },
+ "baseline-beh2-stretched-10q-layered-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-beh2-stretched-10q-layered-2-ancillas": {
+  "class": "tuned_combination"
+ },
+ "baseline-beh2-stretched-10q-layered-pairs": {
+  "class": "tuned_combination"
+ },
+ "baseline-beh2-stretched-10q-layered-pairs-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-beh2-stretched-10q-layered-pairs-2-ancillas": {
+  "class": "tuned_combination"
+ },
+ "baseline-driven-heisenberg-chain-8q-td-suzuki2-pauli-type": {
+  "class": "published_single_paper"
+ },
+ "baseline-driven-heisenberg-chain-8q-td-suzuki4-pauli-type": {
+  "class": "published_single_paper"
+ },
+ "baseline-h2-4q-commuting-groups": {
+  "class": "tuned_combination"
+ },
+ "baseline-h2-4q-parity-ancillas": {
+  "class": "tuned_combination"
+ },
+ "baseline-h4-chain-8q-multirate": {
+  "class": "tuned_combination"
+ },
+ "baseline-h4-chain-8q-multirate-mixed": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-10q-commuting-groups": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-10x10-100q-o4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-10x10-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-6x6-36q-bm4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-6x6-36q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-chain-100q-bm4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-chain-100q-bm4-certified-mixed": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-chain-bm4-bond-blocks": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-bm4-even-odd-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-bm4-even-odd-2-ancillas": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-o4-bond-blocks": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-suzuki4-bond-blocks": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-suzuki4-even-odd-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-suzuki4-even-odd-2-ancillas": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-chain-suzuki4-even-odd-parallel": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-chain-suzuki4-pauli-type": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-ring-100q-suzuki4-11216-steps-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-heisenberg-ring-100q-suzuki4-11216-steps-certified-mixed": {
+  "class": "tuned_combination"
+ },
+ "baseline-heisenberg-ring-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-10x5-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-10x5-100q-suzuki4-certified-mixed": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-1x4-8q-ancilla-fanout": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-1x4-8q-commuting-groups": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-1x4-8q-term-ordered": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-2x2-8q-commuting-groups": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-2x2-8q-term-ordered": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-chain-100q-bm4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-chain-100q-bm4-certified-mixed": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-chain-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-chain-bm4-even-odd-hopping-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-chain-bm4-even-odd-hopping-2-ancillas": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-chain-bm4-even-odd-hopping-parallel": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-chain-couplings-bm4-even-odd-hopping-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-chain-couplings-bm4-even-odd-hopping-parallel": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-chain-couplings-suzuki4-even-odd-hopping-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-chain-couplings-suzuki4-even-odd-hopping-parallel": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-chain-suzuki4-even-odd-hopping-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-chain-suzuki4-even-odd-hopping-2-ancillas": {
+  "class": "tuned_combination"
+ },
+ "baseline-hubbard-chain-suzuki4-even-odd-hopping-parallel": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-honeycomb-100q-bm4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-hubbard-honeycomb-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-ising-mixed-chain-100q-bm4-certified": {
+  "class": "tuned_combination"
+ },
+ "baseline-ising-mixed-chain-100q-suzuki4-certified": {
+  "class": "tuned_combination"
+ },
+ "baseline-lih-8q-ancilla-fanout": {
+  "class": "tuned_combination"
+ },
+ "baseline-lih-8q-commuting-groups": {
+  "class": "tuned_combination"
+ },
+ "baseline-n2-stretched-10q-layered": {
+  "class": "tuned_combination"
+ },
+ "baseline-n2-stretched-10q-layered-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-n2-stretched-10q-layered-pairs": {
+  "class": "tuned_combination"
+ },
+ "baseline-n2-stretched-10q-layered-pairs-1-ancilla": {
+  "class": "tuned_combination"
+ },
+ "baseline-phi4-2x4-8q-commuting-groups": {
+  "class": "tuned_combination"
+ },
+ "baseline-phi4-2x4-8q-split-operator": {
+  "class": "published_single_paper"
+ },
+ "baseline-schwinger-truncated-100q-bm4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-schwinger-truncated-100q-bm4-certified-mixed": {
+  "class": "tuned_combination"
+ },
+ "baseline-schwinger-truncated-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-schwinger-truncated-100q-t14-bm4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-schwinger-truncated-100q-t14-o4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-schwinger-truncated-100q-t14-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-tfim-10x10-100q-suzuki4-certified": {
+  "class": "published_single_paper"
+ },
+ "baseline-tfim-10x10-100q-suzuki4-certified-mixed": {
+  "class": "tuned_combination"
+ }
+}

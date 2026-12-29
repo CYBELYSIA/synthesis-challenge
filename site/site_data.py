@@ -454,6 +454,9 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
     fieldnotes = _load_fieldnotes(root)
     link_builds_on(entries)
     mark_first_with_tag(entries, merged_ids, load_confirmed_tags(entries))
+    prov = load_baseline_provenance()
+    for s, e in entries.items():
+        e["baseline_class"] = (prov.get(s) or {}).get("class") if e["baseline"] else None
     return {
         "suite": suite,
         "tasks": tasks,
@@ -547,6 +550,19 @@ def link_builds_on(entries):
     for e in order:
         for target in e["builds_on"]:
             entries[target]["built_on_by"].append(e["id"])
+
+
+BASELINE_PROVENANCE = pathlib.Path(__file__).resolve().parent / "baseline_provenance.json"
+BASELINE_CLASSES = ("published_single_paper", "tuned_combination")
+
+
+def load_baseline_provenance(path=BASELINE_PROVENANCE):
+    """Read {baseline_id: {'class': ...}} separating published single-paper methods from tuned combinations."""
+    p = pathlib.Path(path)
+    if not p.is_file():
+        return {}
+    data = json.loads(p.read_text(encoding="utf-8"))
+    return data if isinstance(data, dict) else {}
 
 
 CONFIRMED_TAGS = pathlib.Path(__file__).resolve().parent / "confirmed_tags.json"
