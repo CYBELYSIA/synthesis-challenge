@@ -68,6 +68,7 @@ MODEL_NAME = {
     "ising_mixed_chain": "Mixed-field Ising chain",
     "hubbard_grid": "Hubbard lattice 10x5",
     "hubbard_honeycomb": "Hubbard honeycomb",
+    "hubbard_kagome_open": "Hubbard kagome, open",
     "schwinger_truncated": "Schwinger model",
     "schwinger_truncated_t14": "Schwinger model (t = 14)",
     "phi4_2x4": "Lattice \u03c6\u2074 (2 sites)",

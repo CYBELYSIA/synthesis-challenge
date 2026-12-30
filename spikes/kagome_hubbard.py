@@ -3,13 +3,15 @@
     uv run --frozen --group dev python spikes/kagome_hubbard.py census
     uv run --frozen --group dev python spikes/kagome_hubbard.py work --sites folded rowmajor --order 4 --perm 0123456
     uv run --frozen --group dev python spikes/kagome_hubbard.py tune --sites folded --order 4
+    uv run --frozen --group dev python spikes/kagome_hubbard.py work --boundary open --sites rowmajor --order 4
 
 For fieldnotes/2026-12-27-kagome-hubbard-96q-pilot.md. Not trusted code: nothing in verify/ imports it.
 
 The lattice is kagome on an L x L torus of unit cells (i, j), sites (i, j, k) with k in {0, 1, 2}: the up
 triangle of a cell joins its three sites, and the down triangles join (i, j, 1)-(i + 1, j, 0),
 (i, j, 2)-(i, j + 1, 0) and (i, j, 1)-(i + 1, j - 1, 2), indices mod L. At L = 4 that is 48 sites and 96
-bonds. The model is Eq. 12 of the paper at tau = tau' = 1,
+bonds. With --boundary open (issue 423, not the paper's lattice) the down-triangle bonds that cross an edge of the
+torus are dropped and nothing else changes: 81 bonds, with the same couplings and groups. The model is Eq. 12 of the paper at tau = tau' = 1,
 
     H = -1/2 sum_{bonds, spins} (X Z..Z X + Y Z..Z Y) + (U / 4) sum_sites Z_up Z_down,
 
@@ -71,17 +73,24 @@ def site_index(order, size=L):
     raise ValueError(f"unknown site order {order!r}")
 
 
-def kagome_bonds(size=L):
-    """The bonds as six types of disjoint bonds, each [((i, j, k), (i', j', k'))]."""
+def kagome_bonds(size=L, periodic=True):
+    """The bonds as six types of disjoint bonds, each [((i, j, k), (i', j', k'))].
+
+    With periodic=False, the open lattice: a down-triangle bond whose far end lies outside 0..size - 1 is dropped.
+    """
     types = [[] for _ in range(6)]
+
+    def add(k, x, i, j, c):
+        if periodic or (0 <= i < size and 0 <= j < size):
+            types[k].append((x, (i % size, j % size, c)))
     for i in range(size):
         for j in range(size):
             types[0].append(((i, j, 0), (i, j, 1)))
             types[1].append(((i, j, 1), (i, j, 2)))
             types[2].append(((i, j, 0), (i, j, 2)))
-            types[3].append(((i, j, 1), ((i + 1) % size, j, 0)))
-            types[4].append(((i, j, 2), (i, (j + 1) % size, 0)))
-            types[5].append(((i, j, 1), ((i + 1) % size, (j - 1) % size, 2)))
+            add(3, (i, j, 1), i + 1, j, 0)
+            add(4, (i, j, 2), i, j + 1, 0)
+            add(5, (i, j, 1), i + 1, j - 1, 2)
     return types
 
 
@@ -126,14 +135,17 @@ def layered(terms):
     return [t for _, layer in layers for t in layer]
 
 
-def task(sites="folded", u=U, t=T, size=L):
-    groups = hubbard_groups(kagome_bonds(size), site_index(sites, size), u)
+def task(sites="folded", u=U, t=T, size=L, boundary="periodic"):
+    if boundary not in ("periodic", "open"):
+        raise ValueError(f"unknown boundary {boundary!r}")
+    groups = hubbard_groups(kagome_bonds(size, boundary == "periodic"), site_index(sites, size), u)
     terms = [term for g in groups for term in g]
     n = 6 * size * size
-    return {"id": f"lattice-evolution.hubbard-kagome-{n}q-t{t:g}-eps1e-3", "model": "hubbard_kagome",
+    kind = "kagome" if boundary == "periodic" else "kagome-open"
+    return {"id": f"lattice-evolution.hubbard-{kind}-{n}q-t{t:g}-eps1e-3", "model": f"hubbard_{kind.replace('-', '_')}",
             "target_qubits": n, "system_qubits": n, "controlled": False, "check": "bound", "max_ancillas": 0,
             "max_terms": MAX_TERMS, "max_work": MAX_WORK, "t": t, "epsilon": EPS, "terms": terms,
-            "lambda1_t": round(t * math.fsum(abs(c) for _, c in terms), 7), "sites": sites,
+            "lambda1_t": round(t * math.fsum(abs(c) for _, c in terms), 7), "sites": sites, "boundary": boundary,
             "group_of": {p: k for k, g in enumerate(groups) for p, _ in g}}
 
 
@@ -213,7 +225,7 @@ def _order(text):
 def measure(tk, order, middle, expansion, cap, perm=None):
     t0 = time.perf_counter()
     met = [GROUP_NAMES[k] for k in perm] if perm is not None else group_order(middle)
-    label = f"{tk['sites']} {order} order {','.join(met)} expansion {expansion}"
+    label = f"{tk.get('boundary', 'periodic')} {tk['sites']} {order} order {','.join(met)} expansion {expansion}"
     try:
         unit, rows, done = unit_rows(tk, order, middle, expansion, cap, perm)
     except certified.WorkCap:
@@ -228,9 +240,9 @@ def measure(tk, order, middle, expansion, cap, perm=None):
     return done, r_half, r_full
 
 
-def work(site_orders, us, orders, middles, expansions, cap, perms=(), ts=(T,)):
+def work(site_orders, us, orders, middles, expansions, cap, perms=(), ts=(T,), boundary="periodic"):
     for sites, u, t in itertools.product(site_orders, us, ts):
-        tk = task(sites, u, t)
+        tk = task(sites, u, t, boundary=boundary)
         print(f"{tk['id']} sites {sites} U = {u:g}: {len(tk['terms'])} terms, lambda_1 t = {tk['lambda1_t']}",
               flush=True)
         for order, expansion in itertools.product(orders, expansions):
@@ -244,7 +256,7 @@ def distinct_angles(formula):
     return len({abs(c) for f in formula.factors for _, _, c, _ in f})
 
 
-def tune(site_orders, us, orders, expansion, cap, perm=None, ts=(T,)):
+def tune(site_orders, us, orders, expansion, cap, perm=None, ts=(T,), boundary="periodic"):
     rows_of, kept = certified.formula_rows, {}
 
     def formula_rows(factors, H, order, work, windows=None):
@@ -253,7 +265,7 @@ def tune(site_orders, us, orders, expansion, cap, perm=None, ts=(T,)):
             kept[key] = rows_of(factors, H, order, work, windows)
         return kept[key]
     for sites, u, t, order in itertools.product(site_orders, us, ts, orders):
-        tk = task(sites, u, t)
+        tk = task(sites, u, t, boundary=boundary)
         print(f"{tk['id']} sites {sites} U = {u:g}: expansion {expansion}, formula {order}", flush=True)
         t0 = time.perf_counter()
         kept.clear()
@@ -286,17 +298,17 @@ def tune(site_orders, us, orders, expansion, cap, perm=None, ts=(T,)):
               f"{time.perf_counter() - t1:.0f} s, peak {peak_mb():.0f} MB", flush=True)
 
 
-def census(size=L):
-    types = kagome_bonds(size)
+def census(size=L, boundary="periodic"):
+    types = kagome_bonds(size, boundary == "periodic")
     bonds = [b for t in types for b in t]
     degree = {}
     for x, y in bonds:
         degree[x] = degree.get(x, 0) + 1
         degree[y] = degree.get(y, 0) + 1
-    print(f"kagome {size} x {size}: {len(degree)} sites, {len(bonds)} bonds, types {[len(t) for t in types]}, "
+    print(f"kagome {size} x {size}, {boundary}: {len(degree)} sites, {len(bonds)} bonds, types {[len(t) for t in types]}, "
           f"degrees {sorted(set(degree.values()))}")
     for sites in ("rowmajor", "folded"):
-        tk = task(sites, U, T, size)
+        tk = task(sites, U, T, size, boundary)
         weights = {}
         for p, _ in tk["terms"]:
             w = len(p) - p.count("I")
@@ -309,6 +321,7 @@ def census(size=L):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["census", "work", "tune"])
+    ap.add_argument("--boundary", choices=["periodic", "open"], default="periodic")
     ap.add_argument("--sites", nargs="+", choices=["folded", "rowmajor"], default=["folded"])
     ap.add_argument("--u", type=float, nargs="+", default=[U])
     ap.add_argument("--t", type=float, nargs="+", default=[T])
@@ -321,11 +334,11 @@ def main():
     orders = [_order(o) for o in a.order]
     perms = [[int(ch) for ch in p] for p in a.perm]
     if a.command == "census":
-        census()
+        census(boundary=a.boundary)
     elif a.command == "work":
-        work(a.sites, a.u, orders, a.middle, a.expansion, a.cap, perms, a.t)
+        work(a.sites, a.u, orders, a.middle, a.expansion, a.cap, perms, a.t, a.boundary)
     else:
-        tune(a.sites, a.u, orders, a.expansion[0], a.cap, perms[0] if perms else None, a.t)
+        tune(a.sites, a.u, orders, a.expansion[0], a.cap, perms[0] if perms else None, a.t, a.boundary)
 
 
 if __name__ == "__main__":

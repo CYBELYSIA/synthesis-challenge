@@ -1,0 +1,39 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.hubbard-honeycomb-100q-t0.97-eps1e-3@0.18.0"
+ ],
+ "submission_id": "hubbard-honeycomb-100q-charge-splitting",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Charge separation and a tuned palindromic splitting with six shared hopping blocks",
+  "tags": [
+   "commuting-groups",
+   "symmetry-reduction",
+   "hamming-weight-phasing",
+   "error-budget-allocation",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "81a47f0b1168f7628c12c6050b15ff780bcd45898da8c43d77dc2b4dc5ff5ca7"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "hubbard-honeycomb-100q-fitted-splitting",
+  "baseline-hubbard-honeycomb-100q-bm4-certified"
+ ]
+}

@@ -80,6 +80,11 @@ BACKGROUND = {
     "hubbard-honeycomb": Background(
         _HUBBARD + " The honeycomb is the lattice of graphene [[castroneto2009electronic]], and "
         "[[baysmidt2025fault|Bay-Smidt et al.]] cost fault-tolerant simulations of Hubbard models on it.", band=6),
+    "hubbard-kagome": Background(
+        _HUBBARD + " On the kagome lattice, of triangles that share corners, the hopping alone has a flat band and the "
+        "spins are frustrated. [[erickson2026quantum|Erickson et al.]] made this 48-site lattice, there periodic, the "
+        "benchmark of their resource estimates for early fault-tolerant machines.",
+        time="t = {t} is the 128 steps of &delta;t = 0.1 of the circuit of [[erickson2026quantum|Erickson et al.]]."),
     "hubbard": Background(_HUBBARD),
     "heisenberg-chain": Background(_HEISENBERG),
     "heisenberg-ring": Background(
@@ -165,7 +170,8 @@ BLOCK_KINDS = (("hydrogen_chain", "hydrogen-chain"), ("femoco", "femoco"))
 KINDS = (
     ("h2_", "h2"), ("h4_chain", "h4"), ("lih_", "lih"), ("n2_", "n2"), ("beh2_", "beh2"),
     ("hubbard_2x2", "hubbard-small"), ("hubbard_1x4", "hubbard-small"), ("hubbard_chain", "hubbard-chain"),
-    ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard", "hubbard"),
+    ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard_kagome", "hubbard-kagome"),
+    ("hubbard", "hubbard"),
     ("driven_heisenberg", "driven-heisenberg"), ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
     ("tfim", "tfim"), ("ising_mixed", "ising-mixed"), ("schwinger_truncated_t14", "schwinger-t14"), ("schwinger", "schwinger"),
     ("phi4", "phi4"), ("nmr_", "nmr"),

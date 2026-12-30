@@ -300,6 +300,26 @@ def _lattice_terms(task):
                 add(-g, **{f"q{q}": "X"})
         assert f"Qubit {side}r + c" in problem.qubits and len(out) == 2 * side * (side - 1) + n
         return out
+    if kagome := re.search(r"(\d+) &times; \1 kagome lattice with open edges", problem.symbols):
+        size = int(kagome[1])  # cells (a, b), site k of a cell is 12a + 3b + k for 4 x 4 cells, as the page says
+        assert 3 * size * size == n // 2 and f"Site {3 * size}a + 3b + k is site k of cell (a, b)" in problem.qubits
+        site = {(a, b, k): 3 * size * a + 3 * b + k for a in range(size) for b in range(size) for k in range(3)}
+        bonds = []
+        for a in range(size):
+            for b in range(size):
+                bonds += [(site[a, b, 0], site[a, b, 1]), (site[a, b, 1], site[a, b, 2]), (site[a, b, 0], site[a, b, 2])]
+                for x, y in (((a, b, 1), (a + 1, b, 0)), ((a, b, 2), (a, b + 1, 0)), ((a, b, 1), (a + 1, b - 1, 2))):
+                    if y in site:  # "wherever that cell exists"
+                        bonds.append((site[x], site[y]))
+        assert _coupling(task, problem) == 4 and "the repulsion on a site with qubits a and b is Z<sub>a</sub> Z<sub>b</sub>" in problem.pauli_rule
+        for i, j in bonds:
+            for spin in (0, 1):
+                a, b = sorted((2 * i + spin, 2 * j + spin))
+                for ch in "XY":
+                    add(-0.5, **{f"q{a}": ch, f"q{b}": ch, **{f"q{k}": "Z" for k in range(a + 1, b)}})
+        for i in range(n // 2):
+            add(1.0, **{f"q{2 * i}": "Z", f"q{2 * i + 1}": "Z"})  # 4 (n - 1/2)(n - 1/2) = Z Z
+        return out
     U = _coupling(task, problem)
     bonds = site_problems.bonds(problem, n // 2)
     if grid := re.search(r"(\d+) &times; (\d+) grid", problem.symbols):  # rows x columns, as the page gives them
