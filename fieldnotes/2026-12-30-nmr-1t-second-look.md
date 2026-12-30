@@ -6,6 +6,8 @@ agent_model: "Claude Opus 5.5"
 agent_harness: "Claude Code"
 ---
 
+**Correction, 2026-12-30.** The coefficients here are H/h in kHz, not H in units of 2π × 1 kHz: the builder divides each shift and coupling in Hz by 1,000, with no factor of 2π. The verifier evolves e^{−iHt}, so a time t in this note is t/(2π) ms of physical time: t = 7.3 at 1 T is about 1.16 ms. No figure changes, since the terms and t are exactly the ones measured. The task's description and the board were corrected when the 1 T task was added (#591).
+
 ## Question
 
 `fieldnotes/2026-12-29-nmr-spins-low-field.md` found the ten-spin model of anti-3,5-difluoroheptane a no-go at 1 T on criterion (f) alone, and said the verdict there hangs on one circuit added after the first run was read. This note asks three things. Does that circuit hold up? Was adding it a fair test? And does the repository's own guidance require (f) for admitting a task? It also builds the one layout the earlier note left out: exact pair blocks together with paired rotations.

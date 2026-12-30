@@ -15,7 +15,8 @@ For fieldnotes/2026-12-27-nmr-spins-pilot.md. Not trusted code: nothing in verif
 The shifts and couplings are those of Table S1 of the Supplemental Material of Burov and Javerzac, arXiv:2612.24107
 (CC BY 4.0), which follow the SPINACH example examples/extremes/difluoroheptane.m (MIT licence). The ten spins are
 those of the paper's Sec. III.2. H follows the paper's Eq. (1), with every homonuclear coupling in full and the
-heteronuclear ones as I^z I^z, in units of 2 pi x 1 kHz, so that t is in milliseconds.
+heteronuclear ones as I^z I^z, as H/h in kHz. The verifier evolves e^{-iHt}, so a time t here is t/(2 pi) ms of
+physical time (t = 7.3 at 1 T is about 1.16 ms).
 
 Formulas and layouts are those of spikes/beh2_task.py, whose circuit builder and tuner this reuses with its module
 globals pointed at this instance. Formula names: file-2, file-4, size-2, size-4 (greedy commuting groups in file order
@@ -48,7 +49,7 @@ RESULTS = ROOT / "spikes" / os.environ.get("NMR_RESULTS", "nmr_spins_results.txt
 N, EPSILON = 10, 1e-3
 B0 = float(os.environ.get("NMR_B0", "11.75"))  # T; pinned field of the pilot
 GAMMA_H = 42.577478518e6  # gamma_p / 2 pi in Hz/T (CODATA 2018)
-UNIT = 1000.0  # H in units of 2 pi x 1 kHz
+UNIT = 1000.0  # H/h in kHz: shifts and couplings in Hz over 1,000, with no factor of 2 pi
 DECIMALS = 9
 
 # SPINACH atom number -> (isotope, shift in ppm), Table S1. Qubits in increasing atom number.
@@ -238,7 +239,7 @@ ORDERS = {}
 def census():
     terms = load()
     s = spread()
-    print(f"{len(terms)} terms; spread {s:.6f} (2 pi kHz); pi / spread {math.pi / s:.5f} ms; t = {T} ms")
+    print(f"{len(terms)} terms; spread {s:.6f} (kHz); pi / spread {math.pi / s:.5f}; t = {T}, {T / (2 * math.pi):.3f} ms of physical time")
     print(f"lambda_1 = {sum(abs(c) for _, c in terms):.6f}; lambda_1 t = {sum(abs(c) for _, c in terms) * T:.4f}")
     for name in ("file-2", "file-4", "size-2", "size-4", "pair-2", "pair-4"):
         groups, _ = formula(name, 1)
