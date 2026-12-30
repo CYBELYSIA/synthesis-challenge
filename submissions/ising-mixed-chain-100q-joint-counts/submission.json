@@ -1,0 +1,38 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.ising-mixed-chain-100q-t50-eps1e-3@0.18.0"
+ ],
+ "submission_id": "ising-mixed-chain-100q-joint-counts",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Product formula with local Clifford+T blocks (276 steps)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "hamming-weight-phasing",
+   "error-budget-allocation",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "a1882722b19ff437c92dd3c8ed089ffc1b735963f5eaba08e124346a8a731931"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-ising-mixed-chain-100q-bm4-certified"
+ ]
+}
