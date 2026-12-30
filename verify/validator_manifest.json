@@ -15,7 +15,7 @@
     ".github/ISSUE_TEMPLATE/submission-help.yml": "93d183c20d8a800c50d2dac259acbf13440825f525a77008012546bff4855e84",
     ".github/ISSUE_TEMPLATE/use-report.yml": "441a7fa58a81765af23a72d5ce8866860529936e929bece48ec2bf54af792a81",
     ".github/dependabot.yml": "c8d7d3a7c3fb30e860509f6e7c6f4f159a579120cf95b8368b423424ec487822",
-    ".github/pull_request_template.md": "ade5561c5282f5b8a6b14b97a136230a8a4cda85eb0b8017c41a1202a3c9fb6f",
+    ".github/pull_request_template.md": "e1de51b4d8f330bfc5d749af3a70333fd187487361ce2e1c0295f9d606e710dc",
     ".github/workflows/calibrate-caps.yml": "7fea32630084711862e9342c8dcf0602dc83ca00923a4fec012c127721c5289e",
     ".github/workflows/drift.yml": "a6294e73d4b42212744bf451abcba9fdd63f7ee8621cbd46d63aea9958fde3fb",
     ".github/workflows/first-commands.yml": "c136f8fdb5c75dcce84b4ded3ce97466461295e8b530f31f781b6bb04d6c3d5f",
