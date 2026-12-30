@@ -1,0 +1,46 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.hubbard-kagome-open-96q-t12.8-eps1e-3@0.18.0"
+ ],
+ "submission_id": "baseline-hubbard-kagome-open-96q-o4-certified",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "fourth-order Ostmeyer + gridsynth (Ross-Selinger), certified by a commutator bound",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/baselines.py",
+  "check": "bound",
+  "order": "o4",
+  "grouping": "kagome-bond-types",
+  "middle": 6,
+  "steps": 1142,
+  "rotation_precision": 8.411537114153338e-11,
+  "pygridsynth": "2.0.0",
+  "max_error_over_epsilon": 0.98
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "74d0c78c90b0561b60c5f6e9198edce20bffee670e9159c490bb548cbb82358d"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "51db78734ea0841ba8896f97bc0961134c723906",
+  "references": [
+   "erickson2026quantum",
+   "arXiv:2211.02691",
+   "ross2016optimal"
+  ]
+ }
+}

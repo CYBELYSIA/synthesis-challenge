@@ -521,6 +521,65 @@ def _honeycomb_50(task):
     return hubbard_honeycomb(10, 5, t_hop=1.0, U=HUBBARD_HONEYCOMB_U)
 
 
+KAGOME_U = 4.0  # Erickson et al., arXiv:2611.41716, Sec. IV: tau = tau' = 1, U = 4
+
+
+def hubbard_kagome(size=4, periodic=True, U=KAGOME_U):
+    """The spinful Hubbard model of Erickson et al. (arXiv:2611.41716, Eq. 12) on a size x size kagome lattice.
+
+    Sites (i, j, k), k in {0, 1, 2}, numbered row by row, s = 3 size i + 3 j + k, qubit 2 s + spin. The bonds come in
+    six types of disjoint bonds: the up triangle of each cell (0-1, 1-2, 0-2), then the down triangles
+    (i, j, 1)-(i + 1, j, 0), (i, j, 2)-(i, j + 1, 0) and (i, j, 1)-(i + 1, j - 1, 2), indices mod size, or with
+    periodic=False the open lattice without the bonds that cross an edge. Each bond and spin gives
+    -1/2 (X Z..Z X + Y Z..Z Y), a type's strings in greedy layers of disjoint supports; then (U / 4) Z_up Z_down on
+    every site, no single-qubit Z and no identity. The same terms in the same order as spikes/kagome_hubbard.py
+    in its row-major order, which tests/test_kagome_hubbard.py checks.
+    """
+    n = 6 * size * size
+
+    def s(i, j, k):
+        return 3 * size * i + 3 * j + k
+
+    def pauli(letters):
+        return "".join(letters.get(q, "I") for q in range(n))
+
+    types = [[] for _ in range(6)]
+    for i in range(size):
+        for j in range(size):
+            types[0].append((s(i, j, 0), s(i, j, 1)))
+            types[1].append((s(i, j, 1), s(i, j, 2)))
+            types[2].append((s(i, j, 0), s(i, j, 2)))
+            for k, a, (i2, j2, c) in ((3, s(i, j, 1), (i + 1, j, 0)), (4, s(i, j, 2), (i, j + 1, 0)),
+                                      (5, s(i, j, 1), (i + 1, j - 1, 2))):
+                if periodic or (0 <= i2 < size and 0 <= j2 < size):
+                    types[k].append((a, s(i2 % size, j2 % size, c)))
+    terms = []
+    for bonds in types:
+        layers = []
+        for x, y in bonds:
+            for spin in (0, 1):
+                a, b = sorted((2 * x + spin, 2 * y + spin))
+                support = set(range(a, b + 1))
+                for g in "XY":
+                    p = pauli({a: g, b: g, **{q: "Z" for q in range(a + 1, b)}})
+                    for used, layer in layers:
+                        if not used & support:
+                            used |= support
+                            layer.append((p, -0.5))
+                            break
+                    else:
+                        layers.append((set(support), [(p, -0.5)]))
+        terms += [t for _, layer in layers for t in layer]
+    terms += [(pauli({2 * q: "Z", 2 * q + 1: "Z"}), U / 4) for q in range(n // 2)]
+    return terms
+
+
+def _kagome_48(task, periodic=True):
+    if task["system_qubits"] != 96:
+        raise ValueError("hubbard_kagome is the 4 x 4 lattice of 48 sites")
+    return hubbard_kagome(4, periodic)
+
+
 def _heisenberg_6x6(task):
     if task["system_qubits"] != 36:
         raise ValueError("heisenberg_grid is the 6 x 6 lattice")
@@ -560,6 +619,9 @@ BOUND_BUILDERS = {
     "schwinger_truncated": _schwinger_50,
     "schwinger_truncated_t14": _schwinger_50,
     "ising_mixed_chain": _ising_mixed_100,
+    # The open lattice only: the source's periodic lattice is not a task (issue 423), and hubbard_kagome builds it
+    # for tests/test_kagome_hubbard.py alone.
+    "hubbard_kagome_open": lambda task: _kagome_48(task, periodic=False),
 }
 
 

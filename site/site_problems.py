@@ -45,6 +45,12 @@ _BAY_SMIDT = ("<a href='{rel}references.html#baysmidt2025fault'>Bay-Smidt et al.
               "for phase estimation, with U = 4 in their resource plots, as here. Their lattices are periodic and this one is "
               "open, and their counts are for estimating an energy, with another measure of error, so they do not compare with "
               "these.")
+_ERICKSON = ("This is the kagome point of the MegaQuOp benchmark of <a href='{rel}references.html#erickson2026quantum'>Erickson "
+             "et al.</a>, with their &tau; = &tau;' = 1 and U = 4, on their 48 sites, at t = {t}, the 128 steps of &delta;t = 0.1 "
+             "of their circuit. Their lattice is periodic; this one is open, without the 15 bonds that cross an edge, because "
+             "the Jordan&ndash;Wigner strings of those bonds put a single fourth-order step of the bound over any work cap "
+             "the check can meet in time. Their 30,720 rotations are for the periodic lattice, with a heuristic Trotter "
+             "error and a sampling overhead for the rotations, so they do not compare directly with these.")
 _FARRELL = ("The Hamiltonian is that of <a href='{rel}references.html#farrell2024quantum'>Farrell et al.</a>, with their m = 0.5, "
             "g = 0.3 and the electric interaction truncated beyond one spatial site (their Eq. 6). They run it on 112 qubits, "
             "here 100, with a second-order formula for t = 1 to 14; here t = {t}, by the spectral rule on the 10-qubit member. "
@@ -76,7 +82,8 @@ _BUROV = ("The shifts and couplings are those of Table S1 of <a href='{rel}refer
           "error correction, so no figure of theirs compares with these.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
-               "schwinger_truncated_t14": _FARRELL_T14, "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
+               "schwinger_truncated_t14": _FARRELL_T14, "hubbard_honeycomb": _BAY_SMIDT, "hubbard_kagome_open": _ERICKSON,
+               "heisenberg_grid": _DECKER,
                "heisenberg_grid_10x10": _DECKER, "ising_mixed_chain": _SUN, "phi4_2x4": _HARIPRAKASH,
                "nmr_difluoroheptane_10spin_1t": _BUROV}
 
@@ -228,6 +235,7 @@ BOUND_MODEL_NAME = {
     "heisenberg_grid_10x10": "10 x 10 Heisenberg lattice, as for the Heisenberg chain",
     "hubbard_grid": "Hubbard lattice, as for the Hubbard chain",
     "hubbard_honeycomb": "Honeycomb Hubbard lattice, as for the Hubbard chain",
+    "hubbard_kagome_open": "open kagome Hubbard lattice, the 128 steps of &delta;t = 0.1 of Erickson et al.",
     "schwinger_truncated": "Schwinger model, by the spectral rule on its 10-qubit member",
     "schwinger_truncated_t14": "Schwinger model at t = 14, the longest time of Farrell et al.",
 }
@@ -284,6 +292,21 @@ _HUBBARD_GRID_SYMBOLS = (_HUBBARD_OPERATORS + " &#10216;i,j&#10217; runs over th
 _HUBBARD_HONEYCOMB_SYMBOLS = (_HUBBARD_OPERATORS + " &#10216;i,j&#10217; runs over the bonds of an open honeycomb lattice, each "
                               "once with i &lt; j. It is drawn as a brick wall on a 10 &times; 5 grid: every pair of neighbours "
                               "in a row is a bond, and the sites (r, c) and (r + 1, c) are one only where r + c is even.")
+_HUBBARD_KAGOME_SYMBOLS = (_HUBBARD_OPERATORS + " &#10216;i,j&#10217; runs over the bonds of a 4 &times; 4 kagome lattice with "
+                           "open edges, each once with i &lt; j. Each cell (a, b), a and b from 0 to 3, has three sites "
+                           "(a, b, 0), (a, b, 1) and (a, b, 2), joined in an up triangle, and the down triangles join "
+                           "(a, b, 1) to (a + 1, b, 0), (a, b, 2) to (a, b + 1, 0) and (a, b, 1) to (a + 1, b &minus; 1, 2) "
+                           "wherever that cell exists. The source's lattice is periodic, with those bonds wrapping around; "
+                           "here they stop at the edges.")
+_HUBBARD_KAGOME_FORMULA = (f"H = &minus; &Sigma;<sub>&#10216;i,j&#10217;</sub> &Sigma;<sub>s = {UP}, {DOWN}</sub> (c{_DAGGER}<sub>i,s</sub> "
+                           f"c<sub>j,s</sub> + c{_DAGGER}<sub>j,s</sub> c<sub>i,s</sub>) + 4 &Sigma;<sub>i</sub> "
+                           f"(n<sub>i,{UP}</sub> &minus; &frac12;) (n<sub>i,{DOWN}</sub> &minus; &frac12;)")
+_HUBBARD_KAGOME_RULE = ("A hop between qubits a &lt; b is "
+                        "&minus;&frac12; (X<sub>a</sub> Z&hellip;Z X<sub>b</sub> + Y<sub>a</sub> Z&hellip;Z Y<sub>b</sub>), with a Z "
+                        "on every qubit between them, and the repulsion on a site with qubits a and b is Z<sub>a</sub> "
+                        "Z<sub>b</sub>: the &frac12; in each factor leaves no single Z and no identity.")
+_HUBBARD_KAGOME_QUBITS = ("Site 12a + 3b + k is site k of cell (a, b). Qubit 2i is \u201ca spin-up electron on site i\u201d and "
+                          "qubit 2i + 1 \u201ca spin-down electron on site i\u201d. |1&#10217; means it is there.")
 _HUBBARD_GRID_RULE = ("A hop between qubits a &lt; b is "
                       "&minus;&frac12; (X<sub>a</sub> Z&hellip;Z X<sub>b</sub> + Y<sub>a</sub> Z&hellip;Z Y<sub>b</sub>), with a Z on "
                       "every qubit between them, and the repulsion on a site with qubits a and b is I &minus; Z<sub>a</sub> "
@@ -620,6 +643,19 @@ PROBLEMS = {
                    "string over the nine qubits between its ends, so the hops of that colour overlap on qubits although they "
                    "commute. The bound takes about a third of the work it takes on the 10 by 5 grid, which leaves room for "
                    "formulas with more factors.",
+        kinds=_HUBBARD_KINDS),
+    "hubbard_kagome_open": Problem(
+        lead="Simulate electrons that hop on a kagome lattice of 48 sites with open edges and repel each other when two share "
+             "a site.",
+        formula=_HUBBARD_KAGOME_FORMULA, symbols=_HUBBARD_KAGOME_SYMBOLS, pauli_rule=_HUBBARD_KAGOME_RULE,
+        qubits=_HUBBARD_KAGOME_QUBITS,
+        why=_HUBBARD_WHY + " The kagome lattice, of triangles that share corners, frustrates the electrons' spins, and "
+                           "this 48-site instance is a published benchmark for early fault-tolerant machines.",
+        difficulty="Hops that share a site do not commute, and the hopping does not commute with the repulsion. The bonds fall "
+                   "into six types of disjoint ones, so a step has seven groups. Hops between rows of cells carry "
+                   "Jordan-Wigner strings over up to 21 qubits, so the hops of one type overlap on qubits although they "
+                   "commute. The bound fits the work cap only when it is expanded to the formula's own order, 4, and the "
+                   "error bound then asks for about a thousand steps.",
         kinds=_HUBBARD_KINDS),
     "schwinger_truncated": Problem(
         lead="Simulate electrons, positrons and the electric field between them on a line of {n} staggered sites.",
