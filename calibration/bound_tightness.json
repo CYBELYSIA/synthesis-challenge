@@ -132,6 +132,19 @@
   },
   {
    "cap_limits_expansion": true,
+   "exact_vs_bound_ratio": null,
+   "max_expansion_order": 4,
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "model": "hubbard_kagome_open",
+   "patch_windows": null,
+   "ratio_source_date": null,
+   "ratio_status": "unknown",
+   "reference_note": null,
+   "task_id": "lattice-evolution.hubbard-kagome-open-96q-t12.8-eps1e-3"
+  },
+  {
+   "cap_limits_expansion": true,
    "exact_vs_bound_ratio": "132-512x",
    "max_expansion_order": 4,
    "max_terms": 20000,

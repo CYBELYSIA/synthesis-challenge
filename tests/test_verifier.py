@@ -121,8 +121,8 @@ def test_manifest_integrity_reference_check_and_identity_floor():
         task, _ = verify.load_task(tid)
         assert task["id"] == tid
         if tid in BOUND:
-            # Ancillas only for the local blocks of verify/certified.py: 50 at 100 qubits (suite 0.16.0), none at 36.
-            assert task["max_ancillas"] == (50 if task["target_qubits"] == 100 else 0)
+            # Ancillas only for the local blocks of verify/certified.py: 50 at 96 and 100 qubits (suite 0.16.0), none at 36.
+            assert task["max_ancillas"] == (50 if task["target_qubits"] in (96, 100) else 0)
             assert task["max_terms"] > 0 and task["max_work"] > 0
             continue
         if tid in DRIVEN:
