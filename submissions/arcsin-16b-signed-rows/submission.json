@@ -1,0 +1,36 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.arcsin-16b@0.18.0"
+ ],
+ "submission_id": "arcsin-16b-signed-rows",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Signed digit rows with parity curvature and polynomial shift normalization",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "f70046bbad5b2ddfb911274470f1b334da63c75e23a49881ba6f81d2cd13026a",
+  "size": 671939
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-arith-arcsin-16b-ahammad-shift-searched-1",
+  "baseline-arith-arcsin-16b-combined"
+ ]
+}
