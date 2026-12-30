@@ -1062,7 +1062,10 @@ def envelope(task, suite, sid, variant, circuit_text, params, *, source_reposito
                                                  "achieved_over_epsilon") if k in params},
         "artifact": {"kind": "synthesis-circuit", "path": verify.CIRCUIT_FILE,
                      "sha256": verify.sha256_bytes(circuit_text.encode("ascii"))},
-        "provenance": {"source_repository": source_repository, "source_revision": source_revision},
+        "provenance": {"source_repository": source_repository, "source_revision": source_revision,
+                       **({"references": TASK_REFERENCES[task["model"]]} if task["model"] in TASK_REFERENCES else {})},
+        # Only the steps and one precision are chosen on the task's error.
+        **({"training_regime": "general"} if task["model"] in TASK_REFERENCES else {}),
     }
 
 
@@ -1279,6 +1282,10 @@ LAYERED_METHOD = {LAYERED: "two-rate second-order Trotter, diagonalised groups i
 # use the task's own error for more than the steps and one precision, and are not "general".
 LAYERED_RULE_CHOSEN_ON = {"beh2_stretched_sto3g_fc_4e5o_jw"}
 
+# provenance.references of a single task's baselines: the task's source, the second-order formula and the rotation
+# synthesis. Only the tasks listed here carry them; envelopes written before this list carry none.
+TASK_REFERENCES = {"nmr_difluoroheptane_10spin_1t": ["burov2026onestep", "suzuki1991general", "ross2016optimal"]}
+
 
 def layered_baseline_id(task, grouping, ancillas):
     return f"baseline-{task_slug(task['id'])}-{grouping}" + {0: "", 1: "-1-ancilla"}.get(ancillas, f"-{ancillas}-ancillas")
@@ -1299,7 +1306,8 @@ def layered_submission(task, suite, recipe, circuit, *, source_repository, sourc
         "recipe": recipe,
         "artifact": {"kind": "synthesis-circuit", "path": verify.CIRCUIT_FILE,
                      "sha256": verify.sha256_bytes(text.encode("ascii"))},
-        "provenance": {"source_repository": source_repository, "source_revision": source_revision},
+        "provenance": {"source_repository": source_repository, "source_revision": source_revision,
+                       **({"references": TASK_REFERENCES[task["model"]]} if task["model"] in TASK_REFERENCES else {})},
         # Only the steps and one precision depend on the task's error; the rest is a rule on the terms, whose
         # constants were chosen on other molecules, unless the task is listed above.
         "training_regime": "instance_specific" if task["model"] in LAYERED_RULE_CHOSEN_ON else "general",
@@ -2016,7 +2024,9 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
                 raise SystemExit(f"{d.name}: recorded pygridsynth {rec['pygridsynth']!r} is not installed")
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
             _, files = layered_submission(task, {**suite, "version": env["challenge_version"]}, rec,
-                                          _layered_from_recipe(task, rec), **env["provenance"])
+                                          _layered_from_recipe(task, rec),
+                                          source_repository=env["provenance"]["source_repository"],
+                                          source_revision=env["provenance"]["source_revision"])
             same = all((d / name).read_bytes() == text.encode() for name, text in files.items())
             print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
             bad += [] if same else [d.name]
