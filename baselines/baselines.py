@@ -569,6 +569,29 @@ def _ramps(formula):
     return ramps
 
 
+# The six types of disjoint bonds of a kagome lattice of L x L cells (i, j) with sites k = 0, 1, 2, as (k of one end,
+# (di, dj) to the cell of the other end, k of the other end), indices mod L: the three bonds of the up triangle in a
+# cell, then the down triangles (i, j, 1)-(i + 1, j, 0), (i, j, 2)-(i, j + 1, 0) and (i, j, 1)-(i + 1, j - 1, 2). As in
+# suite/generate/build_suite.py (hubbard_kagome), where the open lattice drops the bonds that cross an edge.
+KAGOME_BOND_TYPES = ((0, (0, 0), 1), (1, (0, 0), 2), (0, (0, 0), 2), (1, (1, 0), 0), (2, (0, 1), 0), (1, (1, -1), 2))
+
+
+def kagome_bond_type(a, b, sites):
+    """The type, an index into KAGOME_BOND_TYPES, of the bond between sites a and b of a kagome lattice of `sites` sites."""
+    size = math.isqrt(sites // 3)
+    if 3 * size * size != sites:
+        raise ValueError(f"kagome-bond-types grouping needs 3 L^2 sites, not {sites}")
+
+    def cell(s):
+        return s // (3 * size), s % (3 * size) // 3, s % 3
+    for x, y in ((a, b), (b, a)):
+        (i, j, k), (i2, j2, k2) = cell(x), cell(y)
+        for t, (ka, (di, dj), kb) in enumerate(KAGOME_BOND_TYPES):
+            if (k, k2) == (ka, kb) and ((i2 - i) % size, (j2 - j) % size) == (di % size, dj % size):
+                return t
+    raise ValueError(f"kagome-bond-types grouping needs the bonds of a kagome lattice, not sites {a} and {b}")
+
+
 def split_terms(terms, grouping):
     """The terms in mutually commuting groups, by a rule that looks only at the Pauli strings.
 
@@ -589,6 +612,9 @@ def split_terms(terms, grouping):
     "honeycomb-colours": the hops of a Hubbard model on a brick wall, with the
     same qubits, in its three colours (between columns c and c + 1 of row r for
     even r + c, for odd r + c, then between rows), then the on-site terms.
+    "kagome-bond-types": the hops of a Hubbard model on an L x L kagome lattice
+    with two qubits per site, sites (i, j, k) numbered row by row as 3 L i + 3 j + k,
+    in its six types of disjoint bonds (KAGOME_BOND_TYPES), then the on-site terms.
     """
     hop_sites = [(s[0] // 2, s[-1] // 2) for s in ([q for q, ch in enumerate(p) if ch != "I"] for p, _ in terms)
                  if s and s[0] // 2 != s[-1] // 2] if grouping in ("hopping-colours", "honeycomb-colours") else []
@@ -620,6 +646,9 @@ def split_terms(terms, grouping):
             if j - i != width:
                 raise ValueError(f"hopping-colours grouping needs nearest-neighbour hops on a grid, not {p}")
             return 2 + (i // width) % 2
+        if grouping == "kagome-bond-types":
+            i, j = support[0] // 2, support[-1] // 2
+            return 6 if i == j else kagome_bond_type(i, j, len(p) // 2)
         if grouping == "honeycomb-colours":
             i, j = support[0] // 2, support[-1] // 2
             if i == j:
@@ -628,7 +657,7 @@ def split_terms(terms, grouping):
                 raise ValueError(f"honeycomb-colours grouping needs the hops of a brick wall, not {p}")
             return 2 if j - i == width else sum(divmod(i, width)) % 2
         raise ValueError(f"unknown grouping {grouping!r}")
-    groups = [[t for t in terms if key(t[0]) == k] for k in range(5)]
+    groups = [[t for t in terms if key(t[0]) == k] for k in range(7)]
     groups = [g for g in groups if g]
     for g in groups:
         if not all(_commute(a, b) for i, (a, _) in enumerate(g) for b, _ in g[i + 1:]):
@@ -1374,15 +1403,17 @@ CERTIFIED_GROUPING = {"heisenberg_chain": "even-odd", "hubbard_chain": "even-odd
                       "tfim_grid": "pauli-type", "hubbard_grid": "hopping-colours", "schwinger_truncated": "even-odd-diagonal",
                       "schwinger_truncated_t14": "even-odd-diagonal", "hubbard_honeycomb": "honeycomb-colours",
                       "heisenberg_grid": "pauli-type", "heisenberg_grid_10x10": "pauli-type",
-                      "ising_mixed_chain": "pauli-type"}
+                      "ising_mixed_chain": "pauli-type", "hubbard_kagome_open": "kagome-bond-types"}
 CERTIFIED_EXPANSION = 6  # the order the bound is expanded to; one above the formula's own order is the least useful
 # Models whose bound fits the work cap only at a lower expansion order. At the formula's own order 4 the rows X_1 to X_3
 # vanish and the whole bound is in the remainder pieces: looser, but much cheaper. See
 # fieldnotes/2026-12-24-patch-norm-bound-pilot.md, fieldnotes/2026-12-25-schwinger-truncated-100q-pilot.md,
-# fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md and fieldnotes/2026-12-26-heisenberg-6x6-pilot.md.
+# fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md, fieldnotes/2026-12-26-heisenberg-6x6-pilot.md and, for the open
+# kagome lattice, fieldnotes/2026-12-27-kagome-hubbard-96q-pilot.md.
 # Every other model keeps CERTIFIED_EXPANSION.
 CERTIFIED_EXPANSION_BY_MODEL = {"hubbard_grid": 4, "schwinger_truncated": 4, "schwinger_truncated_t14": 5,
-                                "hubbard_honeycomb": 4, "heisenberg_grid": 4, "heisenberg_grid_10x10": 4}
+                                "hubbard_honeycomb": 4, "heisenberg_grid": 4, "heisenberg_grid_10x10": 4,
+                                "hubbard_kagome_open": 4}
 
 
 def certified_expansion(task):
@@ -1599,7 +1630,7 @@ def certified_baseline_id(task, order, steps=None):
 # provenance.references of a certified baseline (SUBMIT.md, section 3): the task's source where one is cited, the
 # formula's own source for the optimised fourth-order formulas, and the rotation synthesis. Envelopes written before
 # these lists carry none; the rebuild compares only the circuit.
-CERTIFIED_TASK_REFERENCES = {"schwinger_truncated_t14": ["farrell2024quantum"]}
+CERTIFIED_TASK_REFERENCES = {"schwinger_truncated_t14": ["farrell2024quantum"], "hubbard_kagome_open": ["erickson2026quantum"]}
 CERTIFIED_FORMULA_REFERENCES = {4: ["suzuki1991general"], O4: ["arXiv:2211.02691"],
                                 BM4: ["doi:10.1016/S0377-0427(01)00492-7"]}
 

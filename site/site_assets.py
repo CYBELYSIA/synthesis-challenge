@@ -418,6 +418,8 @@ dl.facts .hint{{color:#666;margin-left:8px}}
 .pic .c1{{stroke:var(--ink)}}
 .pic .c2{{stroke:var(--ac);stroke-dasharray:5 4;stroke-linecap:butt}}
 .pic .c3{{stroke:var(--ink);stroke-dasharray:5 4;stroke-linecap:butt}}
+.pic .c4{{stroke:var(--ac);stroke-dasharray:1.5 3.5}}
+.pic .c5{{stroke:var(--ink);stroke-dasharray:1.5 3.5}}
 .pic .dot{{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}}
 .pic .field{{stroke:var(--mut);stroke-width:2}}
 .pic .field.bar{{stroke-width:7}}

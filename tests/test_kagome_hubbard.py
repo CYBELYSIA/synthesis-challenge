@@ -128,3 +128,45 @@ def test_bound_is_above_the_exact_error_on_a_fragment(order):
 def mock_names(k):
     from unittest import mock
     return mock.patch.object(spike, "GROUP_NAMES", [f"g{i}" for i in range(k)])
+
+
+def test_open_lattice_drops_only_the_bonds_across_the_edges():
+    periodic, open_ = spike.kagome_bonds(4), spike.kagome_bonds(4, periodic=False)
+    assert [len(t) for t in open_] == [16, 16, 16, 12, 12, 9]
+    for p, o in zip(periodic, open_):
+        assert set(o) <= set(p)  # same bonds, same types, nothing new
+        dropped = set(p) - set(o)
+        # a dropped bond is exactly one whose far end wrapped around the torus
+        assert all(abs(x[0] - y[0]) > 1 or abs(x[1] - y[1]) > 1 for x, y in dropped)
+        assert all(abs(x[0] - y[0]) <= 1 and abs(x[1] - y[1]) <= 1 for x, y in o)
+    assert spike.kagome_bonds(4) == spike.kagome_bonds(4, periodic=True)  # the default is unchanged
+
+
+def test_open_task_in_rowmajor_has_short_strings():
+    tk = spike.task("rowmajor", boundary="open")
+    assert len(tk["terms"]) == 2 * 2 * 81 + 48 and tk["lambda1_t"] == pytest.approx(210 * spike.T)
+    assert max(len(p) - p.count("I") for p, _ in tk["terms"]) == 23
+    assert tk["id"] == "lattice-evolution.hubbard-kagome-open-96q-t12.8-eps1e-3"
+    with spike.patched(tk):
+        groups = spike.baselines.split_terms([(p, c) for p, c in tk["terms"]], spike.GROUPING)
+    assert [len(g) for g in groups] == [64, 64, 64, 48, 48, 36, 48]
+    for g in groups:
+        assert all(spike.baselines._commute(p, q) for (p, _), (q, _) in itertools.combinations(g, 2))
+
+
+@pytest.mark.parametrize("boundary", ["periodic", "open"])
+def test_builder_matches_the_spike(boundary):
+    """suite/generate/build_suite.py builds the task from its own copy of the spike's form: the same terms, in order."""
+    sys.path.insert(0, str(ROOT / "suite" / "generate"))
+    import build_suite
+    tk = spike.task("rowmajor", boundary=boundary)
+    assert [list(t) for t in build_suite.hubbard_kagome(4, boundary == "periodic")] == tk["terms"]
+
+
+def test_the_baselines_grouping_is_the_spikes_bond_types():
+    """baselines.split_terms("kagome-bond-types") reads the spike's seven groups off the Pauli strings alone."""
+    for boundary in ("periodic", "open"):
+        tk = spike.task("rowmajor", boundary=boundary)
+        groups = spike.baselines.split_terms([(p, c) for p, c in tk["terms"]], spike.GROUPING)
+        assert [{tk["group_of"][p] for p, _ in g} for g in groups] == [{k} for k in range(7)]
+        assert sum(len(g) for g in groups) == len(tk["terms"])
