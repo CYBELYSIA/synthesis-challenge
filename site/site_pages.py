@@ -458,6 +458,40 @@ def entry_about(board, e):
     return ""
 
 
+def pauli_layer_matches(entries):
+    """Map each board-advancing entry weakly dominated under (count, pauli_layers, ancillas) to a factual note.
+
+    Compares each entry against earlier passed entries (baselines first, then merge order). Returns
+    `{entry_id: label}` naming the measured fact against the earliest matching witness, e.g.
+    `same Pauli layers as <entry>` when Pauli layers are equal (or `no fewer Pauli layers than <entry>` when the
+    earlier entry has strictly fewer). Entries without a numeric `pauli_layers` figure are skipped.
+    """
+    notes = {}
+    earlier_canon = []
+    for e in sorted(entries, key=lambda x: (not x.get("baseline"), x.get("merge_index") if x.get("merge_index") is not None else -1, x["id"])):
+        r = e.get("receipt") or {}
+        if not r.get("passed") or e.get("family_id"):
+            continue
+        res = r.get("resources") or {}
+        pl = res.get("pauli_layers")
+        if not (isinstance(pl, int) and not isinstance(pl, bool)):
+            continue
+        axes = frontier.objectives(res)
+        if axes == frontier.BLOCK_AXES:
+            continue
+        canon = (res[axes[0]], pl, res[axes[2]])
+        if e.get("board_advancing") and not e.get("baseline"):
+            for prev_id, prev_canon in earlier_canon:
+                if frontier.weakly_dominates(prev_canon, canon):
+                    if prev_canon[1] == pl:
+                        notes[e["id"]] = f"same Pauli layers as {prev_id}"
+                    else:
+                        notes[e["id"]] = f"no fewer Pauli layers than {prev_id}"
+                    break
+        earlier_canon.append((e["id"], canon))
+    return notes
+
+
 BASELINE_CLASS_LABEL = {
     "published_single_paper": ("published method", "published single-paper baseline construction as specified"),
     "tuned_combination": ("tuned baseline", "maintainer-tuned combination of techniques or compiler default"),
@@ -473,7 +507,7 @@ def baseline_class_chip(e):
     return f" <span class='srcchip {esc(cls)}' title='{esc(title)}'>{esc(label)}</span>"
 
 
-def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about=""):
+def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="", pauli_layer_note=""):
     """One entry as a table row, with `about` in small type under its name.
 
     An entry has no figure on another gate set's axes, so those cells hold a dash.
@@ -497,6 +531,11 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
     if r.get("track_id") == "block-encoding" and tuple(axes) != frontier.BLOCK_AXES:
         res = {}  # its figures are on other axes, shown on its task's page
     badges = badge_chips(e)
+    if pauli_layer_note:
+        flag = ("<span class=badge title='Weakly dominated under schedule-independent Pauli layers "
+                "(pulling all Cliffords to the end); does not imply gate reordering'>"
+                f"{esc(pauli_layer_note)}</span>")
+        badges = f"{badges} {flag}" if badges else flag
     lvl_cell = level_chip(e) + (f" {badges}" if badges else "")
     bcls = e.get("baseline_class") or ""
     tag_attr = (f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'"
@@ -508,6 +547,7 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
             + (f"<span class=about>{esc(about)}</span>" if about else "") + "</td>"
             f"<td data-label=Level><span>{lvl_cell}</span></td>"
             + "".join(f"<td class=num data-label='{_axis_label(a)}'>{num(res.get(a, '-'))}</td>" for a in axes) +
+            f"<td class='num unranked' data-label='Pauli layers'>{num(res.get('pauli_layers', '-'))}</td>"
             f"<td class=num data-label='2q gates'>{num(res.get('two_qubit_count', '-'))}</td>"
             f"<td class=num data-label='2q depth'>{num(res.get('two_qubit_depth', '-'))}</td>"
             f"<td class=num data-label='Error / target'>{ratio}</td>"
@@ -520,6 +560,7 @@ def table_head(axes=frontier.OBJECTIVES, rel="", *, show_tags=False):
     """The head of a table of entry_row rows that show `axes`."""
     return (f"<table class='board entries'{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th><th>{term('level', 'Level', rel)}</th>"
             + "".join(f"<th class=num>{axis_head(a, rel)}</th>" for a in axes)
+            + "<th class='num unranked' title='commuting rotation layers (not ranked)'>Pauli layers<br><small>not ranked</small></th>"
             + "<th class=num>2q gates</th><th class=num>2q depth</th>"
             f"<th class=num>{term('error', '&epsilon;<sub>op</sub>/&epsilon;', rel)}</th>"
             + ("<th>Method tags</th>" if show_tags else "") + "<th>Authors</th></tr></thead><tbody>")
@@ -1709,9 +1750,10 @@ def task_page(board, tid):
              + f"<dt>Track</dt><dd>{esc(task['track'])}</dd>"
              + f"<dt>Task file</dt><dd><a href='{REPO}/suite/tasks/{esc(tid)}.json'>suite/tasks/{esc(tid)}.json</a>, which is "
              "binding</dd></dl>" + site_problems.term_list(task) + "</details></section>")
+    pl_notes = pauli_layer_matches(all_entries)
     P.append(f"<h2 id=frontier>{term('pareto-frontier', 'Pareto frontier', rel)}</h2><p>{lower_is_better(axes)} No listed entry is at least as good on all of "
              f"{axis_name(axes[0])}, {axis_name(axes[1])} and ancillas and better on one. Ties are co-records.</p>")
-    P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes) for s in tb["frontier"]) + "</tbody></table>")
+    P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes, pauli_layer_note=pl_notes.get(s, "")) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
     P.append(general_frontier_section(tb, ents, axes, rel))
@@ -1731,7 +1773,7 @@ def task_page(board, tid):
         present_regimes = []  # nothing to tell apart
     if present_regimes:
         P.append(_filter_bar("data-regime", "self-reported regime", [(r, REGIMES[r]) for r in present_regimes]))
-    P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True) for e in all_entries) + "</tbody></table>")
+    P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True, pauli_layer_note=pl_notes.get(e["id"], "")) for e in all_entries) + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
     P.append(_close(rel, copy_id=True))
@@ -2400,8 +2442,14 @@ def entry_strip(board, e, rel="../"):
         where += f" Merge {e['merge_index'] + 1} of {len(board['merged_order'])}."
     elif e["baseline"]:
         where += " A pinned baseline."
+    extra = ""
+    pl = mine.get("pauli_layers")
+    if isinstance(pl, int) and not isinstance(pl, bool) and not e.get("family_id"):
+        extra = f" Pauli layers: {num(pl)} (schedule-independent, not ranked)."
+        if pl_note := pauli_layer_matches(b["baselines"] + b["submissions"]).get(e["id"]):
+            extra += f" {esc(pl_note[0].upper() + pl_note[1:])} (weakly dominated under Pauli layers)."
     return ("<section class=figstrip aria-label='Ranked figures'><div class=figcells>" + "".join(cells) + "</div>"
-            f"<p>{where}</p></section>")
+            f"<p>{where}{extra}</p></section>")
 
 
 def _citation():
