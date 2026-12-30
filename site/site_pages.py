@@ -1877,6 +1877,18 @@ def _block_details(task, tid, rel):
             ("Track", esc(task["track"]))]
     if isinstance(source, str):
         rows.append(("Integrals", f"<a href='{REPO}/{esc(source)}'>{esc(source)}</a>, which the task file copies inline"))
+    elif isinstance(task.get("data_sha256"), str):
+        sha = task["data_sha256"]
+        blobs = json.loads((ROOT / "suite" / "blobs.json").read_text(encoding="utf-8")).get("blobs", [])
+        pin = next((b for b in blobs if b.get("sha256") == sha), None)
+        if pin and pin.get("url"):
+            size = f"{pin['size'] / 1e6:.1f} MB" if isinstance(pin.get("size"), int) else "pinned size"
+            rows.append(("Integrals", f"<a href='{esc(pin['url'])}'>pinned data blob</a> "
+                         f"(<code>{esc(sha[:12])}&hellip;</code>, {esc(size)}), listed in "
+                         f"<a href='{REPO}/suite/blobs.json'>suite/blobs.json</a>"))
+        else:
+            rows.append(("Integrals", f"pinned data blob <code>{esc(sha[:12])}&hellip;</code> in "
+                         f"<a href='{REPO}/suite/blobs.json'>suite/blobs.json</a>"))
     rows.append(("Task file", f"<a href='{REPO}/suite/tasks/{esc(tid)}.json'>suite/tasks/{esc(tid)}.json</a>, which is "
                  "binding"))
     return ("<details class=more><summary>Electrons, encoding error, the integrals and the task file</summary>"
@@ -2618,8 +2630,9 @@ def rules_page(board):
                  f"every file against its pin before it reads it. They come to {data['assets']:,} "
                  f"file{'s' if data['assets'] != 1 else ''} and {data['bytes'] / 1e6:,.1f} MB "
                  "(<code>data_release</code> in <a href='stats.json'>stats.json</a>).</p>")
-    P.append("<h2>Scope</h2><p>Unitary, ancilla-light compilation: measurement, feed-forward, catalysis and "
-             "mixed-unitary synthesis are outside the gate set. Qubitization does not fit the "
+    P.append("<h2>Scope</h2><p>Unitary, ancilla-light compilation: measurement, feed-forward and catalysis are outside "
+             "the gate set, and mixed-unitary synthesis is admitted only on the <code>-mixed</code> tasks. "
+             "Qubitization does not fit the "
              f"{suite['max_total_qubits']} qubits that a simulated circuit may use, ancillas included"
              + (", and a task checked by a bound takes explicit product formulas only" if bound else "") + "."
              + (" The <a href='#block-encoding'>block-encoding tasks</a> rank the block encodings that qubitization is "
