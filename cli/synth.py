@@ -1530,6 +1530,8 @@ def cmd_preflight(args):
                                 "--base", base, "--out-dir", out]).returncode
     for w in missing_notes(ROOT, base):
         print(f"warning: {w}")
+    for w in missing_recipes(ROOT, base):
+        print(f"warning: {w}")
     return code
 
 
@@ -1553,6 +1555,38 @@ def missing_notes(root, base):
         if isinstance(env, dict) and env.get("baseline") is True:
             continue
         out.append(missing_note_warning(sid))
+    return out
+
+
+def missing_recipes(root, base):
+    """A warning for each non-baseline entry added against `base` whose board source_status would be unpublished.
+
+    A warning, never a failure: recipes/ and a pinned public source are optional, but improve frontier auditability.
+    """
+    import check_authorship
+    if str(ROOT / "site") not in sys.path:
+        sys.path.insert(0, str(ROOT / "site"))
+    import site_data
+    found = check_authorship.added_submissions(base, root=str(root))
+    if found is None:
+        return []
+    out = []
+    for rel in found[0]:
+        sid = rel.split("/", 1)[1]
+        has_recipe = _git_out(root, "cat-file", "-e", f"HEAD:recipes/{sid}.py") is not None
+        try:
+            env = json.loads((pathlib.Path(root) / rel / verify.ENVELOPE_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            env = {}
+        if not isinstance(env, dict) or env.get("baseline") is True:
+            continue
+        if site_data.source_status({"baseline": False, "has_recipe": has_recipe, "envelope": env}) != "unpublished":
+            continue
+        out.append(
+            f"{sid} has no pinned public source (public URL in provenance.source_repository with a full commit hash "
+            f"in source_revision) and no recipes/{sid}.py; give the final choices in the Reproduction section of "
+            f"notes/{sid}.md, or add recipes/{sid}.py in a follow-up pull request after merge."
+        )
     return out
 
 

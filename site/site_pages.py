@@ -1606,6 +1606,44 @@ def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
     return "".join(parts)
 
 
+BOUND_TIGHTNESS_PATH = ROOT / "calibration" / "bound_tightness.json"
+
+
+def bound_quality_html(task, path=BOUND_TIGHTNESS_PATH):
+    """Bound-tightness calibration summary for a task checked by a commutator bound (#523)."""
+    if task.get("check") != "bound":
+        return ""
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    row = next((t for t in data.get("tasks", []) if t.get("task_id") == task.get("id")), None)
+    if row is None:
+        return ("<h2 id=bound-quality>Bound quality</h2>"
+                "<p class=note><b>Missing calibration:</b> this bound-checked task has no entry in "
+                "<code>calibration/bound_tightness.json</code>.</p>")
+    pw = row.get("patch_windows")
+    pw_text = f"{pw['shape']}, width {pw['width']}" if isinstance(pw, dict) else "none"
+    order = row.get("max_expansion_order")
+    order_flag = " (capped below default order 6 by max_work)" if row.get("cap_limits_expansion") else ""
+    ratio = row.get("exact_vs_bound_ratio")
+    ratio_text = (esc(ratio) if ratio else "unknown (no matched small-instance measurement)")
+    ref = row.get("reference_note")
+    src_date = row.get("ratio_source_date")
+    if ref:
+        date_html = f" ({esc(src_date)})" if src_date else ""
+        source_html = f"<a href='{REPO}/{esc(ref)}'>{esc(ref)}</a>{date_html}"
+    else:
+        source_html = "none"
+    return (
+        "<h2 id=bound-quality>Bound quality</h2>"
+        "<p>Rankings on this task use a certified commutator bound, not exact error.</p>"
+        "<dl class=facts>"
+        f"<dt>Exact vs bound ratio</dt><dd>{ratio_text}</dd>"
+        f"<dt>Ratio source</dt><dd>{source_html}</dd>"
+        f"<dt>Patch windows</dt><dd>{esc(pw_text)}</dd>"
+        f"<dt>Max expansion order</dt><dd>{esc(order)}{esc(order_flag)}</dd>"
+        "</dl>"
+    )
+
+
 STEP_CLIFF_NOTES = {
     "molecular-evolution.beh2-10q-uncontrolled-t0.65-eps1e-3": (
         "one-step floor dominates the frontier",
@@ -1722,6 +1760,7 @@ def task_page(board, tid):
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
     P.append(cap_headroom_html(tb))
+    P.append(bound_quality_html(task))
     P.append(step_context(tb, ents, rel))
     P.append(progress(board, tb, axes))
     vocab = suite.get("method_tags") or {}
@@ -2803,11 +2842,28 @@ def board_health(board):
         else:
             regime_split["unspecified"] += 1
 
+    frontier_ids = set()
+    for tb in board["tasks"].values():
+        frontier_ids.update(tb.get("frontier") or ())
+    for fb in board["families"].values():
+        frontier_ids.update(fb.get("frontier") or ())
+    recipe_cov = {"recipe": 0, "declared-source": 0, "unpublished": 0}
+    frontier_missing = []
+    for sid in sorted(frontier_ids):
+        e = board["entries"].get(sid)
+        if not e or e["baseline"]:
+            continue
+        st = source_status(e)
+        recipe_cov[st] = recipe_cov.get(st, 0) + 1
+        if st == "unpublished":
+            frontier_missing.append(sid)
+
     return {
         "contributors": {"entries": len(entry_authors), "all": len(people)},
         "contributor_concentration": _concentration(author_counts),
         "method_tag_concentration": _concentration(tag_counts),
         "regime_split": regime_split,
+        "frontier_recipe_coverage": {**recipe_cov, "total": sum(recipe_cov.values()), "missing": frontier_missing},
         "tasks_without_non_baseline": sorted(tid for tid in board["tasks"] if tid not in non_baseline_tasks),
         "families_without_non_baseline": sorted(fid for fid in board["families"] if fid not in non_baseline_families),
     }
@@ -2855,6 +2911,15 @@ def _board_health_html(board):
     if board["families"]:
         gap_parts.append(f"{len(f_only)}/{len(board['families'])} families")
     rows.append(f"<dt>Baselines only</dt><dd>{' &middot; '.join(gap_parts)}</dd>")
+    rc = h["frontier_recipe_coverage"]
+    if rc["total"]:
+        rows.append(
+            f"<dt>Frontier recipe coverage</dt><dd>{rc['recipe']} recipe &middot; "
+            f"{rc['declared-source']} declared source &middot; {rc['unpublished']} unpublished "
+            f"<span class=hint>of {rc['total']} non-baseline frontier entries</span></dd>"
+        )
+    else:
+        rows.append("<dt>Frontier recipe coverage</dt><dd>none yet</dd>")
     return ("<section class=contributor id=board-health><h2>Board health</h2>"
             "<p class=fnmeta>Self-audit figures, never ranked. Exported in "
             "<a href='stats.json'>stats.json</a>.</p>"
