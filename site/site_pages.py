@@ -2755,11 +2755,28 @@ def board_health(board):
         else:
             regime_split["unspecified"] += 1
 
+    frontier_ids = set()
+    for tb in board["tasks"].values():
+        frontier_ids.update(tb.get("frontier") or ())
+    for fb in board["families"].values():
+        frontier_ids.update(fb.get("frontier") or ())
+    recipe_cov = {"recipe": 0, "declared-source": 0, "unpublished": 0}
+    frontier_missing = []
+    for sid in sorted(frontier_ids):
+        e = board["entries"].get(sid)
+        if not e or e["baseline"]:
+            continue
+        st = source_status(e)
+        recipe_cov[st] = recipe_cov.get(st, 0) + 1
+        if st == "unpublished":
+            frontier_missing.append(sid)
+
     return {
         "contributors": {"entries": len(entry_authors), "all": len(people)},
         "contributor_concentration": _concentration(author_counts),
         "method_tag_concentration": _concentration(tag_counts),
         "regime_split": regime_split,
+        "frontier_recipe_coverage": {**recipe_cov, "total": sum(recipe_cov.values()), "missing": frontier_missing},
         "tasks_without_non_baseline": sorted(tid for tid in board["tasks"] if tid not in non_baseline_tasks),
         "families_without_non_baseline": sorted(fid for fid in board["families"] if fid not in non_baseline_families),
     }
@@ -2807,6 +2824,15 @@ def _board_health_html(board):
     if board["families"]:
         gap_parts.append(f"{len(f_only)}/{len(board['families'])} families")
     rows.append(f"<dt>Baselines only</dt><dd>{' &middot; '.join(gap_parts)}</dd>")
+    rc = h["frontier_recipe_coverage"]
+    if rc["total"]:
+        rows.append(
+            f"<dt>Frontier recipe coverage</dt><dd>{rc['recipe']} recipe &middot; "
+            f"{rc['declared-source']} declared source &middot; {rc['unpublished']} unpublished "
+            f"<span class=hint>of {rc['total']} non-baseline frontier entries</span></dd>"
+        )
+    else:
+        rows.append("<dt>Frontier recipe coverage</dt><dd>none yet</dd>")
     return ("<section class=contributor id=board-health><h2>Board health</h2>"
             "<p class=fnmeta>Self-audit figures, never ranked. Exported in "
             "<a href='stats.json'>stats.json</a>.</p>"
