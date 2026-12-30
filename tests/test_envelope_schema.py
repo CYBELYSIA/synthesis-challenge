@@ -40,11 +40,22 @@ def test_schema_errors_are_specific(mutate, needle):
     env = {"schema_version": "0.1.0", "challenge_id": "ft.block-synthesis", "challenge_version": "0.1.0-draft",
            "track_id": "t", "task_ids": ["x@0.1.0-draft"], "submission_id": "s", "authors": ["@a"],
            "artifact": {"kind": "synthesis-circuit", "path": "circuit.txt", "sha256": "a" * 64},
-           "provenance": {"source_repository": "r", "source_revision": "v"}}
+           "provenance": {"source_repository": "r", "source_revision": "v"},
+           "training_regime": "general"}
     assert E.errors(env, E.load()) == []
     bad = copy.deepcopy(env)
     mutate(bad)
     assert any(needle in m for m in E.errors(bad, E.load()))
+
+
+def test_training_regime_conditional_enforced_by_schema():
+    base = {"schema_version": "0.1.0", "challenge_id": "ft.block-synthesis", "challenge_version": "0.18.0",
+            "track_id": "t", "task_ids": ["x@0.18.0"], "submission_id": "s", "authors": ["@a"],
+            "artifact": {"kind": "synthesis-circuit", "path": "circuit.txt", "sha256": "a" * 64},
+            "provenance": {"source_repository": "r", "source_revision": "v"}}
+    assert any("$.training_regime is required" in m for m in E.errors(base, E.load()))
+    assert E.errors({**base, "baseline": True}, E.load()) == []
+    assert E.errors({**base, "training_regime": "general"}, E.load()) == []
 
 
 def test_the_verifier_refuses_an_envelope_that_breaks_the_schema(tmp_path):
