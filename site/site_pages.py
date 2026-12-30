@@ -458,6 +458,21 @@ def entry_about(board, e):
     return ""
 
 
+BASELINE_CLASS_LABEL = {
+    "published_single_paper": ("published method", "published single-paper baseline construction as specified"),
+    "tuned_combination": ("tuned baseline", "maintainer-tuned combination of techniques or compiler default"),
+}
+
+
+def baseline_class_chip(e):
+    """Short provenance label for a baseline separating published single-paper methods from tuned combinations."""
+    cls = e.get("baseline_class") if e.get("baseline") else None
+    if cls not in BASELINE_CLASS_LABEL:
+        return ""
+    label, title = BASELINE_CLASS_LABEL[cls]
+    return f" <span class='srcchip {esc(cls)}' title='{esc(title)}'>{esc(label)}</span>"
+
+
 def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about=""):
     """One entry as a table row, with `about` in small type under its name.
 
@@ -483,11 +498,13 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
         res = {}  # its figures are on other axes, shown on its task's page
     badges = badge_chips(e)
     lvl_cell = level_chip(e) + (f" {badges}" if badges else "")
-    tag_attr = f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'" if show_tags else ""
+    bcls = e.get("baseline_class") or ""
+    tag_attr = (f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'"
+                + (f" data-baseline-class='{esc(bcls)}'" if bcls else "")) if show_tags else ""
     tag_cell = (f"<td data-label='Method tags'><span>{''.join(f'<span class=tagpill>{esc(t)}</span>' for t in tags) or '-'}</span></td>"
                 if show_tags else "")
     return (f"<tr{tag_attr}>"
-            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}"
+            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}{baseline_class_chip(e)}"
             + (f"<span class=about>{esc(about)}</span>" if about else "") + "</td>"
             f"<td data-label=Level><span>{lvl_cell}</span></td>"
             + "".join(f"<td class=num data-label='{_axis_label(a)}'>{num(res.get(a, '-'))}</td>" for a in axes) +
@@ -1701,13 +1718,15 @@ def block_entry_row(e, rel="", *, show_tags=False):
     ratio = f"{bound / delta:.3f}" if _real(bound) and _real(delta) and delta else ""
     badges = badge_chips(e)
     lvl_cell = level_chip(e) + (f" {badges}" if badges else "")
-    tag_attr = f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'" if show_tags else ""
+    bcls = e.get("baseline_class") or ""
+    tag_attr = (f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'"
+                + (f" data-baseline-class='{esc(bcls)}'" if bcls else "")) if show_tags else ""
     tag_cell = (f"<td data-label='Method tags'><span>{''.join(f'<span class=tagpill>{esc(t)}</span>' for t in tags) or '-'}</span></td>"
                 if show_tags else "")
     meas = site_block.measurement_assisted_estimate(res)
     meas_val = site_block.figure("t_per_use", meas["t_per_use_meas_eq"]) if meas is not None else ""
     return (f"<tr{tag_attr}>"
-            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}</td>"
+            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}{baseline_class_chip(e)}</td>"
             f"<td data-label=Level><span>{lvl_cell}</span></td>"
             + "".join(f"<td class=num data-label='{site_block.AXIS_LABEL[a]}'>{site_block.figure(a, res.get(a))}</td>"
                       for a in frontier.BLOCK_AXES)

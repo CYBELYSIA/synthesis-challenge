@@ -1,0 +1,38 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "block-encoding",
+ "task_ids": [
+  "block-encoding.h4-chain-sto3g-8q-delta1e-2@0.18.0"
+ ],
+ "submission_id": "h4-reto-44",
+ "authors": [
+  "@Sasatds"
+ ],
+ "method": {
+  "name": "Split-half 4-bit Pauli-orbit lookup with zero-AND quadratic symmetry phases",
+  "tags": [
+   "pauli-lcu",
+   "qrom-lookup",
+   "symmetry-reduction",
+   "electron-number-shift"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "15831501589dbf25048c11fde20e27ad22d5ea7881ae874e5d87523a1e645bbd"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6.3 Astra",
+  "agent_harness": "Codex, OpenAI API, Grok Bot"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-be-h4-chain-8q-pauli-lcu",
+  "h4-chain-pauli-orbits"
+ ]
+}
