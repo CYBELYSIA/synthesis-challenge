@@ -1,0 +1,98 @@
+# spikes/syk_dots_order2.py: what each command printed, 2026-12-30
+## sound45
+S p=4 q=2 (8q) halves order 2 expansion 2 steps 1: exact 5.1038e-01, bound 2.9225e+00, ratio 5.73 ok
+S p=4 q=2 (8q) halves order 2 expansion 2 steps 2: exact 9.2179e-02, bound 7.3061e-01, ratio 7.93 ok
+S p=4 q=2 (8q) halves order 2 expansion 2 steps 4: exact 2.1422e-02, bound 1.8265e-01, ratio 8.53 ok
+S p=4 q=2 (8q) halves order 2 expansion 2 steps 8: exact 5.2666e-03, bound 4.5663e-02, ratio 8.67 ok
+S p=4 q=2 (8q) halves order 4 expansion 2 steps 1: exact 5.5393e-02, bound 3.3222e+00, ratio 60 ok
+S p=4 q=2 (8q) halves order 4 expansion 2 steps 2: exact 2.0114e-03, bound 8.3054e-01, ratio 413 ok
+S p=4 q=2 (8q) halves order 4 expansion 2 steps 4: exact 1.1616e-04, bound 2.0763e-01, ratio 1.79e+03 ok
+S p=4 q=2 (8q) halves order 4 expansion 2 steps 8: exact 7.1412e-06, bound 5.1909e-02, ratio 7.27e+03 ok
+S p=4 q=2 (8q) halves order bm4 expansion 2 steps 1: exact 7.3302e-03, bound 2.4687e+00, ratio 337 ok
+S p=4 q=2 (8q) halves order bm4 expansion 2 steps 2: exact 2.3263e-04, bound 6.1717e-01, ratio 2.65e+03 ok
+S p=4 q=2 (8q) halves order bm4 expansion 2 steps 4: exact 1.2742e-05, bound 1.5429e-01, ratio 1.21e+04 ok
+S p=4 q=2 (8q) halves order bm4 expansion 2 steps 8: exact 7.7187e-07, bound 3.8573e-02, ratio 5e+04 ok
+S p=4 q=2 (8q) greedy order 2 expansion 2 steps 1: exact 5.0592e-01, bound 3.1461e+00, ratio 6.22 ok
+S p=4 q=2 (8q) greedy order 2 expansion 2 steps 2: exact 9.2462e-02, bound 7.8652e-01, ratio 8.51 ok
+S p=4 q=2 (8q) greedy order 2 expansion 2 steps 4: exact 2.2341e-02, bound 1.9663e-01, ratio 8.8 ok
+S p=4 q=2 (8q) greedy order 2 expansion 2 steps 8: exact 5.5379e-03, bound 4.9157e-02, ratio 8.88 ok
+S p=4 q=2 (8q) greedy order 4 expansion 2 steps 1: exact 5.4156e-02, bound 2.8657e+00, ratio 52.9 ok
+S p=4 q=2 (8q) greedy order 4 expansion 2 steps 2: exact 1.9696e-03, bound 7.1642e-01, ratio 364 ok
+S p=4 q=2 (8q) greedy order 4 expansion 2 steps 4: exact 1.1379e-04, bound 1.7910e-01, ratio 1.57e+03 ok
+S p=4 q=2 (8q) greedy order 4 expansion 2 steps 8: exact 6.9965e-06, bound 4.4776e-02, ratio 6.4e+03 ok
+S p=4 q=2 (8q) greedy order bm4 expansion 2 steps 1: exact 7.1653e-03, bound 2.1169e+00, ratio 295 ok
+S p=4 q=2 (8q) greedy order bm4 expansion 2 steps 2: exact 2.3168e-04, bound 5.2923e-01, ratio 2.28e+03 ok
+S p=4 q=2 (8q) greedy order bm4 expansion 2 steps 4: exact 1.2757e-05, bound 1.3231e-01, ratio 1.04e+04 ok
+S p=4 q=2 (8q) greedy order bm4 expansion 2 steps 8: exact 7.7383e-07, bound 3.3077e-02, ratio 4.27e+04 ok
+S p=5 q=2 (10q) halves order 2 expansion 2 steps 1: exact 7.6263e-01, bound 1.6497e+01, ratio 21.6 ok
+S p=5 q=2 (10q) halves order 2 expansion 2 steps 2: exact 1.3149e-01, bound 4.1243e+00, ratio 31.4 ok
+S p=5 q=2 (10q) halves order 2 expansion 2 steps 4: exact 3.0860e-02, bound 1.0311e+00, ratio 33.4 ok
+S p=5 q=2 (10q) halves order 2 expansion 2 steps 8: exact 7.6070e-03, bound 2.5777e-01, ratio 33.9 ok
+S p=5 q=2 (10q) halves order 4 expansion 2 steps 1: exact 1.5252e-01, bound 1.8615e+01, ratio 122 ok
+S p=5 q=2 (10q) halves order 4 expansion 2 steps 2: exact 2.4065e-03, bound 4.6536e+00, ratio 1.93e+03 ok
+S p=5 q=2 (10q) halves order 4 expansion 2 steps 4: exact 1.4418e-04, bound 1.1634e+00, ratio 8.07e+03 ok
+S p=5 q=2 (10q) halves order 4 expansion 2 steps 8: exact 9.1600e-06, bound 2.9085e-01, ratio 3.18e+04 ok
+S p=5 q=2 (10q) halves order bm4 expansion 2 steps 1: exact 2.4078e-02, bound 2.2246e+01, ratio 924 ok
+S p=5 q=2 (10q) halves order bm4 expansion 2 steps 2: exact 3.6142e-04, bound 5.5614e+00, ratio 1.54e+04 ok
+S p=5 q=2 (10q) halves order bm4 expansion 2 steps 4: exact 2.0736e-05, bound 1.3903e+00, ratio 6.71e+04 ok
+S p=5 q=2 (10q) halves order bm4 expansion 2 steps 8: exact 1.2737e-06, bound 3.4759e-01, ratio 2.73e+05 ok
+S p=5 q=2 (10q) greedy order 2 expansion 2 steps 1: exact 8.9022e-01, bound 2.3446e+01, ratio 26.3 ok
+S p=5 q=2 (10q) greedy order 2 expansion 2 steps 2: exact 2.2552e-01, bound 5.8614e+00, ratio 26 ok
+S p=5 q=2 (10q) greedy order 2 expansion 2 steps 4: exact 5.6367e-02, bound 1.4653e+00, ratio 26 ok
+S p=5 q=2 (10q) greedy order 2 expansion 2 steps 8: exact 1.4079e-02, bound 3.6634e-01, ratio 26 ok
+S p=5 q=2 (10q) greedy order 4 expansion 2 steps 1: exact 1.3665e-01, bound 2.0186e+01, ratio 148 ok
+S p=5 q=2 (10q) greedy order 4 expansion 2 steps 2: exact 3.4576e-03, bound 5.0464e+00, ratio 1.46e+03 ok
+S p=5 q=2 (10q) greedy order 4 expansion 2 steps 4: exact 2.2746e-04, bound 1.2616e+00, ratio 5.55e+03 ok
+S p=5 q=2 (10q) greedy order 4 expansion 2 steps 8: exact 1.4545e-05, bound 3.1540e-01, ratio 2.17e+04 ok
+S p=5 q=2 (10q) greedy order bm4 expansion 2 steps 1: exact 1.9558e-02, bound 1.9407e+01, ratio 992 ok
+S p=5 q=2 (10q) greedy order bm4 expansion 2 steps 2: exact 9.5337e-04, bound 4.8518e+00, ratio 5.09e+03 ok
+S p=5 q=2 (10q) greedy order bm4 expansion 2 steps 4: exact 5.8510e-05, bound 1.2129e+00, ratio 2.07e+04 ok
+S p=5 q=2 (10q) greedy order bm4 expansion 2 steps 8: exact 3.6437e-06, bound 3.0324e-01, ratio 8.32e+04 ok
+## sound6
+S p=6 q=2 (12q) halves order 2 expansion 2 steps 1: exact 8.7033e-01, bound 6.5036e+01, ratio 74.7 ok
+S p=6 q=2 (12q) halves order 2 expansion 2 steps 2: exact 1.8168e-01, bound 1.6259e+01, ratio 89.5 ok
+S p=6 q=2 (12q) halves order 2 expansion 2 steps 4: exact 4.3814e-02, bound 4.0647e+00, ratio 92.8 ok
+S p=6 q=2 (12q) halves order 2 expansion 2 steps 8: exact 1.0858e-02, bound 1.0162e+00, ratio 93.6 ok
+S p=6 q=2 (12q) halves order 4 expansion 2 steps 1: exact 1.7253e-01, bound 6.7333e+01, ratio 390 ok
+S p=6 q=2 (12q) halves order 4 expansion 2 steps 2: exact 3.0126e-03, bound 1.6833e+01, ratio 5.59e+03 ok
+S p=6 q=2 (12q) halves order 4 expansion 2 steps 4: exact 1.8133e-04, bound 4.2083e+00, ratio 2.32e+04 ok
+S p=6 q=2 (12q) halves order 4 expansion 2 steps 8: exact 1.1419e-05, bound 1.0521e+00, ratio 9.21e+04 ok
+S p=6 q=2 (12q) halves order bm4 expansion 2 steps 1: exact 2.6540e-02, bound 8.3933e+01, ratio 3.16e+03 ok
+S p=6 q=2 (12q) halves order bm4 expansion 2 steps 2: exact 4.9835e-04, bound 2.0983e+01, ratio 4.21e+04 ok
+S p=6 q=2 (12q) halves order bm4 expansion 2 steps 4: exact 2.9380e-05, bound 5.2458e+00, ratio 1.79e+05 ok
+S p=6 q=2 (12q) halves order bm4 expansion 2 steps 8: exact 1.8146e-06, bound 1.3115e+00, ratio 7.23e+05 ok
+S p=6 q=2 (12q) greedy order 2 expansion 2 steps 1: exact 9.6341e-01, bound 9.4709e+01, ratio 98.3 ok
+S p=6 q=2 (12q) greedy order 2 expansion 2 steps 2: exact 2.3414e-01, bound 2.3677e+01, ratio 101 ok
+S p=6 q=2 (12q) greedy order 2 expansion 2 steps 4: exact 5.7501e-02, bound 5.9193e+00, ratio 103 ok
+S p=6 q=2 (12q) greedy order 2 expansion 2 steps 8: exact 1.4298e-02, bound 1.4798e+00, ratio 103 ok
+S p=6 q=2 (12q) greedy order 4 expansion 2 steps 1: exact 1.9840e-01, bound 8.0132e+01, ratio 404 ok
+S p=6 q=2 (12q) greedy order 4 expansion 2 steps 2: exact 3.7787e-03, bound 2.0033e+01, ratio 5.3e+03 ok
+S p=6 q=2 (12q) greedy order 4 expansion 2 steps 4: exact 2.6888e-04, bound 5.0082e+00, ratio 1.86e+04 ok
+S p=6 q=2 (12q) greedy order 4 expansion 2 steps 8: exact 1.7629e-05, bound 1.2521e+00, ratio 7.1e+04 ok
+S p=6 q=2 (12q) greedy order bm4 expansion 2 steps 1: exact 2.9080e-02, bound 7.8249e+01, ratio 2.69e+03 ok
+S p=6 q=2 (12q) greedy order bm4 expansion 2 steps 2: exact 1.1359e-03, bound 1.9562e+01, ratio 1.72e+04 ok
+S p=6 q=2 (12q) greedy order bm4 expansion 2 steps 4: exact 6.9271e-05, bound 4.8905e+00, ratio 7.06e+04 ok
+S p=6 q=2 (12q) greedy order bm4 expansion 2 steps 8: exact 4.3092e-06, bound 1.2226e+00, ratio 2.84e+05 ok
+## rank45
+R p=4 q=2 (8q) halves order 2: 65 rotations a step; exact: 26 steps (1,690 rotations, error 4.9610e-04, at 25 steps 5.3661e-04); order-2 bound: 77 steps (5,005 rotations, bound 4.9291e-04); ratio of steps 2.96; exact evaluations [1, 25, 26, 27, 28, 29, 30, 31, 32]; 1 s
+R p=4 q=2 (8q) halves order 4: 261 rotations a step; exact: 3 steps (783 rotations, error 3.7397e-04, at 2 steps 2.0114e-03); order-2 bound: 82 steps (21,402 rotations, bound 4.9407e-04); ratio of steps 27.3; exact evaluations [1, 2, 3, 4]; 1 s
+R p=4 q=2 (8q) halves order bm4: 310 rotations a step; exact: 2 steps (620 rotations, error 2.3263e-04, at 1 steps 7.3302e-03); order-2 bound: 71 steps (22,010 rotations, bound 4.8972e-04); ratio of steps 35.5; exact evaluations [1, 2]; 0 s
+R p=4 q=2 (8q) greedy order 2: 50 rotations a step; exact: 27 steps (1,350 rotations, error 4.8493e-04, at 26 steps 5.2296e-04); order-2 bound: 80 steps (4,000 rotations, bound 4.9157e-04); ratio of steps 2.96; exact evaluations [1, 26, 27, 28, 29, 30, 31, 32]; 1 s
+R p=4 q=2 (8q) greedy order 4: 186 rotations a step; exact: 3 steps (558 rotations, error 3.6631e-04, at 2 steps 1.9696e-03); order-2 bound: 76 steps (14,136 rotations, bound 4.9613e-04); ratio of steps 25.3; exact evaluations [1, 2, 3, 4]; 1 s
+R p=4 q=2 (8q) greedy order bm4: 220 rotations a step; exact: 2 steps (440 rotations, error 2.3168e-04, at 1 steps 7.1653e-03); order-2 bound: 66 steps (14,520 rotations, bound 4.8598e-04); ratio of steps 33; exact evaluations [1, 2]; 0 s
+R p=5 q=2 (10q) halves order 2: 321 rotations a step; exact: 32 steps (10,272 rotations, error 4.7340e-04, at 31 steps 5.0444e-04); order-2 bound: 182 steps (58,422 rotations, bound 4.9804e-04); ratio of steps 5.69; exact evaluations [1, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]; 124 s
+R p=5 q=2 (10q) halves order 4: 1,541 rotations a step; exact: 3 steps (4,623 rotations, error 4.5366e-04, at 2 steps 2.4065e-03); order-2 bound: 193 steps (297,413 rotations, bound 4.9973e-04); ratio of steps 64.3; exact evaluations [1, 2, 3, 4, 5]; 190 s
+R p=5 q=2 (10q) halves order bm4: 1,846 rotations a step; exact: 2 steps (3,692 rotations, error 3.6142e-04, at 1 steps 2.4078e-02); order-2 bound: 211 steps (389,506 rotations, bound 4.9966e-04); ratio of steps 106; exact evaluations [1, 2, 3]; 220 s
+R p=5 q=2 (10q) greedy order 2: 321 rotations a step; exact: 43 steps (13,803 rotations, error 4.8716e-04, at 42 steps 5.1063e-04); order-2 bound: 217 steps (69,657 rotations, bound 4.9790e-04); ratio of steps 5.05; exact evaluations [1, 42, 43]; 61 s
+R p=5 q=2 (10q) greedy order 4: 1,541 rotations a step; exact: 4 steps (6,164 rotations, error 2.2746e-04, at 3 steps 7.0470e-04); order-2 bound: 201 steps (309,741 rotations, bound 4.9963e-04); ratio of steps 50.2; exact evaluations [1, 3, 4, 5]; 216 s
+R p=5 q=2 (10q) greedy order bm4: 1,846 rotations a step; exact: 3 steps (5,538 rotations, error 1.8568e-04, at 2 steps 9.5337e-04); order-2 bound: 198 steps (365,508 rotations, bound 4.9503e-04); ratio of steps 66; exact evaluations [1, 2, 3]; 153 s
+## rank6_s2
+R p=6 q=2 (12q) halves order 2: 961 rotations a step; exact: 38 steps (36,518 rotations, error 4.7993e-04, at 37 steps 5.0623e-04); order-2 bound: 361 steps (346,921 rotations, bound 4.9904e-04); ratio of steps 9.5; exact evaluations [1, 37, 38, 39, 40, 41, 42]; 3097 s
+## rank6_s4
+R p=6 q=2 (12q) halves order 4: 4,741 rotations a step; exact: 4 steps (18,964 rotations, error 1.8133e-04, at 3 steps 5.7260e-04); order-2 bound: 367 steps (1,739,947 rotations, bound 4.9992e-04); ratio of steps 91.8; exact evaluations [1, 3, 4, 5]; 5526 s
+## rank6_bm4
+R p=6 q=2 (12q) halves order bm4: 5,686 rotations a step; exact: 2 steps (11,372 rotations, error 4.9835e-04, at 1 steps 2.6540e-02); order-2 bound: 410 steps (2,331,260 rotations, bound 4.9931e-04); ratio of steps 205; exact evaluations [1, 2, 3]; 5139 s
+## spikes/syk_dots.py tune (tune_halves_s2)
+(6,6) t=0.4 halves order 2 expansion 2 windows none: steps 578, middle 21, precision 1.002e-10, factors 61, T 171,914,540, T-depth 29,243,332, rotations 1,667,530, distinct angles a step 1435, certified 9.7329e-04 (formula 9.096e-04, words 6.373e-05), work 5,626,337 (9.4%); 1624 s, peak 229 MB
+## spikes/syk_dots.py tune (tune_greedy_s2)
+(6,6) t=0.4 greedy order 2 expansion 2 windows none: steps 709, middle 0, precision 8.353e-11, factors 61, T 212,819,112, T-depth 43,728,284, rotations 2,048,301, distinct angles a step 1435, certified 9.7318e-04 (formula 9.079e-04, words 6.533e-05), work 7,892,954 (13.2%); 1934 s, peak 231 MB

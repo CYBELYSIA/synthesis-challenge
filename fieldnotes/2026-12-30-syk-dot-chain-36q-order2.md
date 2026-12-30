@@ -50,3 +50,45 @@ Issue 604 asks whether a board that ranks only second-order formulas is acceptab
 Shared Tailscale machines (k11 and bos-game, 16 threads each, already loaded), at low priority with one BLAS thread per process unless a step says otherwise.
 
 The section above is unchanged since the commit that holds it alone. Everything below was written after the measurements.
+
+## Verdict
+
+No-go. R fails at p = 6: the exact error ranks BM4 far above Suzuki 2, and the order-2 bound ranks it far below. A board checked this way would reward Suzuki 2 for how the bound's remainder treats it, which is the case R was written to catch. S holds in every comparison run, and D holds. A was not completed, because R alone decides the verdict.
+
+## Measurements
+
+`spikes/syk_dots_order2.py` computes the exact error of a formula on 2 dots from the dense unitary, rotation by rotation, and the order-2 bound with the functions of `spikes/syk_dots.py`. Its output is in `spikes/syk_dots_order2.txt`.
+
+### R
+
+Rotations to reach ε/2, by halves:
+
+| p (qubits) | Formula | Exact error | Order-2 bound | Bound over exact |
+|---|---|---|---|---|
+| 4 (8) | Suzuki 2 | 1,690 | 5,005 | 3.0 |
+| 4 (8) | Suzuki 4 | 783 | 21,402 | 27 |
+| 4 (8) | BM4 | 620 | 22,010 | 36 |
+| 5 (10) | Suzuki 2 | 10,272 | 58,422 | 5.7 |
+| 5 (10) | Suzuki 4 | 4,623 | 297,413 | 64 |
+| 5 (10) | BM4 | 3,692 | 389,506 | 105 |
+| 6 (12) | Suzuki 2 | 36,518 | 346,921 | 9.5 |
+| 6 (12) | Suzuki 4 | 18,964 | 1,739,947 | 92 |
+| 6 (12) | BM4 | 11,372 | 2,331,260 | 205 |
+
+At p = 6 the cheaper fourth-order formula is BM4. By the exact error it needs 69% fewer rotations than Suzuki 2, and by the bound 6.7 times as many. Suzuki 4 shows the same reversal (48% fewer, 5.0 times as many). Greedy grouping at p = 4 and 5 gives the same picture. The ratio of the two counts grows with p for every formula, so a larger chain would widen the reversal.
+
+### S
+
+On 2 dots at p = 4, 5, and 6, the order-2 bound was at least the exact error in all 72 comparisons. Its ratio to the exact error grows with p and with the order of the formula: 75 to 103 for Suzuki 2 at p = 6, 390 to 92,000 for Suzuki 4, and 2,700 to 720,000 for BM4.
+
+### A and B
+
+Suzuki 2 was tuned in both groupings at (6, 6). By halves it takes 578 steps, 171,914,540 T, T-depth 29,243,332, certified error 9.733e-4, and 9.4% of the work cap, which reproduces the baseline in the issue. Greedy takes 709 steps, 212,819,112 T, T-depth 43,728,284, certified error 9.732e-4, and 13.2% of the cap. Both pass B as a pair, since one step of the halves baseline is about 297,000 T against a gap of 40.9M. A asks for two different formulas, and no fourth-order formula was tuned at (6, 6).
+
+### D
+
+The source of the first note holds unchanged.
+
+## What would change this
+
+A bound that keeps the fourth-order rows at 36 qubits within the work cap. `fieldnotes/2026-12-27-syk-dot-chain-pilot.md` found that one step of every formula at expansion order 4 takes more than the cap at this size, so the chain stays off the board until that check is cheaper.
