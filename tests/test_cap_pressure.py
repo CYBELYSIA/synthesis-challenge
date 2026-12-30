@@ -46,8 +46,9 @@ def _mock_board():
         "envelope": {"authors": ["@alice"], "method": {"name": "demo", "tags": []}},
         "receipt": {
             "passed": True,
-            "resources": {"t_count": 5000, "t_depth": 500, "ancillas": 0, "terms": 400},
-            "error": {"achieved_error": 1e-4, "epsilon_target": 1e-3, "work": 30_000_000},
+            "resources": {"t_count": 5000, "t_depth": 500, "ancillas": 0, "terms": 400, "steps": 2, "rotations": 800},
+            "error": {"achieved_error": 1e-4, "epsilon_target": 1e-3, "certified": True},
+            "bound_work": 30_000_000,
         },
     }
     return {
@@ -81,6 +82,49 @@ def test_cap_pressure_report_computes_per_ancilla_and_bound_caps():
 
     assert report["near_binding_tasks"] == ["chem.n2-4q-t1.0-eps1e-3"]
     assert set(report["method_exclusion_tasks"]) == set(board["tasks"])
+
+
+def test_cap_pressure_reads_real_verifier_receipt():
+    import time
+    sys.path.insert(0, str(ROOT / "verify"))
+    import certified
+    import verify
+
+    task = {
+        "id": "lattice-evolution.tiny-bound-test",
+        "track": "lattice-evolution",
+        "role": "scored",
+        "check": "bound",
+        "target_qubits": 2,
+        "t": 0.5,
+        "epsilon": 0.5,
+        "max_terms": 100,
+        "max_work": 1_000_000,
+        "max_ancillas": 0,
+        "terms": [["ZZ", 0.5], ["XI", 0.5]],
+    }
+    formula = certified.Formula(1, 2, [[(0, 3, 0.25, "T"), (1, 0, 0.25, "T")]])
+    receipt = verify._certified_receipt(
+        formula, task, {"version": "0.18.0"}, time.perf_counter(),
+        submission_id="tiny-bound-entry", task_digest="0" * 64,
+        manifest_sha256="0" * 64, artifact_sha256="0" * 64,
+    )
+    assert receipt["passed"] is True
+    assert "bound_work" in receipt
+    assert receipt["resources"]["terms"] == 2
+    tb = {
+        "task": task,
+        "baselines": [],
+        "submissions": [{"id": "tiny-bound-entry", "receipt": receipt}],
+        "frontier": ["tiny-bound-entry"],
+    }
+    info = site_pages.task_cap_headroom(tb)
+    assert info["frontier_peak"]["terms"]["used"] == 2
+    assert info["frontier_peak"]["terms"]["cap"] == 100
+    assert info["frontier_peak"]["work"]["used"] == receipt["bound_work"]
+    assert info["frontier_peak"]["work"]["cap"] == 1_000_000
+    html = site_pages.cap_headroom_html(tb)
+    assert "Terms" in html and "Bound work" in html
 
 
 def test_cap_headroom_html_renders_table_and_warnings():
