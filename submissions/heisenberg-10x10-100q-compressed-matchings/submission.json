@@ -1,0 +1,38 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-10x10-100q-t0.4-eps1e-3@0.18.0"
+ ],
+ "submission_id": "heisenberg-10x10-100q-compressed-matchings",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Product formula with local Clifford+T blocks (26 steps)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "symmetry-reduction",
+   "error-budget-allocation",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "b6725676bbb0a68f95e855677ffe19fe22620c05bcbfe64b49fd25845088a054"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-heisenberg-10x10-100q-o4-certified"
+ ]
+}
