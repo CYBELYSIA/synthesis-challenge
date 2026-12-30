@@ -1,0 +1,15 @@
+base commit 378b4ade9e5cc1c02412fe664ad7d01d564f2472, NMR_B0=1.0, for fieldnotes/2026-12-30-nmr-1t-second-look.md
+$ spikes/nmr_spins.py one size-2 pair 3 0 3.6803672593993616e-05
+{"command": "one size-2 pair 3 0 3.6803672593993616e-05", "formula": "size-2", "layout": "pair", "ancillas": 0, "steps": 3, "precision": 3.6803672593993616e-05, "passed": true, "t_count": 7372, "t_depth": 2334, "error": 0.0009819, "dense_ops": 315, "gates": 20776}
+$ spikes/nmr_spins.py one size-2 pair 3 2 3.6803672593993616e-05
+{"command": "one size-2 pair 3 2 3.6803672593993616e-05", "formula": "size-2", "layout": "pair", "ancillas": 2, "steps": 3, "precision": 3.6803672593993616e-05, "passed": true, "t_count": 7372, "t_depth": 2270, "error": 0.0009655, "dense_ops": 315, "gates": 20680}
+$ spikes/nmr_spins.py tune pair-2 pair 0
+    steps=3: precision=2.117e-05 T=11172 D=4326 trotter/eps=0.487
+    steps=4: precision=1.712e-05 T=15448 D=6016 trotter/eps=0.274
+{"command": "tune pair-2 pair 0", "formula": "pair-2", "layout": "pair", "ancillas": 0, "steps": 3, "precision": 2.1166199249677017e-05, "passed": true, "t_count": 11172, "t_depth": 4326, "error": 0.0009661, "dense_ops": 451, "gates": 30908}
+{"command": "one pair-2 pair 3 1 2.1166199249677017e-05", "formula": "pair-2", "layout": "pair", "ancillas": 1, "steps": 3, "precision": 2.1166199249677017e-05, "passed": true, "t_count": 11172, "t_depth": 3972, "error": 0.0009417, "dense_ops": 451, "gates": 31012}
+{"command": "one pair-2 pair 3 2 2.1166199249677017e-05", "formula": "pair-2", "layout": "pair", "ancillas": 2, "steps": 3, "precision": 2.1166199249677017e-05, "passed": true, "t_count": 11172, "t_depth": 3972, "error": 0.0009417, "dense_ops": 451, "gates": 31012}
+$ spikes/nmr_spins.py tune pair-2 pair 2
+    steps=3: precision=2.117e-05 T=11172 D=3972 trotter/eps=0.487
+    steps=4: precision=1.712e-05 T=15448 D=5528 trotter/eps=0.274
+{"command": "tune pair-2 pair 2", "formula": "pair-2", "layout": "pair", "ancillas": 2, "steps": 3, "precision": 2.1166199249336692e-05, "passed": true, "t_count": 11172, "t_depth": 3972, "error": 0.0009417, "dense_ops": 451, "gates": 31012}
