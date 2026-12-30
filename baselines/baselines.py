@@ -908,6 +908,10 @@ def build_bond_block_circuit(task: dict, synth, *, order: int, steps: int, preci
 # --- layered groups: any Hamiltonian of many Pauli terms ---
 
 LAYERED, PAIRED = "layered", "layered-pairs"
+# The same layouts under a plain second-order Suzuki formula: one rate for every term, the greedy groups from the largest
+# term down (group_circuits.sorted_groups), in that order. The two-rate rule's constants were chosen on other molecules.
+LAYERED_ONE_RATE, PAIRED_ONE_RATE = "layered-one-rate", "layered-pairs-one-rate"
+LAYERED_GROUPINGS = (LAYERED, PAIRED, LAYERED_ONE_RATE, PAIRED_ONE_RATE)
 
 
 def build_layered_circuit(task: dict, synth, *, grouping: str, steps: int, ancillas: int = 0, precision=None,
@@ -918,12 +922,16 @@ def build_layered_circuit(task: dict, synth, *, grouping: str, steps: int, ancil
     Ancillas hold parities, so that a layer can take more rotations than there are qubits. They change
     T-depth and not T-count.
     """
-    if task["controlled"] or order != 2 or grouping not in (LAYERED, PAIRED):
+    if task["controlled"] or order != 2 or grouping not in LAYERED_GROUPINGS:
         raise ValueError("a layered circuit is a second-order formula for an uncontrolled task")
     n, exact = task["target_qubits"], isinstance(synth, ExactRz)
     terms = [(p, float(c)) for p, c in task["terms"] if set(p) != {"I"}]
-    groups, schedule = group_circuits.two_rate_schedule(terms, float(task["t"]), steps)
-    layouts = [group_circuits.Group(g, n, pairing=grouping == PAIRED, ancillas=ancillas) for g in groups]
+    if grouping in (LAYERED_ONE_RATE, PAIRED_ONE_RATE):
+        groups = group_circuits.sorted_groups(terms)
+        schedule = suzuki_schedule(len(groups), float(task["t"]), steps, 2)
+    else:
+        groups, schedule = group_circuits.two_rate_schedule(terms, float(task["t"]), steps)
+    layouts = [group_circuits.Group(g, n, pairing=grouping in (PAIRED, PAIRED_ONE_RATE), ancillas=ancillas) for g in groups]
     words = {}
 
     def single(angle, q):
@@ -946,7 +954,7 @@ def build_layered_circuit(task: dict, synth, *, grouping: str, steps: int, ancil
 
 def suzuki_circuit(task, synth, *, ancillas=None, **kw):
     """The plain circuit, the one with bond blocks, or with a number of ancillas (0 included) the shared one."""
-    if kw["grouping"] in (LAYERED, PAIRED):
+    if kw["grouping"] in LAYERED_GROUPINGS:
         return build_layered_circuit(task, synth, ancillas=ancillas or 0, **kw)
     if ancillas is None and kw["grouping"] == BOND_BLOCKS:
         return build_bond_block_circuit(task, synth, **{k: v for k, v in kw.items() if k != "grouping"})
@@ -1274,7 +1282,9 @@ def tune_suzuki(task, synth, order, grouping, log=print, ancillas=None):
 # --- layered baselines of a single task ---
 
 LAYERED_METHOD = {LAYERED: "two-rate second-order Trotter, diagonalised groups in parallel layers + gridsynth (Ross-Selinger)",
-                  PAIRED: "two-rate second-order Trotter, diagonalised groups with equal rotations paired by parity"}
+                  PAIRED: "two-rate second-order Trotter, diagonalised groups with equal rotations paired by parity",
+                  LAYERED_ONE_RATE: "second-order Suzuki, groups by size, diagonalised in parallel layers + gridsynth (Ross-Selinger)",
+                  PAIRED_ONE_RATE: "second-order Suzuki, groups by size, diagonalised with equal rotations paired by parity"}
 
 
 # The two-rate rule's order of the groups, threshold and rate were chosen on LiH, H4 and stretched BeH2
@@ -1301,7 +1311,8 @@ def layered_submission(task, suite, recipe, circuit, *, source_repository, sourc
         "track_id": task["track"], "task_ids": [f"{task['id']}@{suite['version']}"], "submission_id": sid,
         "authors": [BASELINE_AUTHOR], "baseline": True,
         "method": {"name": LAYERED_METHOD[recipe["grouping"]] + (", parities copied to ancillas" if ancillas else ""),
-                   "tags": ["commuting-groups", "multirate"] + (["phase-gadget-optimization"] if recipe["grouping"] == PAIRED else [])
+                   "tags": ["commuting-groups"] + (["multirate"] if recipe["grouping"] in (LAYERED, PAIRED) else [])
+                   + (["phase-gadget-optimization"] if recipe["grouping"] in (PAIRED, PAIRED_ONE_RATE) else [])
                    + (["parity-ancillas"] if ancillas else [])},
         "recipe": recipe,
         "artifact": {"kind": "synthesis-circuit", "path": verify.CIRCUIT_FILE,
@@ -2019,7 +2030,7 @@ def rebuild(ids=None, write=False, workers=1, skip_mixed=False):
             print(f"{d.name}: {'reproduced' if same else 'DIFFERS'}", flush=True)
             bad += [] if same else [d.name]
             continue
-        if rec.get("grouping") in (LAYERED, PAIRED):
+        if rec.get("grouping") in LAYERED_GROUPINGS:
             if rec["pygridsynth"] != version("pygridsynth"):
                 raise SystemExit(f"{d.name}: recorded pygridsynth {rec['pygridsynth']!r} is not installed")
             task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])

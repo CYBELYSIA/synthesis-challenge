@@ -671,7 +671,7 @@ def bosonic_phi4(sites=2, nq=4, m=1.0, lam=1.0, drop=1e-12):
 # --- liquid-state NMR: ten spins of anti-3,5-difluoroheptane (fieldnotes/2026-12-27-nmr-spins-pilot.md) ---
 
 NMR_GAMMA_H = 42.577478518e6  # gamma_p / 2 pi in Hz/T (CODATA 2018)
-NMR_UNIT = 1000.0  # H in units of 2 pi x 1 kHz, so that t is in milliseconds
+NMR_UNIT = 1000.0  # H / h in kHz: the task's t = 2 pi x 1 kHz x the physical time, so t = 7.3 is 7.3 / (2 pi) ms
 NMR_DECIMALS = 9
 # SPINACH atom number -> (isotope, shift in ppm), Table S1 of the Supplemental Material of Burov and Javerzac,
 # arXiv:2612.24107 (CC BY 4.0), which follows the SPINACH example examples/extremes/difluoroheptane.m (MIT licence).
@@ -692,7 +692,8 @@ def nmr_difluoroheptane(b0):
     """The ten-spin NMR Hamiltonian of anti-3,5-difluoroheptane at the field b0 (in T), as spikes/nmr_spins.py builds it.
 
     H = 2 pi sum_i nu_i I_i^z + 2 pi sum_homo J_ij I_i . I_j + 2 pi sum_hetero J_ij I_i^z I_j^z (Eq. 1 of
-    arXiv:2612.24107), with I = sigma / 2, in units of 2 pi x 1 kHz. Each isotope is in its own rotating frame: fluorine
+    arXiv:2612.24107), with I = sigma / 2, divided by h x 1 kHz (H / 2 pi in angular units of 1 kHz), so the
+    coefficients are frequencies in kHz. Each isotope is in its own rotating frame: fluorine
     on resonance (both fluorine offsets are 0), protons about their mean shift. The proton offsets first, in atom order,
     then the couplings in the order of NMR_COUPLINGS, as XX, YY, ZZ for a homonuclear pair and ZZ for F-H.
     """

@@ -40,7 +40,7 @@ The commands need [uv](https://docs.astral.sh/uv/) and, once per clone, `uv sync
 
 Two tracks group the tasks. Tracks are never ranked or summed; each task, and each family, has its own frontier. [`TRACKS.md`](TRACKS.md) says what each one tests.
 
-The single tasks. Those at 36 and 100 qubits are [checked by a bound](#tasks-at-application-size): the Heisenberg and Hubbard chains were added in 0.2.0, the Heisenberg ring and the Ising lattice in 0.4.0, the 10 × 5 Hubbard lattice and the Schwinger model in 0.5.0, the honeycomb Hubbard lattice in 0.6.0, the 6 × 6 Heisenberg lattice in 0.7.0, and the mixed-field Ising chain in 0.14.0. Stretched N₂ was added in 0.3.0 and stretched BeH₂ in 0.7.0:
+The single tasks. Those at 36 and 100 qubits are [checked by a bound](#tasks-at-application-size): the Heisenberg and Hubbard chains were added in 0.2.0, the Heisenberg ring and the Ising lattice in 0.4.0, the 10 × 5 Hubbard lattice and the Schwinger model in 0.5.0, the honeycomb Hubbard lattice in 0.6.0, the 6 × 6 Heisenberg lattice in 0.7.0, and the mixed-field Ising chain in 0.14.0. Stretched N₂ was added in 0.3.0, stretched BeH₂ in 0.7.0 and the NMR spins of difluoroheptane in 0.18.0:
 
 | Track | Task | Target qubits | Ancilla cap | t | Role |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -49,6 +49,7 @@ The single tasks. Those at 36 and 100 qubits are [checked by a bound](#tasks-at-
 | `molecular-evolution` | LiH (2e, 4o), controlled | 8 + 1 | 3 | 0.63 | scored |
 | `molecular-evolution` | N₂ stretched to 2.0 Å (6e, 6o), spin parities tapered | 10 | 2 | 0.64 | scored |
 | `molecular-evolution` | BeH₂ with both bonds stretched to 2.0 Å (4e, 5o) | 10 | 2 | 0.48 | scored |
+| `molecular-evolution` | NMR spins of anti-3,5-difluoroheptane (10 spins) at 1 T | 10 | 0 | 7.3 | scored |
 | `lattice-evolution` | Fermi–Hubbard 2×2 (a 4-site ring) | 8 | 4 | 0.26 | scored |
 | `lattice-evolution` | Fermi–Hubbard 1×4 chain, controlled | 8 + 1 | 3 | 0.28 | scored |
 | `lattice-evolution` | Heisenberg chain with a disordered Z field | 10 | 0 | 0.11 | scored |
