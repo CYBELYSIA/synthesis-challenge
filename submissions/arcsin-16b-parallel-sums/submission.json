@@ -1,0 +1,37 @@
+{
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "54ecf70a4074ec47f11f323280a5de969063e546a9424e12db9def2d9a5fea16",
+  "size": 547493
+ },
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "builds_on": [
+  "baseline-arith-arcsin-16b-ahammad-shift-searched-1",
+  "baseline-arith-arcsin-16b-combined",
+  "arcsin-16b-signed-rows"
+ ],
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "method": {
+  "name": "Piecewise polynomial evaluation with parallel carry propagation",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "provenance": {
+  "agent_harness": "OpenAI CLI",
+  "agent_model": "GPT-6",
+  "source_repository": "unpublished",
+  "source_revision": "unpublished"
+ },
+ "schema_version": "0.1.0",
+ "submission_id": "arcsin-16b-parallel-sums",
+ "task_ids": [
+  "arithmetic.arcsin-16b@0.18.0"
+ ],
+ "track_id": "arithmetic",
+ "training_regime": "instance_specific"
+}
