@@ -667,12 +667,60 @@ def bosonic_phi4(sites=2, nq=4, m=1.0, lam=1.0, drop=1e-12):
     return [(s, c) for s, c in rounded if c != 0.0]
 
 
+
+# --- liquid-state NMR: ten spins of anti-3,5-difluoroheptane (fieldnotes/2026-12-27-nmr-spins-pilot.md) ---
+
+NMR_GAMMA_H = 42.577478518e6  # gamma_p / 2 pi in Hz/T (CODATA 2018)
+NMR_UNIT = 1000.0  # H in units of 2 pi x 1 kHz, so that t is in milliseconds
+NMR_DECIMALS = 9
+# SPINACH atom number -> (isotope, shift in ppm), Table S1 of the Supplemental Material of Burov and Javerzac,
+# arXiv:2612.24107 (CC BY 4.0), which follows the SPINACH example examples/extremes/difluoroheptane.m (MIT licence).
+# The ten spins of the paper's Sec. III.2, on qubits 0 to 9 in increasing atom number; atoms 10 and 18 are fluorine.
+NMR_SPINS = {8: ("1H", 1.7970), 9: ("1H", 1.7970), 10: ("19F", -184.1865), 11: ("1H", 4.6834), 12: ("1H", 1.6370),
+             13: ("1H", 1.6942), 17: ("1H", 4.6834), 18: ("19F", -184.1865), 19: ("1H", 1.6370), 20: ("1H", 1.6942)}
+# Every coupling of Table S1 between two of the ten spins, in Hz.
+NMR_COUPLINGS = {(10, 18): 1.2295,
+                 (10, 11): 49.6307, (17, 18): 49.6307,
+                 (8, 10): 14.0478, (9, 18): 14.0478, (8, 18): 38.0147, (9, 10): 38.0147,
+                 (10, 12): 27.7945, (18, 19): 27.7945, (10, 13): 18.4317, (18, 20): 18.4317,
+                 (8, 11): 10.0564, (9, 17): 10.0564, (8, 17): 2.1802, (9, 11): 2.1802,
+                 (11, 12): 4.5308, (17, 19): 4.5308, (11, 13): 7.5739, (17, 20): 7.5739,
+                 (8, 9): -15.1172, (12, 13): -14.4404, (19, 20): -14.4404}
+
+
+def nmr_difluoroheptane(b0):
+    """The ten-spin NMR Hamiltonian of anti-3,5-difluoroheptane at the field b0 (in T), as spikes/nmr_spins.py builds it.
+
+    H = 2 pi sum_i nu_i I_i^z + 2 pi sum_homo J_ij I_i . I_j + 2 pi sum_hetero J_ij I_i^z I_j^z (Eq. 1 of
+    arXiv:2612.24107), with I = sigma / 2, in units of 2 pi x 1 kHz. Each isotope is in its own rotating frame: fluorine
+    on resonance (both fluorine offsets are 0), protons about their mean shift. The proton offsets first, in atom order,
+    then the couplings in the order of NMR_COUPLINGS, as XX, YY, ZZ for a homonuclear pair and ZZ for F-H.
+    """
+    atoms = sorted(NMR_SPINS)
+    mean_h = float(np.mean([d for iso, d in NMR_SPINS.values() if iso == "1H"]))
+    nu_h = NMR_GAMMA_H * b0 * 1e-6
+    offsets = {a: 0.0 if iso == "19F" else (d - mean_h) * nu_h for a, (iso, d) in NMR_SPINS.items()}
+
+    def string(*letters):
+        s = ["I"] * len(atoms)
+        for a, p in letters:
+            s[atoms.index(a)] = p
+        return "".join(s)
+
+    terms = [(string((a, "Z")), round(nu / NMR_UNIT / 2, NMR_DECIMALS)) for a, nu in offsets.items() if nu]
+    for (a, c), j in NMR_COUPLINGS.items():
+        for p in ("XYZ" if NMR_SPINS[a][0] == NMR_SPINS[c][0] else "Z"):
+            terms.append((string((a, p), (c, p)), round(j / NMR_UNIT / 4, NMR_DECIMALS)))
+    return terms
+
+
 BUILDERS = {
     "h2_sto3g_jw": lambda: h2_sto3g_jw(),
     "hubbard_2x2_jw": lambda: fermi_hubbard_jw(4, [(0, 1), (1, 2), (2, 3), (3, 0)], t_hop=1.0, U=2.0),
     "hubbard_1x4_jw": lambda: fermi_hubbard_jw(4, [(0, 1), (1, 2), (2, 3)], t_hop=1.0, U=2.0),
     "heisenberg_10q_obc_disordered": lambda: heisenberg_1d(10, J=1.0),
     "phi4_2x4": lambda: bosonic_phi4(2, 4, m=1.0, lam=1.0),
+    "nmr_difluoroheptane_10spin_1t": lambda: nmr_difluoroheptane(1.0),
 }
 
 # Physical sector of each model's ground state: (electrons, 2*Sz) on the
@@ -688,6 +736,7 @@ GROUND_SECTOR = {
     "hubbard_1x4_jw": (4, 0),  # half filling
     "heisenberg_10q_obc_disordered": None,
     "phi4_2x4": None,
+    "nmr_difluoroheptane_10spin_1t": None,
 }
 
 # Models with the last orbital's two qubits tapered away: the conserved parities (0 or 1) of the spin-up and the
