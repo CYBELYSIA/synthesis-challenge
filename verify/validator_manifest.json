@@ -59,7 +59,7 @@
     "verify/check_upstream_drift.py": "5b092af45054e8aafb6f6184e0d48a5ceae5569d8b75bf2d0a733aaa1f78a7b6",
     "verify/check_validator_integrity.py": "fb19cd46d919c78ab695454d719c6a69abbe100d6c80557ef33ccfb402c9e38d",
     "verify/envelope_schema.py": "9e44cd6ad988f502a1a2c831f0cd9767f9e4c7938e0599ce05855fd058dea370",
-    "verify/frontier.py": "2e75e8f006115164b8f8e4d195ad5bf00c167ad073e43365ff0dafa2118bd6eb",
+    "verify/frontier.py": "cbf4b56e95ddc050d03daec2df1ed9d7d11db5b137b0b8f17a0fd1deff9ae60f",
     "verify/frontmatter.py": "552ce9c8874181ddb9c1b36e5bcff37f79fee8c80d158c9d37d2d3793d6bdd51",
     "verify/hamiltonian.py": "7d3ec532cd97822ceb8968002edb61a74b84c23c39a6cbbe51548384a8654525",
     "verify/layout.py": "17032c033f219a19f053444c2743cea63462c952f218828beab2b80631d1753f",
