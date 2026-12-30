@@ -1307,6 +1307,13 @@ def test_the_declared_regime_and_a_recipe_change_no_ranked_figure(tmp_path, smok
         expected_split = {"general": 0, "instance_specific": 0, "unspecified": 1}
         expected_split[regime] = 1
         assert stats.pop("regime_split") == expected_split
+        assert stats.pop("frontier_recipe_coverage") == {
+            "recipe": 1 if recipe else 0,
+            "declared-source": 1 if recipe else 2,
+            "unpublished": 0,
+            "total": 2,
+            "missing": [],
+        }
         tb = board["tasks"][SMOKE]
         return (rows, stats,
                 [tb[k] for k in ("frontier", "cells", "significance_frontier")],
