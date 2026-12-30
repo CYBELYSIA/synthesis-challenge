@@ -75,6 +75,15 @@ class BosonicChain:
     qubits_per_site: int
 
 
+@dataclasses.dataclass(frozen=True)
+class SpinNetwork:
+    """The nuclear spins of a molecule on a circle, and a line for each coupling the task's terms hold."""
+
+    name: str  # as in "the ten spins of ..."
+    elements: tuple  # the element of the nucleus on qubit 0, 1, ...
+    flipped: tuple = ()  # the qubits the page's example starts in |1>, filled in the drawing
+
+
 PICTURES = {
     "h2_sto3g_jw": Molecule(name="the hydrogen molecule", active=("lower", "upper"), electrons=2,
                             geometry=(("H", (0.0, 0.0, 0.0)), ("H", (0.0, 0.0, 0.7414)))),
@@ -90,6 +99,8 @@ PICTURES = {
     "hubbard_2x2_jw": Lattice(name="a ring", sites=((0, 0), (1, 0), (1, 1), (0, 1))),
     "hubbard_1x4_jw": Lattice(name="a row", sites=((0, 0), (1, 0), (2, 0), (3, 0))),
     "phi4_2x4": BosonicChain(sites=2, qubits_per_site=4),
+    "nmr_difluoroheptane_10spin_1t": SpinNetwork(name="anti-3,5-difluoroheptane",
+                                                 elements=("H", "H", "F", "H", "H", "H", "H", "F", "H", "H"), flipped=(4,)),
 }
 
 
@@ -881,6 +892,57 @@ def _bosonic_panels(task, chain, small=False):
     return drawing, caption
 
 
+def spin_couplings(task):
+    """{(a, b): (J, strong)} of each coupled pair, J in the units of H, from the task's ZZ terms (I.I has J / 4 on ZZ).
+
+    A pair is strongly coupled where it has a flip-flop (XX) and J is at least half the difference of the two offsets,
+    the ratio the source uses."""
+    z = {p.index("Z"): c for p, c in task["terms"] if p.count("I") == len(p) - 1 and "Z" in p}
+    flips = {tuple(k for k, ch in enumerate(p) if ch != "I") for p, _ in task["terms"] if p.count("X") == 2}
+    out = {}
+    for p, c in task["terms"]:
+        if p.count("Z") == 2 and p.count("I") == len(p) - 2:
+            a, b = (k for k, ch in enumerate(p) if ch == "Z")
+            j, offset = 4 * c, 2 * abs(z.get(a, 0.0) - z.get(b, 0.0))
+            out[a, b] = (j, (a, b) in flips and abs(j) >= 0.5 * offset)
+    return out
+
+
+def _spin_network_panels(task, net, small=False):
+    n, couplings = task["system_qubits"], spin_couplings(task)
+    width, height = THUMB if small else (W, 300)
+    radius = height / 2 - (6 if small else 40)
+    cx, cy = width / 2, height / 2
+    at = [(cx + radius * math.sin(2 * math.pi * i / n), cy - radius * math.cos(2 * math.pi * i / n)) for i in range(n)]
+    style = lambda a, b, strong: ("c0" if strong else "c1" if net.elements[a] == net.elements[b] == "H"  # noqa: E731
+                                  else "c3" if net.elements[a] == net.elements[b] else "c2")
+    body = [_line(*at[a], *at[b], f'"link {style(a, b, strong)}"') for (a, b), (_, strong) in couplings.items()]
+    for i, (x, y) in enumerate(at):
+        if small:
+            body.append(f"<circle class=dot cx={_n(x)} cy={_n(y)} r=3 />")
+        else:
+            body.append(_qubit(x, y, i, on=i in net.flipped))
+            ox, oy = (x - cx) / radius, (y - cy) / radius
+            body.append(_text(x + 24 * ox, y + 24 * oy + 4, "F" if net.elements[i] == "F" else "H", "el"))
+    fluorines = [i for i, e in enumerate(net.elements) if e == "F"]
+    strong = [f"{a} and {b}" for (a, b), (_, s) in couplings.items() if s]
+    alt = (f"The {n} nuclear spins of {net.name} on a circle, with a line for each of their {len(couplings)} couplings."
+           if small else
+           f"The {n} nuclear spins of {net.name} on a circle, qubit 0 at the top and the rest clockwise: qubits "
+           + " and ".join(map(str, fluorines)) + f" are fluorine and the others hydrogen. A line joins each of the "
+           f"{len(couplings)} coupled pairs; the strongly coupled pairs are qubits " + ", ".join(strong) + ".")
+    drawing = _svg("thumb" if small else "graph", width, height, alt, "".join(body))
+    if small:
+        return drawing, ""
+    caption = ("<p>Each circle is a nuclear spin, numbered by its qubit, with its element beside it. A line is a coupling "
+               "J<sub>ij</sub>. A solid accent line joins a strongly coupled pair of protons, whose J is at least half the "
+               "difference of their offsets (qubits " + ", ".join(strong) + "); a solid dark line another coupling of two "
+               "protons, kept in full as <b>I</b>&middot;<b>I</b>; a dashed accent line a fluorine and a proton, coupled "
+               "through I<sup>z</sup>I<sup>z</sup> alone; and a dashed dark line the two fluorines.</p>"
+               + (f"<p>{START_NOTE}</p>" if net.flipped else ""))
+    return drawing, caption
+
+
 # ---- The block-encoding track ----
 
 # The block-encoding models drawn, by the start of the model's name, and why the others are not.
@@ -961,6 +1023,8 @@ def _panels(task, small=False):
         return _lattice_panels(task, drawer, small)
     if isinstance(drawer, BosonicChain):
         return _bosonic_panels(task, drawer, small)
+    if isinstance(drawer, SpinNetwork):
+        return _spin_network_panels(task, drawer, small)
     return _graph_panels(task, drawer, small)
 
 

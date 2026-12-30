@@ -371,6 +371,18 @@
   "basis": "two-rate Trotter with diagonalised parallel layers and optional rotation pairing/ancillas",
   "class": "tuned_combination"
  },
+ "baseline-nmr-difluoroheptane-1t-10q-layered-one-rate": {
+  "basis": "second-order Suzuki with commuting groups by size, diagonalised in parallel layers, and optional rotation pairing",
+  "class": "tuned_combination"
+ },
+ "baseline-nmr-difluoroheptane-1t-10q-layered-pairs-one-rate": {
+  "basis": "second-order Suzuki with commuting groups by size, diagonalised in parallel layers, and optional rotation pairing",
+  "class": "tuned_combination"
+ },
+ "baseline-nmr-difluoroheptane-1t-10q-term-ordered": {
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
+ },
  "baseline-phi4-2x4-8q-commuting-groups": {
   "basis": "greedy commuting-group partitioning with balanced CNOT trees and tuned per-rotation precision",
   "class": "tuned_combination"

@@ -68,10 +68,17 @@ _HARIPRAKASH = ("The field digitization follows <a href='{rel}references.html#ha
                 "(Eqs. 121 to 128) with the symmetric Fourier transform of <a href='{rel}references.html#klco2019digitization'>Klco and Savage</a>, "
                 "open boundaries, m = 1 and &lambda; = 1. The time t = {t} is nine times the spectral rule's time so second-order "
                 "formulas take 12 steps rather than one.")
+_BUROV = ("The shifts and couplings are those of Table S1 of <a href='{rel}references.html#burov2026onestep'>Burov and "
+          "Javerzac</a>, and the ten spins those of their Sec. III.2. They simulate the 16 spins of the molecule at 11.75 T, "
+          "and their reduced ten-spin model drops the flip-flops of the weak proton couplings. Here every coupling among the ten "
+          "spins is kept in full, the field is 1 T, one of the fields of their low-field runs, and t = {t} by the spectral rule, "
+          "or {t} / 2&pi; ms, far shorter than their acquisition time. Their circuits ran on present-day superconducting qubits, without "
+          "error correction, so no figure of theirs compares with these.")
 SOURCE_NOTE = {"heisenberg_10q_obc_disordered": _CHILDS, "heisenberg_chain": _CHILDS, "heisenberg_ring": _CHILDS_RING,
                "tfim_grid": _BEVERLAND, "hubbard_grid": _CAMPBELL, "schwinger_truncated": _FARRELL,
                "schwinger_truncated_t14": _FARRELL_T14, "hubbard_honeycomb": _BAY_SMIDT, "heisenberg_grid": _DECKER,
-               "heisenberg_grid_10x10": _DECKER, "ising_mixed_chain": _SUN, "phi4_2x4": _HARIPRAKASH}
+               "heisenberg_grid_10x10": _DECKER, "ising_mixed_chain": _SUN, "phi4_2x4": _HARIPRAKASH,
+               "nmr_difluoroheptane_10spin_1t": _BUROV}
 
 
 def follows_spectral_rule(task):
@@ -387,6 +394,15 @@ def _phi4_example(task):
             f"probability {found[start]:.4f}. The next most likely state is |{other}&#10217;, with {found[other]:.4f}.")
 
 
+def _nmr_example(task):
+    start = "0000100000"  # the proton on qubit 4 flipped, strongly coupled to the one on qubit 5
+    found = basis_probabilities(task, start)
+    other = max((x for x in found if x != start), key=lambda x: (found[x], int(x, 2)))
+    return (f"All spins start up but the proton on qubit 4, |{start}&#10217;, which is strongly coupled to the one on qubit "
+            f"5. After the evolution the state is still there with probability {found[start]:.4f}. The next most likely "
+            f"state is |{other}&#10217;, with {found[other]:.4f}.")
+
+
 def _control_on(task):
     return "The control is on. " if task["controlled"] else ""
 
@@ -641,6 +657,31 @@ PROBLEMS = {
                    "rotations across the two sites and arithmetic phase synthesis with up to four ancillas leave wide room.",
         kinds=(lambda p: "X" in p or "Y" in p, "for the kinetic energy", "for the potential and link"),
         example=_phi4_example),
+    "nmr_difluoroheptane_10spin_1t": Problem(
+        lead="Simulate the ten nuclear spins of a fluorinated molecule, anti-3,5-difluoroheptane, as an NMR spectrometer "
+             "at 1 tesla sees them.",
+        formula=("H = 2&pi; [&Sigma;<sub>i</sub> &nu;<sub>i</sub> I<sup>z</sup><sub>i</sub> + &Sigma;<sub>H&ndash;H, "
+                 "F&ndash;F</sub> J<sub>ij</sub> <b>I</b><sub>i</sub>&middot;<b>I</b><sub>j</sub> + &Sigma;<sub>F&ndash;H</sub> "
+                 "J<sub>ij</sub> I<sup>z</sup><sub>i</sub> I<sup>z</sup><sub>j</sub>]"),
+        symbols=("I = &sigma;/2 for each spin. &nu;<sub>i</sub> is the offset of spin i in its isotope's rotating frame: 0 for "
+                 "the two fluorines, and from &minus;35 to +95 Hz for the protons at 1 T. J<sub>ij</sub> is the coupling, from "
+                 "1.2 to 50 Hz. The coefficients are frequencies in kHz, H / h, so the task's t is 2&pi; &times; 1 kHz times the physical "
+                 "time: t = 7.3 is 1.16 ms."),
+        pauli_rule=("With I = &sigma;/2, an offset &nu; I<sup>z</sup> is the term (&nu;/2) Z and a coupling J <b>I</b>&middot;"
+                    "<b>I</b> the three terms (J/4)(XX + YY + ZZ), with &nu; and J in kHz."),
+        qubits=("Qubits 0 to 9 are the spins of atoms 8, 9, 10, 11, 12, 13, 17, 18, 19 and 20 as SPINACH numbers them. "
+                "Qubits 2 and 7 are the two fluorines and the others protons. |0&#10217; is a spin up along the field and "
+                "|1&#10217; down."),
+        why=("An NMR spectrum of strongly coupled spins is costly to compute classically, since the state space doubles with "
+             "every spin, and simulating it is one of the proposed uses of a quantum computer. Burov and Javerzac computed "
+             "this molecule's spectrum on superconducting qubits."),
+        difficulty=("At 1 T the proton offsets are no larger than the couplings, so no term dominates, and the two outer "
+                    "CH<sub>2</sub> pairs are strongly coupled. The best circuits known take three second-order steps. The "
+                    "molecule's symmetry gives many terms of equal size, so grouping commuting terms and pairing equal "
+                    "rotations separate the methods. No ancillas are allowed. Evolving each strongly coupled pair exactly "
+                    "costs more at this field, because the error lies in the couplings between the pairs and the other spins."),
+        kinds=(lambda p: sum(ch != "I" for ch in p) == 2, "coupling two spins", "for the offsets"),
+        example=_nmr_example),
 }
 
 BOUND_DIFFICULTY = (" Here the bound counts, not the true error, so a good entry is one whose error can be proven small. The "

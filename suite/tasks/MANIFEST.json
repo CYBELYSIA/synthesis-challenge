@@ -493,6 +493,21 @@
    "identity_circuit_error": 1.994591484,
    "expm_vs_eigh_below": 1e-12
   },
+  "molecular-evolution.nmr-difluoroheptane-1t-10q-uncontrolled-t7.3-eps1e-3": {
+   "sha256": "f6ad38cd51b35fe022667ec7bda48db27f821c733741aa163709e1eaac2ab2ac",
+   "track": "molecular-evolution",
+   "role": "scored",
+   "target_qubits": 10,
+   "max_ancillas": 0,
+   "max_gates": 400000,
+   "max_dense_ops": 4500,
+   "num_terms": 54,
+   "t": 7.3,
+   "epsilon": 0.001,
+   "ground_state_energy": -0.2378308,
+   "identity_circuit_error": 1.4135176968,
+   "expm_vs_eigh_below": 1e-12
+  },
   "arithmetic.rsqrt-10b": {
    "sha256": "2ae96fce7dd82a22b01f37819c74ecc0487fc6f6484e1349ae350a7b7956be31",
    "track": "arithmetic",

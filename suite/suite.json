@@ -1282,6 +1282,22 @@
    "revised": "0.17.0"
   },
   {
+   "id": "molecular-evolution.nmr-difluoroheptane-1t-10q-uncontrolled-t7.3-eps1e-3",
+   "track": "molecular-evolution",
+   "role": "scored",
+   "model": "nmr_difluoroheptane_10spin_1t",
+   "system_qubits": 10,
+   "controlled": false,
+   "max_ancillas": 0,
+   "max_gates": 400000,
+   "max_dense_ops": 4500,
+   "caps_status": "dense-op cap measured on this task's own terms by calibrate-caps run 52654097058 (six runs on the pinned ubuntu-24.04 runner, image 20261129.29.1, three on Intel Xeon and three on AMD EPYC), under the rule of issue #355 in CONTRIBUTING.md. With the 400000-gate cap and 0 ancillas, 6,126 dense ops fit 60 s in the slowest run, and the draft cap of 4,500 took 47.3 s there. The cap is kept at 4,500, the 0-ancilla cap of stretched BeH2 at the same width, which the slowest of 12 earlier runs set at 4,508. The largest baseline uses 369",
+   "t": 7.3,
+   "scenario": "One block of the free evolution behind the liquid-state NMR spectrum of anti-3,5-difluoroheptane at a low field of 1.0 T, where the proton offsets (at most 130 Hz apart) are comparable with the couplings (up to 50 Hz), so the spectrum is strongly coupled: the two outer CH2 pairs have J / delta-nu of 5.9. With t = pi / (lambda_max - lambda_min), t = 7.3, a physical time of 7.3 / (2 pi) = 1.16 ms, and the best circuits known when the task was added take three steps of a second-order formula.",
+   "description": "Ten nuclear spins of anti-3,5-difluoroheptane at B0 = 1.0 T: the two 19F and the eight 1H coupled to them, the ten-spin model of Sec. III.2 of Burov and Javerzac (arXiv:2612.24107), with the shifts and all 22 couplings among them of its Table S1 (CC BY 4.0), which follows the SPINACH example difluoroheptane.m (MIT licence). H = 2 pi [sum_i nu_i I_i^z + sum_homo J_ij I_i . I_j + sum_F-H J_ij I_i^z I_j^z] (the paper's Eq. 1), homonuclear couplings in full. Each isotope in its own rotating frame: fluorine on resonance, protons about their mean shift, gamma_p / 2 pi = 42.577478518 MHz/T (CODATA 2018). I = sigma / 2, and the coefficients are H / h in kHz (nu_i / 2 on Z, J_ij / 4 on XX, YY, ZZ), rounded to 9 decimals, so the task's t is 2 pi x 1 kHz times the physical time. SPINACH atoms 8, 9, 10, 11, 12, 13, 17, 18, 19, 20 on qubits 0 to 9 (10 and 18 are the fluorines). Uncontrolled e^{-iHt}.",
+   "suite_version": "0.18.0"
+  },
+  {
    "id": "arithmetic.rsqrt-10b",
    "track": "arithmetic",
    "role": "scored",
@@ -1375,7 +1391,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "000cead996343c9fa95ce1157e629519b15823d44dc3218ec006ebbd670e6722",
+ "tasks_manifest_sha256": "6ca069c0638547b3e835151d907c23d10f65ee1f15018151466a9e3bf3288ec6",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1437,6 +1453,9 @@
   "baseline-n2-stretched-10q-layered-1-ancilla",
   "baseline-n2-stretched-10q-layered-pairs",
   "baseline-n2-stretched-10q-layered-pairs-1-ancilla",
+  "baseline-nmr-difluoroheptane-1t-10q-layered-one-rate",
+  "baseline-nmr-difluoroheptane-1t-10q-layered-pairs-one-rate",
+  "baseline-nmr-difluoroheptane-1t-10q-term-ordered",
   "baseline-phi4-2x4-8q-commuting-groups",
   "baseline-phi4-2x4-8q-split-operator",
   "baseline-schwinger-truncated-100q-bm4-certified",

@@ -40,7 +40,7 @@ The commands need [uv](https://docs.astral.sh/uv/) and, once per clone, `uv sync
 
 Two tracks group the tasks. Tracks are never ranked or summed; each task, and each family, has its own frontier. [`TRACKS.md`](TRACKS.md) says what each one tests.
 
-The single tasks. Those at 36 and 100 qubits are [checked by a bound](#tasks-at-application-size): the Heisenberg and Hubbard chains were added in 0.2.0, the Heisenberg ring and the Ising lattice in 0.4.0, the 10 × 5 Hubbard lattice and the Schwinger model in 0.5.0, the honeycomb Hubbard lattice in 0.6.0, the 6 × 6 Heisenberg lattice in 0.7.0, and the mixed-field Ising chain in 0.14.0. Stretched N₂ was added in 0.3.0 and stretched BeH₂ in 0.7.0:
+The single tasks. Those at 36 and 100 qubits are [checked by a bound](#tasks-at-application-size): the Heisenberg and Hubbard chains were added in 0.2.0, the Heisenberg ring and the Ising lattice in 0.4.0, the 10 × 5 Hubbard lattice and the Schwinger model in 0.5.0, the honeycomb Hubbard lattice in 0.6.0, the 6 × 6 Heisenberg lattice in 0.7.0, and the mixed-field Ising chain in 0.14.0. Stretched N₂ was added in 0.3.0, stretched BeH₂ in 0.7.0 and the NMR spins of difluoroheptane in 0.18.0:
 
 | Track | Task | Target qubits | Ancilla cap | t | Role |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -49,6 +49,7 @@ The single tasks. Those at 36 and 100 qubits are [checked by a bound](#tasks-at-
 | `molecular-evolution` | LiH (2e, 4o), controlled | 8 + 1 | 3 | 0.63 | scored |
 | `molecular-evolution` | N₂ stretched to 2.0 Å (6e, 6o), spin parities tapered | 10 | 2 | 0.64 | scored |
 | `molecular-evolution` | BeH₂ with both bonds stretched to 2.0 Å (4e, 5o) | 10 | 2 | 0.48 | scored |
+| `molecular-evolution` | NMR spins of anti-3,5-difluoroheptane (10 spins) at 1 T | 10 | 0 | 7.3 | scored |
 | `lattice-evolution` | Fermi–Hubbard 2×2 (a 4-site ring) | 8 | 4 | 0.26 | scored |
 | `lattice-evolution` | Fermi–Hubbard 1×4 chain, controlled | 8 + 1 | 3 | 0.28 | scored |
 | `lattice-evolution` | Heisenberg chain with a disordered Z field | 10 | 0 | 0.11 | scored |
@@ -181,6 +182,7 @@ The baselines under `submissions/baseline-*` are examples of both files, tuned a
 - **The v0.1 single tasks:** second-order Trotter with gridsynth rotations.
 - **Stretched N₂,** `submissions/baseline-n2-stretched-10q-layered*`: a two-rate second-order Trotter formula with diagonalised groups in parallel layers. The ones named `-pairs` pair equal rotations by parity, and the ones named `-1-ancilla` copy parities to an ancilla.
 - **Stretched BeH₂,** `submissions/baseline-beh2-stretched-10q-layered*`: the same formula and layouts, with up to two ancillas. The constants of the two-rate rule were chosen on molecules that included this one, so these baselines declare `instance_specific`.
+- **NMR spins of difluoroheptane,** `submissions/baseline-nmr-difluoroheptane-1t-10q-*`: a plain second-order Suzuki formula with the groups by size, diagonalised in parallel layers (`-layered-one-rate`) or with equal rotations paired by parity (`-layered-pairs-one-rate`), next to the second-order Trotter baselines of the v0.1 tasks. No ancillas are allowed.
 - **The tasks checked by a bound,** `submissions/baseline-*-certified`: fourth-order product formulas, Suzuki's and, on the two chains, the mixed-field Ising chain, the Schwinger model, the honeycomb lattice and the 6 × 6 Heisenberg lattice, Blanes and Moan's, with gridsynth words, certified by the commutator bound. On the 10 × 5 Hubbard lattice Blanes and Moan's formula takes more work than the cap allows, at expansion order 4, in the orders of the groups that the baseline tuner tries; [`fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md`](fieldnotes/2026-12-25-honeycomb-hubbard-100q-pilot.md) measured another order that fits.
 - **The families:** `submissions/baseline-*-chain-suzuki4-*` are fourth-order Suzuki formulas with one circuit per member. The ones named `-parallel`, `-1-ancilla` and `-2-ancillas` run rotations in parallel, and share them through ancillas. The ones named `-bond-blocks` put the exchange and the field of each Heisenberg bond into one parity-controlled gate, whose words are searched for rather than built from rotations. Those named `-bm4-` or `-o4-` instead of `-suzuki4-` use an optimised fourth-order formula, of Blanes and Moan or of Ostmeyer, which has a smaller error for the same number of rotations. The Hubbard chain at three couplings has baselines of the same kinds, `submissions/baseline-hubbard-chain-couplings-*`.
 

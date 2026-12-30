@@ -438,6 +438,11 @@ def main(argv=None):
         if args.only not in tid or (args.heavy == "skip" and tid in heavy) or (args.heavy == "only" and tid not in heavy):
             continue
         task, _ = verify.load_task(tid)
+        if task.get("track") == verify.ARITHMETIC_TRACK:
+            # An arithmetic task is checked exhaustively over its inputs (verify/arithmetic.py), with no unitary to
+            # build and no time to evolve: none of the rates below applies, so it is left out rather than crash.
+            print(f"{tid}: arithmetic task, checked exhaustively; not calibrated here", flush=True)
+            continue
         if task.get("track") == verify.BLOCK_ENCODING_TRACK:
             budget = args.heavy_budget if tid in heavy else args.block_budget
             row = {**be_row(task, budget), "budget_seconds": budget}
