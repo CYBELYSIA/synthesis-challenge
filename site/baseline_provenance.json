@@ -339,6 +339,18 @@
   "class": "published_single_paper",
   "paper": "suzuki1991general"
  },
+ "baseline-hubbard-kagome-open-96q-bm4-certified": {
+  "class": "published_single_paper",
+  "paper": "doi:10.1016/S0377-0427(01)00492-7"
+ },
+ "baseline-hubbard-kagome-open-96q-o4-certified": {
+  "class": "published_single_paper",
+  "paper": "arXiv:2211.02691"
+ },
+ "baseline-hubbard-kagome-open-96q-suzuki4-certified": {
+  "class": "published_single_paper",
+  "paper": "suzuki1991general"
+ },
  "baseline-ising-mixed-chain-100q-bm4-certified": {
   "class": "published_single_paper",
   "paper": "doi:10.1016/S0377-0427(01)00492-7"

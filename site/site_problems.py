@@ -298,6 +298,13 @@ _HUBBARD_KAGOME_SYMBOLS = (_HUBBARD_OPERATORS + " &#10216;i,j&#10217; runs over 
                            "(a, b, 1) to (a + 1, b, 0), (a, b, 2) to (a, b + 1, 0) and (a, b, 1) to (a + 1, b &minus; 1, 2) "
                            "wherever that cell exists. The source's lattice is periodic, with those bonds wrapping around; "
                            "here they stop at the edges.")
+_HUBBARD_KAGOME_FORMULA = (f"H = &minus; &Sigma;<sub>&#10216;i,j&#10217;</sub> &Sigma;<sub>s = {UP}, {DOWN}</sub> (c{_DAGGER}<sub>i,s</sub> "
+                           f"c<sub>j,s</sub> + c{_DAGGER}<sub>j,s</sub> c<sub>i,s</sub>) + 4 &Sigma;<sub>i</sub> "
+                           f"(n<sub>i,{UP}</sub> &minus; &frac12;) (n<sub>i,{DOWN}</sub> &minus; &frac12;)")
+_HUBBARD_KAGOME_RULE = ("A hop between qubits a &lt; b is "
+                        "&minus;&frac12; (X<sub>a</sub> Z&hellip;Z X<sub>b</sub> + Y<sub>a</sub> Z&hellip;Z Y<sub>b</sub>), with a Z "
+                        "on every qubit between them, and the repulsion on a site with qubits a and b is Z<sub>a</sub> "
+                        "Z<sub>b</sub>: the &frac12; in each factor leaves no single Z and no identity.")
 _HUBBARD_KAGOME_QUBITS = ("Site 12a + 3b + k is site k of cell (a, b). Qubit 2i is \u201ca spin-up electron on site i\u201d and "
                           "qubit 2i + 1 \u201ca spin-down electron on site i\u201d. |1&#10217; means it is there.")
 _HUBBARD_GRID_RULE = ("A hop between qubits a &lt; b is "
@@ -640,7 +647,7 @@ PROBLEMS = {
     "hubbard_kagome_open": Problem(
         lead="Simulate electrons that hop on a kagome lattice of 48 sites with open edges and repel each other when two share "
              "a site.",
-        formula=_hubbard_formula("&#10216;i,j&#10217;", U=4), symbols=_HUBBARD_KAGOME_SYMBOLS, pauli_rule=_HUBBARD_GRID_RULE,
+        formula=_HUBBARD_KAGOME_FORMULA, symbols=_HUBBARD_KAGOME_SYMBOLS, pauli_rule=_HUBBARD_KAGOME_RULE,
         qubits=_HUBBARD_KAGOME_QUBITS,
         why=_HUBBARD_WHY + " The kagome lattice, of triangles that share corners, frustrates the electrons' spins, and "
                            "this 48-site instance is a published benchmark for early fault-tolerant machines.",

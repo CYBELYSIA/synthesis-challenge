@@ -138,7 +138,7 @@ NUMBERED = 12  # spins of a row that are drawn as numbered qubits; a longer row 
 ROW_LENGTH = 10  # sites a row of dots holds before it turns back
 GROUP_CLASS = ("c0", "c1", "c2", "c3", "c4", "c5")  # the style of a bond in each group, set in site_assets.py
 # The six types of disjoint bonds of a kagome lattice, as in suite/generate/build_suite.py (hubbard_kagome): (k of one
-# end, (da, db) to the cell of the other end, k of the other end). The up triangle of a cell, then the down triangles.
+# end, (da, db) to the cell of the other end, k of the other end). The triangle in a cell, then those between cells.
 KAGOME_BONDS = ((0, (0, 0), 1), (1, (0, 0), 2), (0, (0, 0), 2), (1, (1, 0), 0), (2, (0, 1), 0), (1, (1, -1), 2))
 SHOWN = 10  # qubits of the Schwinger line that are drawn; the rest follow the same pattern
 
@@ -324,9 +324,8 @@ def group_names(graph):
     if graph.layout == "brick":
         return ("across, r + c even", "across, r + c odd", "down")
     if graph.layout == "kagome":
-        return ("up triangles, sites 0\u20131", "up triangles, sites 1\u20132", "up triangles, sites 0\u20132",
-                "down triangles, 1 to 0 of the next row", "down triangles, 2 to 0 of the next column",
-                "down triangles, 1 to 2 of the next row")
+        return ("in a cell, sites 0\u20131", "in a cell, sites 1\u20132", "in a cell, sites 0\u20132",
+                "site 1 to 0 of the next row", "site 2 to 0 of the next cell", "site 1 to 2 of the next row")
     what, where = ("hops", "qubit") if graph.staggered else ("hops" if graph.fermions else "bonds", "site")
     return (f"{what} from an even {where}", f"{what} from an odd {where}")
 
