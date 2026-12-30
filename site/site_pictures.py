@@ -81,6 +81,7 @@ class SpinNetwork:
 
     name: str  # as in "the ten spins of ..."
     elements: tuple  # the element of the nucleus on qubit 0, 1, ...
+    flipped: tuple = ()  # the qubits the page's example starts in |1>, filled in the drawing
 
 
 PICTURES = {
@@ -99,7 +100,7 @@ PICTURES = {
     "hubbard_1x4_jw": Lattice(name="a row", sites=((0, 0), (1, 0), (2, 0), (3, 0))),
     "phi4_2x4": BosonicChain(sites=2, qubits_per_site=4),
     "nmr_difluoroheptane_10spin_1t": SpinNetwork(name="anti-3,5-difluoroheptane",
-                                                 elements=("H", "H", "F", "H", "H", "H", "H", "F", "H", "H")),
+                                                 elements=("H", "H", "F", "H", "H", "H", "H", "F", "H", "H"), flipped=(4,)),
 }
 
 
@@ -920,13 +921,13 @@ def _spin_network_panels(task, net, small=False):
         if small:
             body.append(f"<circle class=dot cx={_n(x)} cy={_n(y)} r=3 />")
         else:
-            body.append(_qubit(x, y, i))
+            body.append(_qubit(x, y, i, on=i in net.flipped))
             ox, oy = (x - cx) / radius, (y - cy) / radius
             body.append(_text(x + 24 * ox, y + 24 * oy + 4, "F" if net.elements[i] == "F" else "H", "el"))
     fluorines = [i for i, e in enumerate(net.elements) if e == "F"]
     strong = [f"{a} and {b}" for (a, b), (_, s) in couplings.items() if s]
-    alt = (f"The {n} nuclear spins of {net.name} on a circle, one per qubit, with a line for each of their "
-           f"{len(couplings)} couplings." if small else
+    alt = (f"The {n} nuclear spins of {net.name} on a circle, with a line for each of their {len(couplings)} couplings."
+           if small else
            f"The {n} nuclear spins of {net.name} on a circle, qubit 0 at the top and the rest clockwise: qubits "
            + " and ".join(map(str, fluorines)) + f" are fluorine and the others hydrogen. A line joins each of the "
            f"{len(couplings)} coupled pairs; the strongly coupled pairs are qubits " + ", ".join(strong) + ".")
@@ -937,7 +938,8 @@ def _spin_network_panels(task, net, small=False):
                "J<sub>ij</sub>. A solid accent line joins a strongly coupled pair of protons, whose J is at least half the "
                "difference of their offsets (qubits " + ", ".join(strong) + "); a solid dark line another coupling of two "
                "protons, kept in full as <b>I</b>&middot;<b>I</b>; a dashed accent line a fluorine and a proton, coupled "
-               "through I<sup>z</sup>I<sup>z</sup> alone; and a dashed dark line the two fluorines.</p>")
+               "through I<sup>z</sup>I<sup>z</sup> alone; and a dashed dark line the two fluorines.</p>"
+               + (f"<p>{START_NOTE}</p>" if net.flipped else ""))
     return drawing, caption
 
 
