@@ -81,7 +81,7 @@
     "site/build.py": "b6f6d872f082e97499959bfdd1bd1bda764b051b185349c4860069f5e7591b27",
     "site/confirmed_tags.json": "3cb029722c2083b7e154adc1d2d700aeaf2ac18eeaddb69b22b13e271a2110bf",
     "site/fonts-OFL.txt": "77d1c93f61683385f810f4ff6a12d4169c2c61a2c12d60d84ee9e23f8592ff0b",
-    "site/site_assets.py": "1348fc0fb075f912a199f6898d33de8c334a026f7e54ec1b438d7829d96e4a38",
+    "site/site_assets.py": "e19c3a0fadc9530939f260ce49050a5a9e585a5db69bdebaeecf0426b6d616b1",
     "site/site_background.py": "5d2badbaa09bb45435e85c1dcc85f7240839a2176390ea2a4e384c19f0063a70",
     "site/site_block.py": "25ff4bd87cc22ad7a3d75c5401619df0a5a01a2d02a4f4338512011f62cc8aa8",
     "site/site_charts.py": "82dc5f4268618c64bb3d8d77662a7ec67b1a8f9e812223fd0b129de0d9be8251",
