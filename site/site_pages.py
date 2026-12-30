@@ -1524,7 +1524,6 @@ def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
         if not r.get("passed"):
             continue
         res = r.get("resources") or {}
-        err = r.get("error") or {}
         if "max_gates" in caps and _is_int(res.get("total_gates")):
             _record("gates", res["total_gates"], caps["max_gates"])
         if "max_dense_ops" in caps:
@@ -1535,11 +1534,15 @@ def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
             if _is_int(used_dense) and _is_int(dcap):
                 _record("dense_ops", used_dense, dcap)
         if "max_terms" in caps:
-            used_terms = res.get("terms") if _is_int(res.get("terms")) else r.get("terms")
+            used_terms = res.get("terms")
+            if not _is_int(used_terms) and not res.get("blocks"):
+                rotations, steps = res.get("rotations"), res.get("steps")
+                if _is_int(rotations) and _is_int(steps) and steps > 0 and rotations % steps == 0:
+                    used_terms = rotations // steps
             if _is_int(used_terms):
                 _record("terms", used_terms, caps["max_terms"])
         if "max_work" in caps:
-            used_work = err.get("work") if _is_int(err.get("work")) else r.get("work")
+            used_work = r.get("bound_work")
             if _is_int(used_work):
                 _record("work", used_work, caps["max_work"])
 
