@@ -1,0 +1,36 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.mod-mul-12b@0.18.0"
+ ],
+ "submission_id": "modmul-52-19-24",
+ "authors": [
+  "@Sasatds"
+ ],
+ "method": {
+  "name": "Adaptive subspace reduction and overlapped borrow tests",
+  "tags": [
+   "qrom-lookup",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "b8da8bec21334024e19d8c39271d733ea8537069a4cab9e452842227feb5ee8f",
+  "size": 14617
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6.3 Astra",
+  "agent_harness": "Codex"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-arith-mod-mul-12b-win4"
+ ]
+}
