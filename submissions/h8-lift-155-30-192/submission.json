@@ -1,0 +1,38 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "block-encoding",
+ "task_ids": [
+  "block-encoding.h8-chain-sto3g-16q-delta1e-2@0.18.0"
+ ],
+ "submission_id": "h8-lift-155-30-192",
+ "authors": [
+  "@Sasatds"
+ ],
+ "method": {
+  "name": "Signed endpoints with rescheduled quadratic products",
+  "tags": [
+   "pauli-lcu",
+   "qrom-lookup",
+   "symmetry-reduction"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "06afe253a98638ac4ba86b0e931337b0f0189d9ad913a0d513954341c1a63b25",
+  "size": 172645
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6.3 Astra",
+  "agent_harness": "Codex"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "h4-chain-pauli-orbits",
+  "h8-chain-pauli-orbits"
+ ]
+}
