@@ -65,9 +65,9 @@ def asset_exists(repo, tag, name):
     """True if release `tag` in `repo` already contains an asset named `name`."""
     out = _run([
         "gh", "release", "view", tag, "--repo", repo, "--json", "assets",
-        "--jq", f'.assets[] | select(.name == "{name}") | .name',
     ])
-    return bool(out.strip())
+    assets = json.loads(out).get("assets") or []
+    return any(isinstance(a, dict) and a.get("name") == name for a in assets)
 
 
 def mirror_entry(entry, upstream, repo, *, dry_run=False):
