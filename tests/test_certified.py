@@ -380,6 +380,17 @@ def test_the_t14_baselines_cite_what_the_generator_cites(sid):
     assert refs[0] == "farrell2024quantum" and refs[-1] == "ross2016optimal"
 
 
+@pytest.mark.parametrize("sid", [f"baseline-hubbard-kagome-open-96q-{f}-certified" for f in ("suzuki4", "o4", "bm4")])
+def test_the_kagome_baselines_cite_the_benchmark_they_open(sid):
+    """The open kagome lattice is not the paper's, but its baselines cite the benchmark it comes from, as generated."""
+    env = json.loads((baselines.SUBMISSIONS / sid / verify.ENVELOPE_FILE).read_text())
+    task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+    refs = baselines.certified_references(task, env["recipe"]["order"])
+    assert env["provenance"]["references"] == refs
+    assert refs[0] == "erickson2026quantum" and refs[-1] == "ross2016optimal"
+    assert env["recipe"]["grouping"] == "kagome-bond-types" and baselines.certified_expansion(task) == 4
+
+
 @pytest.mark.parametrize("order", ["4", "bm4", "o4"])
 def test_an_order_is_refused_where_it_would_be_ignored(order, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["baselines.py", "--order", order])
