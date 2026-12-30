@@ -1,0 +1,35 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-10b@0.18.0"
+ ],
+ "submission_id": "rsqrt-10b-signed-rows",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Signed residual rows with a sparse mask and a dyadic lookup",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "f01dbff0a634fafc71c152c80b5c0c38e2e7a1d002caea7a6b9398fe1b11cef9",
+  "size": 37055
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-arith-rsqrt-10b-ahammad-shift-searched"
+ ]
+}

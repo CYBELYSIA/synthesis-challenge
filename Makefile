@@ -39,26 +39,26 @@ tasks: need-uv
 
 frontier: need-uv
 	@test -n "$(TASK)" || { echo "usage: make frontier TASK=<task or family id>"; exit 2; }
-	$(PY) cli/synth.py frontier $(TASK) $(JSONFLAG)
+	$(PY) cli/synth.py frontier "$(TASK)" $(JSONFLAG)
 
 targets: need-uv
-	$(PY) cli/synth.py targets $(TASK) $(JSONFLAG)
+	$(PY) cli/synth.py targets $(if $(TASK),"$(TASK)",) $(JSONFLAG)
 
 recent: need-uv
-	$(PY) cli/synth.py recent $(if $(LIMIT),--limit $(LIMIT),) $(JSONFLAG)
+	$(PY) cli/synth.py recent $(if $(LIMIT),--limit "$(LIMIT)",) $(JSONFLAG)
 
 negatives: need-uv
-	$(PY) cli/synth.py negatives $(if $(TASK),--task $(TASK),) $(JSONFLAG)
+	$(PY) cli/synth.py negatives $(if $(TASK),--task "$(TASK)",) $(JSONFLAG)
 
 test: need-uv
 	uv run --frozen pytest -q
 
 verify: need-uv
 	@test -n "$(ID)" || { echo "usage: make verify ID=<submission id>"; exit 2; }
-	$(PY) cli/synth.py verify $(ID)
+	$(PY) cli/synth.py verify "$(ID)"
 
 format: need-uv
-	$(PY) cli/synth.py format $(if $(BASE),--base $(BASE),)
+	$(PY) cli/synth.py format $(if $(BASE),--base "$(BASE)",)
 
 preflight: need-uv
 	@test -n "$(AUTHOR)" || { echo "usage: make preflight AUTHOR=<your GitHub login>"; exit 2; }
@@ -74,7 +74,7 @@ preflight: need-uv
 			if git remote get-url "$$r" >/dev/null 2>&1; then git fetch -q "$$r" "$$b"; fi ;; \
 		esac; \
 	fi; \
-	$(PY) cli/synth.py preflight --author $(AUTHOR) --base "$$base" $(if $(filter command line,$(origin PR)),$(if $(PR),--pr-number $(PR),),)
+	$(PY) cli/synth.py preflight --author "$(AUTHOR)" --base "$$base" $(if $(filter command line,$(origin PR)),$(if $(PR),--pr-number "$(PR)",),)
 
 hooks: need-uv
 	$(PY) cli/synth.py hooks

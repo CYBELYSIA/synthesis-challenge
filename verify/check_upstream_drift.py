@@ -27,6 +27,13 @@ HEADER = re.compile(r"^# Provenance: copied from (unitaryfoundation/[A-Za-z0-9_.
 SKIP = {".git", ".venv", "build", "__pycache__", "node_modules"}
 
 
+def _is_safe_upstream_path(path: str) -> bool:
+    """True iff `path` is a normalized relative POSIX path without traversal segments."""
+    if not path or "\0" in path or "\\" in path or path.startswith("/") or path.endswith("/"):
+        return False
+    return all(part not in ("", ".", "..") for part in path.split("/"))
+
+
 def copied_files(root: pathlib.Path):
     for p in sorted(root.rglob("*")):
         if p.is_file() and not SKIP.intersection(p.relative_to(root).parts) and p.suffix in (".py", ".sh", ".yml", ""):
@@ -35,11 +42,13 @@ def copied_files(root: pathlib.Path):
             except OSError:
                 continue
             m = HEADER.search(head)
-            if m:
+            if m and _is_safe_upstream_path(m.group(2)):
                 yield p.relative_to(root).as_posix(), m.group(1), m.group(2), m.group(3)
 
 
 def fetch(repo, ref, path):
+    if not _is_safe_upstream_path(path):
+        raise ValueError(f"unsafe upstream path: {path!r}")
     url = f"https://raw.githubusercontent.com/{repo}/{ref}/{path}"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "synthesis-drift-check"}),

@@ -1,0 +1,38 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-10x10-100q-t0.4-eps1e-3@0.18.0"
+ ],
+ "submission_id": "heisenberg-10x10-100q-plaquette-sums",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Fourth-order splitting with two plaquette layouts, exchange spectra and local magnetization shifts (26 steps)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "symmetry-reduction",
+   "error-budget-allocation",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "c46d7a5f2a8c2d56a2b302e738046aba28053382840f1512e0189fd00c44bc0c"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-heisenberg-10x10-100q-o4-certified"
+ ]
+}
