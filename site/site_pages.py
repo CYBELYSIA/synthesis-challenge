@@ -816,7 +816,9 @@ def baseline_progress(board, rel=""):
         top = leader(b, size)
         cut = None
         if base and top:
-            cut = Fraction(value(base) - value(top), value(base)) if value(base) else Fraction(0)
+            # Fraction(x) is exact for an int and for a float: alpha x T per use on the block-encoding track is a
+            # float, which Fraction(numerator, denominator) refuses.
+            cut = (Fraction(value(base)) - Fraction(value(top))) / Fraction(value(base)) if value(base) else Fraction(0)
         out.append({"title": title, "href": href, "track": track, "axis": axis, "size": size, "base": base, "top": top,
                     "base_value": value(base) if base else None, "top_value": value(top) if top else None, "cut": cut})
     return out
