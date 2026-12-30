@@ -130,6 +130,20 @@ def test_the_highlights_follow_the_stated_rule(built):  # noqa: F811
         < home.index("class=taskgrid")
 
 
+def test_the_cut_takes_a_float_figure(built, monkeypatch):  # noqa: F811
+    # alpha x T per use, the block-encoding track's first axis, is a float; Fraction(a, b) refused it and the board
+    # build crashed on main (issue 548). Shift every figure by a half to give the progress rows floats.
+    base = _entry("base", (1000, 300, 0), baseline=True)
+    one = _entry("one", (800, 320, 0), merged_at="2026-12-20T10:00:00Z", advancing=True)
+    board = _scored(built, [base], [one], significance=["base"])
+    at = site_pages._value_at
+    monkeypatch.setattr(site_pages, "_value_at", lambda e, axis, size=None: at(e, axis, size) + 0.5)
+    track = board["tasks"][SMOKE]["task"]["track"]
+    row = next(r for r in site_pages.baseline_progress(board) if r["track"] == track)
+    assert abs(float(row["cut"]) - (1000.5 - 800.5) / 1000.5) < 1e-12
+    assert "largest cut below a baseline" in site_pages.stat_band(board)
+
+
 def test_the_table_puts_open_tasks_last_and_marks_them(built):  # noqa: F811
     _, board = built
     table = site_pages.progress_table(board)  # no baselines in this build, so every row is open

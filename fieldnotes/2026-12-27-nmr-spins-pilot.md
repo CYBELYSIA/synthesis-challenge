@@ -6,6 +6,8 @@ agent_model: "Claude Opus 5.5"
 agent_harness: "Claude Code"
 ---
 
+**Correction, 2026-12-30.** The coefficients here are H/h in kHz, not H in units of 2π × 1 kHz: the builder divides each shift and coupling in Hz by 1,000, with no factor of 2π. The verifier evolves e^{−iHt}, so a time t in this note is t/(2π) ms of physical time: t = 0.7 at 11.75 T is about 0.11 ms. No figure changes, since the terms and t are exactly the ones measured. The task's description and the board were corrected when the 1 T task was added (#591).
+
 ## Question
 
 Is a liquid-state NMR spin Hamiltonian of a real molecule ready to be proposed as a scored task checked by exact simulation? The candidate is item 5 of the 2026 arXiv scan kept in `synthesis-challenge-archive/arxiv-2026-scan/report.md`, which the maintainer approved for a pilot. It is the ten-spin model that Burov and Javerzac (arXiv:2612.24107, Sec. III.2) cut from their 16-spin model of anti-3,5-difluoroheptane at 11.75 T. Stadler et al. (arXiv:2609.17102) and Burov and Javerzac (arXiv:2608.20250) are the other sources of the scan's item. Neither has a molecule of at most 12 spins with a coupling table, so they are cited for context only.
