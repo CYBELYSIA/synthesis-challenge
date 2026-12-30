@@ -1349,6 +1349,17 @@ def _calibrate_caps():
     return calibrate_caps
 
 
+def test_calibration_skips_arithmetic_tasks(tmp_path, capsys):
+    # An arithmetic task has no unitary and no time: calibrate_caps once crashed on it (KeyError: 't'),
+    # which stopped every calibration run before it wrote caps.json.
+    cc = _calibrate_caps()
+    out = tmp_path / "caps.json"
+    assert cc.main(["--only", "arithmetic.", "--out", str(out)]) in (None, 0)
+    printed = capsys.readouterr().out
+    assert "arithmetic.rsqrt-10b: arithmetic task, checked exhaustively; not calibrated here" in printed
+    assert out.exists()
+
+
 PINNED_ENV = {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "github-hosted", "RUNNER_OS": "Linux",
               "RUNNER_ARCH": "X64", "ImageOS": "ubuntu24", "ImageVersion": "20261214.1.0"}
 
