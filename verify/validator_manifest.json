@@ -67,7 +67,7 @@
     "verify/main_health_issue.py": "e261a975336bb1738fc203660a98c16a0ebb1b56e4217813727def08df16f8a9",
     "verify/mirror_blob.py": "d0cb314d7ff7aefe2764bc44712b72e62ed8597ad7c5838d471f8a67725ba66d",
     "verify/mixtures.py": "5a1020655835471f36b4f772f0c7750b4c3dbfc7657eb3d2b0d87d1a6dbe2505",
-    "verify/pr_diagnosis_comment.py": "63276608c34653f4a6d485c0fc48056abff59b286aa07aa52d9191c202eae4a5",
+    "verify/pr_diagnosis_comment.py": "c1203d02cc0482d46a8d0e11ec33ea7c3d9db568513bc63c9114313f831cd817",
     "verify/references.py": "c3bc604a246ef1b942ec267639e56fd0412292606964b14fdf293af378904130",
     "verify/run_pr_checks.py": "f64a21be195d3f550f4207bba717c272f60716a88c90c54c544a4049fa80a1e9",
     "verify/shards.py": "c13d2e40d130f90a7d15720f03943f2f10f60763ecf0f815c8b87f0cd7d3bfcf",
