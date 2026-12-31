@@ -1562,7 +1562,7 @@ def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
     exclusions = []
     design_notes = []
     if task.get("max_ancillas") == 0:
-        design_notes.append("Ancilla cap is deliberately 0 for this task.")
+        design_notes.append("Ancilla cap is 0: ancilla-assisted and Hamming-weight phasing methods do not apply.")
     for needle, note in DOCUMENTED_CAP_EXCLUSIONS:
         if needle in tid.lower():
             exclusions.append(note)
@@ -2494,7 +2494,12 @@ def _citation():
     """(title, author) of the board as CITATION.cff gives them."""
     text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
     title = re.search(r'^title: "(.+)"$', text, re.M)[1]
-    author = re.search(r'^authors:\n  - name: "(.+)"$', text, re.M)[1]
+    block = re.search(r"^authors:\n((?:  .*\n)+)", text, re.M)[1]
+    names = []
+    for item in re.split(r"^  - ", block, flags=re.M)[1:]:
+        fields = dict(re.findall(r'^\s*([a-z-]+): "(.+)"$', "  " + item, re.M))
+        names.append(fields.get("name") or f"{fields['given-names']} {fields['family-names']}")
+    author = names[0] if len(names) == 1 else ", ".join(names[:-1]) + (", and " if len(names) > 2 else " and ") + names[-1]
     return title, author
 
 

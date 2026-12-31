@@ -13,6 +13,11 @@ import site_pages  # noqa: E402
 
 
 def test_bound_tightness_json_matches_generator():
+    """Fail when bound_tightness.json drifts from the generator, including certified_py_sha256.
+
+    Any PR that edits verify/certified.py must regenerate calibration/bound_tightness.json
+    so the recorded bound tightness figures stay in sync with the verifier.
+    """
     path = ROOT / "calibration" / "bound_tightness.json"
     assert path.is_file()
     current = json.loads(path.read_text(encoding="utf-8"))
