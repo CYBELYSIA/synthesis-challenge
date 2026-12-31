@@ -267,7 +267,7 @@ jobs:
   # The required check. always(): GitHub counts a skipped required job as passed,
   # so this one must run, and fail, when a job it needs failed or never ran.
   tests:
-    needs: [scope, unit, sweep, heavy]
+    needs: [scope, metadata, unit, sweep, heavy]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -276,16 +276,19 @@ jobs:
         env:
           SCOPE: ${{ needs.scope.result }}
           DATA_ONLY: ${{ needs.scope.outputs.data_only }}
+          METADATA_ONLY: ${{ needs.scope.outputs.metadata_only }}
           SWEEP_NEEDED: ${{ needs.scope.outputs.sweep }}
+          METADATA: ${{ needs.metadata.result }}
           UNIT: ${{ needs.unit.result }}
           SWEEP: ${{ needs.sweep.result }}
           HEAVY: ${{ needs.heavy.result }}
         run: |
-          case "$DATA_ONLY/$SWEEP_NEEDED" in
-            true/false) unit=skipped sweep=skipped ;;
-            false/false) unit=success sweep=skipped ;;
-            false/true) unit=success sweep=success ;;
-            *) unit=unknown sweep=unknown ;;
+          case "$DATA_ONLY/$METADATA_ONLY/$SWEEP_NEEDED" in
+            true/false/false) metadata=skipped unit=skipped sweep=skipped ;;
+            false/true/false) metadata=success unit=skipped sweep=skipped ;;
+            false/false/false) metadata=skipped unit=success sweep=skipped ;;
+            false/false/true) metadata=skipped unit=success sweep=success ;;
+            *) metadata=unknown unit=unknown sweep=unknown ;;
           esac
           rc=0
           expect() {
@@ -296,6 +299,7 @@ jobs:
             fi
           }
           expect scope "$SCOPE" success
+          expect metadata "$METADATA" "$metadata"
           expect unit "$UNIT" "$unit"
           expect sweep "$SWEEP" "$sweep"
           expect heavy "$HEAVY" "$sweep"
