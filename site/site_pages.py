@@ -1042,7 +1042,7 @@ def home_page(board):
                      f"<p class=cardlead>{problem_lead([task]) or prose(task['description'])}</p>"
                      "<dl class=facts>"
                      f"<dt{minor}>Role</dt><dd{minor}>{role}</dd>"
-                     + (f"<dt class=minor>&delta;</dt><dd class=minor>{esc(task['delta'])} Ha</dd>" if block
+                     + (f"<dt class=minor>&delta;</dt><dd class=minor>{esc(task['delta'])}{' ' + esc(site_block.units(task)) if site_block.units(task) else ''}</dd>" if block
                         else f"<dt class=minor>Bits</dt><dd class=minor>{esc(task['spec']['input_bits'])}\u2192{esc(task['spec']['output_bits'])}</dd>" if arith
                         else f"<dt class=minor>t</dt><dd class=minor>{esc(task['t'])}</dd>")
                      + "".join(f"<dt>Best {axis_name(a)}</dt><dd>{num(best(tb, a))}</dd>"
@@ -1874,7 +1874,7 @@ def _block_details(task, tid, rel):
     rows = [("In the suite's words", prose(task["description"])),
             ("Scenario", prose(task.get("scenario") or "none stated")),
             ("Electrons", f"N<sub>0</sub> = {esc(task['electrons'])}"),
-            ("Encoding error", f"&delta; = {esc(task['delta'])} Ha ({site_block.mha(task['delta'])})"),
+            ("Encoding error", f"&delta; = {site_block.format_energy(task['delta'], task)}"),
             ("QPE uses", site_block.qpe_uses_text(task)),
             ("Track", esc(task["track"]))]
     if isinstance(source, str):

@@ -137,6 +137,21 @@ def mha(ha):
     return f"{ha * 1000:.4g} mHa"
 
 
+def units(task):
+    """Energy units of a block-encoding task; existing chemistry tasks default to 'Ha'."""
+    return task.get("units", "Ha")
+
+
+def format_energy(value, task):
+    """Format an energy value with the task's units, adding mHa only for Hartree tasks."""
+    u = units(task)
+    if u == "Ha":
+        return f"{value} Ha ({mha(value)})"
+    if u:
+        return f"{value:g} {u}"
+    return f"{value:g}"
+
+
 def title(task):
     """"H₄ chain, block encoding, 8 qubits, δ = 10 mHa", or the task's id where its model has no name here."""
     spec = model(task)
@@ -274,4 +289,4 @@ def qpe_uses_text(task):
     """How the QPE uses beside each entry are counted, with the task's target accuracy."""
     eps = task["qpe"]["target_accuracy"]
     return (f"&#8776; &pi; &alpha; / (2 &epsilon;<sub>QPE</sub>) uses of U for QPE to the task's target accuracy, "
-            f"&epsilon;<sub>QPE</sub> = {eps} Ha ({mha(eps)})")
+            f"&epsilon;<sub>QPE</sub> = {format_energy(eps, task)})")
