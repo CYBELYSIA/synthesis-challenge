@@ -1,29 +1,28 @@
 name: mirror-blob-auto
 
-# Automatically mirror hash-verified contributor "blob": true artifacts from a
-# pull request's GitHub release into this repository's release, running ONLY
-# trusted code checked out from main (never from the PR branch).
+# Mirror hash-verified contributor "blob": true artifacts from a pull request's
+# GitHub release into this repository's contributor-blobs release once a
+# maintainer applies the `mirror-blob` label. Runs ONLY trusted code checked
+# out from main (never from the PR branch).
 #
-# When at least one previously missing artifact is mirrored and the failing
-# pr-checks run still matches the PR's current head SHA, failed jobs of that
-# run are re-run automatically without manual workflow_dispatch.
+# When at least one previously missing artifact is mirrored and a failed
+# pr-checks run matches the PR's current head SHA, failed jobs of that run are
+# re-run automatically without manual workflow_dispatch.
 on:
-  workflow_run:
-    workflows: ["pr-checks"]
-    types: [completed]
+  pull_request_target:
+    types: [labeled]
 
 permissions:
   contents: read
 
 concurrency:
-  group: mirror-blob-auto-${{ github.event.workflow_run.head_sha }}
+  group: mirror-blob-auto-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
   cancel-in-progress: false
 
 jobs:
   mirror:
     if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.label.name == 'mirror-blob' &&
       github.repository == 'unitaryfoundation/synthesis-challenge'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -49,19 +48,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TARGET_TAG: contributor-blobs
         run: |
-          pr_number=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}" --jq '.pull_requests[0].number // empty')
-          if [ -z "$pr_number" ]; then
-            pr_number=$(gh api "repos/${REPO}/pulls?state=open&per_page=100" --jq ".[] | select(.head.sha == \"${RUN_HEAD_SHA}\") | .number" | head -n 1)
+          run_id=$(gh api "repos/${REPO}/actions/workflows/pr-checks.yml/runs?event=pull_request&head_sha=${HEAD_SHA}&per_page=10" \
+            --jq '[.workflow_runs[] | select(.conclusion == "failure")] | sort_by(.run_number) | last | .id // empty')
+          args=(--pr-number "$PR_NUMBER" --repo "$REPO" --tag "$TARGET_TAG")
+          if [ -n "$run_id" ]; then
+            args+=(--rerun-run-id "$run_id" --run-head-sha "$HEAD_SHA")
           fi
-          if [ -z "$pr_number" ]; then
-            echo "No matching open pull request for run ${RUN_ID} (${RUN_HEAD_SHA}); nothing to mirror."
-            exit 0
-          fi
-          python3 verify/mirror_blob.py \
-            --pr-number "$pr_number" \
-            --repo "$REPO" \
-            --rerun-run-id "$RUN_ID" \
-            --run-head-sha "$RUN_HEAD_SHA"
+          python3 verify/mirror_blob.py "${args[@]}"
