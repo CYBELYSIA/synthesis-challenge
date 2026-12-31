@@ -1449,6 +1449,11 @@ def arith_task_page(board, tid):
              f"<dt>Tolerance</dt><dd>{esc(spec.get('tolerance', 0))}</dd>"
              f"<dt>Caps</dt><dd>{task['max_ops']:,} ops, {task['max_qubits']:,} qubits</dd>"
              f"<dt>Gate set</dt><dd>X, CNOT, AND, AND_UNC</dd>"
+             f"<dt>Costing</dt><dd><code>AND</code> (forward Gidney 4-T on clean target): +1 <code>and_count</code>, +1 layer <code>and_depth</code>. "
+             f"<code>AND_UNC</code> (measurement-assisted uncomputation with classically controlled CZ fix-up): 0 <code>and_count</code>, +0 layers <code>and_depth</code> (synchronizes operand layers). "
+             f"<code>CNOT</code>/<code>X</code>: 0 <code>and_count</code> (<code>X</code> adds 0 depth; <code>CNOT</code> synchronizes layers). "
+             f"<code>and_count</code> is a measurement-assisted Toffoli/4 cost, not unitary T-count. "
+             f"Exhaustive basis-state simulation proves superposition correctness because X/CNOT permute basis states, clean-target <code>AND</code> adds no phase, and <code>AND_UNC</code> measurement phase cancels on basis states.</dd>"
              f"<dt>Significance rule</dt><dd>eps-dominance ({esc(suite['significance_bar'])})</dd>"
              "</dl></section>")
     P.append("<h2 id=entries>Entries</h2>")
