@@ -47,7 +47,7 @@ def test_new_writes_a_valid_canonical_submission(sandbox, gates, capsys):
     assert verify.verify_submission_dir(d)["passed"]
 
 
-def test_training_regime_is_required_by_new_and_warned_about_by_verify(sandbox, gates, monkeypatch, capsys):
+def test_training_regime_is_required_by_new_and_verify(sandbox, gates, monkeypatch, capsys):
     argv = ["new", SMOKE, "no-regime", "--gates", str(gates), "--author", "a", "--method", "m", "--tag", "trotter-product"]
     with pytest.raises(SystemExit):
         synth.main(argv)
