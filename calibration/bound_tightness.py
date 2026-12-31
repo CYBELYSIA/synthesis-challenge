@@ -20,30 +20,39 @@ import baselines  # noqa: E402
 DEFAULT_EXPANSION = baselines.CERTIFIED_EXPANSION
 EXPANSION_BY_MODEL = baselines.CERTIFIED_EXPANSION_BY_MODEL
 
-# Documented exact-vs-bound ratios at matched small instances from committed fieldnotes.
-# Tasks without a matched exact measurement are explicitly marked unknown.
+import hashlib
+
+CERTIFIED_PATH = ROOT / "verify" / "certified.py"
+
+# Documented bound-over-exact ratios at matched small instances from committed fieldnotes.
+# Tasks without a matched exact measurement are explicitly marked unknown, and mixed-channel
+# tasks are marked channel_check (unitary ratios are never copied onto channel tasks).
 KNOWN_RATIOS = {
     "heisenberg_grid": {
-        "exact_vs_bound_ratio": "132-512x",
+        "bound_over_exact_ratio": "132-512x",
         "reference_note": "fieldnotes/2026-12-26-heisenberg-6x6-pilot.md",
         "ratio_source_date": "2026-12-26",
     },
     "heisenberg_chain": {
-        "exact_vs_bound_ratio": "5.7-20x (12q, width-8 windows)",
+        "bound_over_exact_ratio": "5.7-20x (12q, width-8 windows)",
         "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
         "ratio_source_date": "2026-12-24",
     },
     "hubbard_chain": {
-        "exact_vs_bound_ratio": "10-29x (12q, width-8 windows)",
+        "bound_over_exact_ratio": "10-29x (12q, width-8 windows)",
         "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
         "ratio_source_date": "2026-12-24",
     },
     "tfim_grid": {
-        "exact_vs_bound_ratio": "33-131x (3x4, no windows)",
+        "bound_over_exact_ratio": "33-131x (3x4, no windows)",
         "reference_note": "fieldnotes/2026-12-24-patch-norm-bound-pilot.md",
         "ratio_source_date": "2026-12-24",
     },
 }
+
+
+def certified_sha256():
+    return hashlib.sha256(CERTIFIED_PATH.read_bytes()).hexdigest()
 
 
 def build_report(suite=None):
@@ -55,23 +64,33 @@ def build_report(suite=None):
             continue
         model = t.get("model")
         order = EXPANSION_BY_MODEL.get(model, DEFAULT_EXPANSION)
-        known = KNOWN_RATIOS.get(model)
-        ratio = known["exact_vs_bound_ratio"] if known else None
+        is_mixed = bool(t.get("mixtures")) or "-mixed" in t["id"]
+        if is_mixed:
+            ratio = None
+            status = "channel_check"
+            ref = None
+            src_date = None
+        else:
+            known = KNOWN_RATIOS.get(model)
+            ratio = known["bound_over_exact_ratio"] if known else None
+            status = "calibrated" if ratio else "unknown"
+            ref = known["reference_note"] if known else None
+            src_date = known["ratio_source_date"] if known else None
         tasks.append({
             "task_id": t["id"],
             "model": model,
             "patch_windows": t.get("patch_windows"),
             "max_work": t.get("max_work"),
             "max_terms": t.get("max_terms"),
-            "max_expansion_order": order,
-            "cap_limits_expansion": order < DEFAULT_EXPANSION,
-            "exact_vs_bound_ratio": ratio,
-            "ratio_status": "calibrated" if ratio else "unknown",
-            "reference_note": known["reference_note"] if known else None,
-            "ratio_source_date": known["ratio_source_date"] if known else None,
+            "reference_formula_expansion_order": order,
+            "bound_over_exact_ratio": ratio,
+            "ratio_status": status,
+            "reference_note": ref,
+            "ratio_source_date": src_date,
         })
     return {
         "default_expansion_order": DEFAULT_EXPANSION,
+        "certified_py_sha256": certified_sha256(),
         "tasks": tasks,
     }
 

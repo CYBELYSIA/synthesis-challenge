@@ -39,7 +39,8 @@ def test_bound_quality_html_renders_for_bound_tasks():
     assert "132-512x" in html_6x6
     assert "Ratio source" in html_6x6
     assert "2026-12-26" in html_6x6
-    assert "capped below default order 6" in html_6x6
+    assert "Reference expansion order" in html_6x6
+    assert "<dd>4</dd>" in html_6x6
     # Chains and TFIM use calibrated fieldnote ratios
     html_chain = site_pages.bound_quality_html(
         {"id": "lattice-evolution.heisenberg-chain-100q-t0.4-eps1e-3", "check": "bound"}
