@@ -332,8 +332,14 @@ def variant_text(tasks, family):
         out.append(f"{NUMBER[len(couplings)].capitalize()} couplings at a size, and the worst of them counting, keep a method "
                    "from being tuned to one coupling.")
     if task.get("check") == "bound":
-        out.append("With no ancillas and the T-depth set by a fixed layout of the rotations, what is ranked is the product "
-                   "formula, its number of steps and the precision of its words.")
+        anc = task.get("max_ancillas", 0)
+        if anc:
+            out.append(f"Up to {anc} ancilla{'' if anc == 1 else 's'} may be used by local blocks; with the T-depth of "
+                       "plain rotations set by a fixed layout, what is ranked is the product formula, its local blocks, "
+                       "its number of steps and the precision of its words.")
+        else:
+            out.append("With no ancillas and the T-depth set by a fixed layout of the rotations, what is ranked is the product "
+                       "formula, its number of steps and the precision of its words.")
     elif task["max_ancillas"]:
         out.append(f"Up to {task['max_ancillas']} ancilla{'' if task['max_ancillas'] == 1 else 's'}, so a circuit can trade "
                    "qubits for T-depth.")

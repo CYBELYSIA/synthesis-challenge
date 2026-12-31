@@ -1461,8 +1461,7 @@ def arith_task_page(board, tid):
 # Keyed by substring match on task_id so revised or sibling task ids are also annotated transparently.
 DOCUMENTED_CAP_EXCLUSIONS = (
     ("n2-", "The 2-ancilla dense-op cap (680; 730 before suite 0.13.0) is below the 1,406–1,446 needed by general layered baselines (research/OPEN_PROBLEMS.md)."),
-    ("heisenberg-2d", "Bound-checked work cap admits only low expansion orders (order 4) within the runner budget."),
-    ("schwinger", "Bound-checked work cap admits only low expansion orders (order 4) within the runner budget."),
+    ("schwinger-truncated-100q-t0.38", "Bound-checked work cap (60M) admits only low expansion orders (order 4) within the runner budget."),
 )
 
 CAP_NEAR_BINDING = 0.80
