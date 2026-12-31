@@ -394,6 +394,14 @@ jobs:
           else
             echo "the base branch's verifier has no --heavy option: the step above verified every added entry"
           fi
+      - name: smoke-render added entries (trusted site renderer)
+        working-directory: trusted
+        run: |
+          if [ -f site/smoke_render_receipts.py ] && [ -d "$RUNNER_TEMP/receipts" ]; then
+            uv run --frozen --no-dev python site/smoke_render_receipts.py \
+              --receipts "$RUNNER_TEMP/receipts" \
+              --submissions ../submitted/submissions
+          fi
       # The added entries' receipts, and next to each a summary of its figures and of the
       # entries that match or beat it, for pr-diagnosis.yml to post on the pull request.
       # That workflow reads them as untrusted data: a pull request can change this step.

@@ -178,3 +178,20 @@ def test_site_render_smoke_all_tracks():
     assert "submission_id" in lb_csv
     stats = json.loads(site_exports.stats_json(board))
     assert isinstance(stats, dict)
+
+
+@pytest.mark.site_render
+def test_smoke_render_receipts_renders_added_entries(tmp_path):
+    import smoke_render_receipts
+    board = _make_board()
+    rdir = tmp_path / "receipts"
+    sdir = tmp_path / "submissions"
+    rdir.mkdir()
+    sdir.mkdir()
+    assert smoke_render_receipts.smoke_render_receipts(rdir, sdir) == 0
+    for sid, ent in board["entries"].items():
+        (rdir / f"{sid}.json").write_text(json.dumps(ent["receipt"]), encoding="utf-8")
+        ed = sdir / sid
+        ed.mkdir()
+        (ed / "submission.json").write_text(json.dumps(ent["envelope"]), encoding="utf-8")
+    assert smoke_render_receipts.smoke_render_receipts(rdir, sdir) == 0
