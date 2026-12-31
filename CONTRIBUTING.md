@@ -37,6 +37,16 @@ When setting go/no-go criteria for a pilot, avoid rules that turn viable tasks o
 - **Separate parameter selection from model viability.** Pre-commit a sensible parameter grid (such as field strength, lattice size, or expansion order) when an initial parameter choice is known to risk degeneracy or cap overflow, so a bad default does not look like a no-go for the whole model.
 - **Test new metrics and scoring rules on metric-native methods and sensitive regimes.** Do not reject a new cost model, sector restriction, or channel rule solely by re-scoring circuits already tuned for the old metric or by testing only the instance least sensitive to the change.
 
+Before opening a maintainer suite pull request for a new task or family, record these admission checks (T1–T4) in the `task-proposal` issue:
+
+- **T1 (distinct lever):** name the structural lever the task exercises that existing boards do not already test.
+- **T2 (reference / baseline):** cite at least one published reference or explain the single-paper baseline plan and why figures are or are not directly comparable.
+- **T3 (room and way in):** confirm at least two constructions or formula families fit the task's caps with headroom (for simulated tasks, at least one `research/kit` or `general` recipe runs; for bound tasks, at least two formula families fit `max_work`; for block-encoding tasks, at least two constructions fit qubit and δ caps).
+- **T4 (cost and CI fit):** state seeded baselines, measured per-entry `verify_seconds` on the pinned runner, expected `sweep`/`site` impact, and whether `heavy_check` is required under calibrated criteria.
+- **Batch size and sibling ladders:** keep maintainer suite batches to at most 2 new standalone boards (a family counts as 1 board; a `-mixed` variant counts toward the cap) unless the PR description records an explicit exception. For application-scale bound tasks without fast exact simulation, link a fast-check sibling board (`related_boards`) or justify why none is paired.
+- **Data provenance and license:** new tasks include a `source` block (`citation`, `license`, optional `url`/`revision`/`sha256`/`derivation`). If `license` is `"NOASSERTION"` or `"custom-unclear"`, record an explicit `license_note` documenting the maintainer's permission/determination before freezing the task. Existing frozen task files are left untouched.
+- **`task-proposal` lifecycle:** when a suite PR lands a proposal as specified, its body uses `Closes #N`. When it lands an altered variant instead, leave an explicit disposition comment on the proposal issue explaining the difference and whether to close or keep the issue scoped.
+
 A frozen task's Hamiltonian, time and error never change. Its caps and certification fields may change, with a [suite version bump](#suite-versions), when every merged entry keeps its verdict and ranked figures. Replacing the Hamiltonian, the time or the error means adding a new task under a new id. Keep the old task in `suite/suite.json` and under `suite/tasks/` for as long as any merged entry names it: entries are immutable, and the verifier refuses one whose task it does not know. To add a task:
 
 1. **Define it in `suite/suite.json`.** Give it its track, model, qubits, whether it is controlled, its caps and its time `t`.
