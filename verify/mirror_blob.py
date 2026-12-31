@@ -103,10 +103,31 @@ def mirror_entry(entry, upstream, repo, *, dry_run=False):
         return True
 
 
+def should_rerun_pr_checks(pr_head_sha, run_head_sha, mirrored_count):
+    """True only when at least one blob was newly mirrored and the run still matches the PR's head SHA."""
+    return bool(mirrored_count > 0 and pr_head_sha and run_head_sha and pr_head_sha == run_head_sha)
+
+
+def rerun_failed_jobs(repo, run_id, *, dry_run=False):
+    """Request GitHub Actions to re-run failed jobs of workflow run `run_id`."""
+    if dry_run:
+        print(f"dry-run: would rerun failed jobs of {repo} run {run_id}")
+        return
+    _run(["gh", "api", "-X", "POST", f"repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs"])
+    print(f"ok    triggered rerun-failed-jobs for run {run_id}")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--pr-number", type=int, required=True)
     ap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY"))
+    ap.add_argument("--tag", default=None,
+                    help="override target release tag (e.g. contributor-blobs to isolate from task-data 'data')")
+    ap.add_argument("--rerun-run-id", type=int, default=None,
+                    help="if mirroring uploaded at least one new asset, rerun failed jobs of this workflow run "
+                         "when its head SHA still matches the PR head SHA")
+    ap.add_argument("--run-head-sha", default=None,
+                    help="head SHA of --rerun-run-id; required with --rerun-run-id to skip superseded commits")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
     if not args.repo:
@@ -114,12 +135,15 @@ def main(argv=None):
         return 2
 
     release = blobs.default_release()
+    if args.tag:
+        release = dict(release, tag=args.tag)
     pinned = blobs.load_pins()
     found = pr_blob_envelopes(args.repo, args.pr_number)
     if not found:
         print(f"no added submission.json files in PR #{args.pr_number}")
         return 0
     mirrored = 0
+    pr_head_sha = found[0][1]
     for path, head_sha in found:
         raw = fetch_pr_envelope(args.repo, path, head_sha)
         art = layout.blob_artifact(raw)
@@ -130,12 +154,19 @@ def main(argv=None):
             continue
         try:
             entry, upstream = blobs.artifact_pin(art, release)
+            if args.tag and entry.get("tag") != args.tag:
+                entry = dict(entry, tag=args.tag)
             if mirror_entry(entry, upstream, args.repo, dry_run=args.dry_run):
                 mirrored += 1
         except (blobs.BlobError, ValueError, subprocess.CalledProcessError) as e:
             detail = getattr(e, "stderr", None) or str(e)
             print(f"FAIL  {path}: {detail.strip()}", file=sys.stderr)
             return 1
+    if args.rerun_run_id is not None:
+        if should_rerun_pr_checks(pr_head_sha, args.run_head_sha, mirrored):
+            rerun_failed_jobs(args.repo, args.rerun_run_id, dry_run=args.dry_run)
+        else:
+            print(f"skip rerun for run {args.rerun_run_id} (mirrored={mirrored}, sha_match={pr_head_sha == args.run_head_sha})")
     print(f"done: {mirrored} artifact(s) mirrored for PR #{args.pr_number}")
     return 0
 

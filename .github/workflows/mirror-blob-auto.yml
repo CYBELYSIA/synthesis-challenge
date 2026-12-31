@@ -1,0 +1,64 @@
+name: mirror-blob-auto
+
+# Automatically mirror hash-verified contributor "blob": true artifacts from a
+# pull request's GitHub release into this repository's release, running ONLY
+# trusted code checked out from main (never from the PR branch).
+#
+# When at least one previously missing artifact is mirrored and the failing
+# pr-checks run still matches the PR's current head SHA, failed jobs of that
+# run are re-run automatically without manual workflow_dispatch.
+on:
+  workflow_run:
+    workflows: ["pr-checks"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-blob-auto-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.repository == 'unitaryfoundation/synthesis-challenge'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write        # upload hash-verified assets to the repository release
+      actions: write         # rerun failed jobs after mirroring completes
+      pull-requests: read    # read PR files and head SHA as data
+      checks: read
+    steps:
+      - name: check out trusted main code only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          sparse-checkout: |
+            verify
+            schemas
+            suite/blobs.json
+          persist-credentials: false
+      - name: mirror missing blob artifacts and rerun failed checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr_number=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}" --jq '.pull_requests[0].number // empty')
+          if [ -z "$pr_number" ]; then
+            pr_number=$(gh api "repos/${REPO}/pulls?state=open&per_page=100" --jq ".[] | select(.head.sha == \"${RUN_HEAD_SHA}\") | .number" | head -n 1)
+          fi
+          if [ -z "$pr_number" ]; then
+            echo "No matching open pull request for run ${RUN_ID} (${RUN_HEAD_SHA}); nothing to mirror."
+            exit 0
+          fi
+          python3 verify/mirror_blob.py \
+            --pr-number "$pr_number" \
+            --repo "$REPO" \
+            --rerun-run-id "$RUN_ID" \
+            --run-head-sha "$RUN_HEAD_SHA"
