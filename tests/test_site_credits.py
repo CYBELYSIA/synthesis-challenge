@@ -279,7 +279,8 @@ def test_board_health_arithmetic():
 
     exported = json.loads(site_exports.stats_json(board))
     for key in ("contributors", "contributor_concentration", "method_tag_concentration",
-                "regime_split", "tasks_without_non_baseline", "families_without_non_baseline"):
+                "regime_split", "frontier_recipe_coverage",
+                "tasks_without_non_baseline", "families_without_non_baseline"):
         assert exported[key] == health[key]
 
 
@@ -298,6 +299,7 @@ def test_board_health_empty():
         "contributor_concentration": {"counts": {}, "total": 0, "top1_share": None, "hhi": None},
         "method_tag_concentration": {"counts": {}, "total": 0, "top1_share": None, "hhi": None},
         "regime_split": {"general": 0, "instance_specific": 0, "unspecified": 0},
+        "frontier_recipe_coverage": {"recipe": 0, "declared-source": 0, "unpublished": 0, "total": 0, "missing": []},
         "tasks_without_non_baseline": ["t1"],
         "families_without_non_baseline": [],
     }

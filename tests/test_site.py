@@ -1307,6 +1307,13 @@ def test_the_declared_regime_and_a_recipe_change_no_ranked_figure(tmp_path, smok
         expected_split = {"general": 0, "instance_specific": 0, "unspecified": 1}
         expected_split[regime] = 1
         assert stats.pop("regime_split") == expected_split
+        assert stats.pop("frontier_recipe_coverage") == {
+            "recipe": 1 if recipe else 0,
+            "declared-source": 1 if recipe else 2,
+            "unpublished": 0,
+            "total": 2,
+            "missing": [],
+        }
         tb = board["tasks"][SMOKE]
         return (rows, stats,
                 [tb[k] for k in ("frontier", "cells", "significance_frontier")],
@@ -1375,3 +1382,39 @@ def test_a_recipe_is_linked_and_told_apart_from_what_the_submitter_declares(buil
     assert "recipes/alpha-entry.py</a> builds this entry's circuit again" in built_again
     assert built_again.index("<h2>Rebuild</h2>") < built_again.index("<h2>Declared by the submitter</h2>")
     assert "baselines/baselines.py --rebuild alpha-entry" in page("unpublished", baseline=True)
+
+
+def test_arith_task_page_renders_entries(built):
+    _, board = built
+    tid = "arithmetic.mod-mul-12b"
+    entry = {
+        "id": "arith-entry",
+        "baseline": False,
+        "envelope": {"authors": ["@alice"], "provenance": {"source_repository": "unpublished"}},
+        "receipt": {
+            "passed": True,
+            "resources": {"and_count": 42, "and_depth": 7, "ancillas": 3},
+            "error": {"achieved_error": 0.0, "epsilon_target": 0.0},
+        },
+        "level": "record",
+    }
+    task = {
+        "id": tid,
+        "track": "arithmetic",
+        "description": "Modular multiplication.",
+        "spec": {"function": "mod_mul", "input_bits": 12, "output_bits": 12, "tolerance": 0},
+        "max_ops": 1000,
+        "max_qubits": 64,
+    }
+    fake_board = {
+        **board,
+        "tasks": {
+            **board["tasks"],
+            tid: {**board["tasks"][SMOKE], "task": task, "baselines": [], "submissions": [entry], "frontier": ["arith-entry"]},
+        },
+        "entries": {**board["entries"], "arith-entry": entry},
+    }
+    page = site_pages.arith_task_page(fake_board, tid)
+    assert "arith-entry" in page
+    assert "AND-count" in page and "AND-depth" in page
+    assert "42" in page and "7" in page

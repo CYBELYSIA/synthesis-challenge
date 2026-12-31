@@ -1,0 +1,46 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.hubbard-kagome-open-96q-t12.8-eps1e-3@0.18.0"
+ ],
+ "submission_id": "baseline-hubbard-kagome-open-96q-bm4-certified",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "fourth-order Blanes-Moan + gridsynth (Ross-Selinger), certified by a commutator bound",
+  "tags": [
+   "commuting-groups",
+   "higher-order-product"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/baselines.py",
+  "check": "bound",
+  "order": "bm4",
+  "grouping": "kagome-bond-types",
+  "middle": 6,
+  "steps": 893,
+  "rotation_precision": 8.756453457088352e-11,
+  "pygridsynth": "2.0.0",
+  "max_error_over_epsilon": 0.98
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "984e1c67fde54598b15282b878c0c9679e232753c9635c70a1b6175625f7cb01"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "51db78734ea0841ba8896f97bc0961134c723906",
+  "references": [
+   "erickson2026quantum",
+   "doi:10.1016/S0377-0427(01)00492-7",
+   "ross2016optimal"
+  ]
+ }
+}

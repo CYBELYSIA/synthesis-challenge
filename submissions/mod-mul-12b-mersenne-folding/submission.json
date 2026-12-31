@@ -1,0 +1,35 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.mod-mul-12b@0.18.0"
+ ],
+ "submission_id": "mod-mul-12b-mersenne-folding",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Biased residue windows and parallel prefix carries for a pseudo-Mersenne fold",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "63868171656807c7c6a6e4671b428d1fb8f416e7a9db2ae1fa70e07a8188f93c",
+  "size": 22121
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-arith-mod-mul-12b-win4"
+ ]
+}
