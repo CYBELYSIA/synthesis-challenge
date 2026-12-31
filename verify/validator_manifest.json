@@ -2,7 +2,7 @@
   "_comment": "Pinned SHA-256 of every trusted file: the verifier, the repository checks, the workflows, the suite pins and the environment. CI (check_validator_integrity.py) fails if any of these files drifts from this pin. Re-pin deliberately with `python verify/check_validator_integrity.py --update` and get the diff reviewed.",
   "files": {
     ".github/CODEOWNERS": "c39c37aadadcdc076544857a6f9edb01f4db3d1b2558d4b73134ef8fd2470f5c",
-    "pyproject.toml": "816ab9e4c4db43c4e56bd1d5ad04a32c70017149e3159c4b156ba7d57ee19964",
+    "pyproject.toml": "6321c1abb56763754d10e0db18490ea2bbb84bb0ccc7840f98c2a6a0c440c5b7",
     "uv.lock": "20ea2004c201fe06083d14e4bf03844eee404610de31f54926f9b13bbdc7b889",
     ".python-version": "7b55f8e67b5623c4bef3fa691288da9437d79d3aba156de48d481db32ac7d16d",
     "conftest.py": "de6511b28dfa6eb1cdb369eeb96a11cacc8148e2d7748b7750cf45016dd8d1b9",
@@ -23,7 +23,7 @@
     ".github/workflows/hygiene.yml": "b890c17fa1b9dc04c5aadd2de397643c81e8ae322da031a8239aec6ed27f86aa",
     ".github/workflows/main-health.yml": "8e43ab4b9f206b8d3cad44612df53c7bb08319a6f5456ec2918ed7a77dc2a410",
     ".github/workflows/mirror-blob.yml": "19458811aeec9ebaa5318d4e3f7f934c893390ae6081e23a3923df45d760bb58",
-    ".github/workflows/pr-checks.yml": "e82268215c8b9e04ba620bae96ee7c446dbbb39d4db427bfc58574a8821843c8",
+    ".github/workflows/pr-checks.yml": "787f5d325582e940fa8c049c957fecdd56e345982763b46b4d948616984f5265",
     ".github/workflows/pr-diagnosis.yml": "62684de6ab4b829824f053bef1d9c4a8fd2cccb26e71afefe63c521600e28802",
     ".github/workflows/reverify.yml": "49a9f4aad8b1bb0a4616718bb236976a1ec5694773c96b4c471fd48b0b68a7d8",
     ".github/workflows/site.yml": "340c1314093475b544e278cd5cbebd78fc48a95a588710c70cb5768327c8451d",
@@ -97,6 +97,7 @@
     "site/site_problems.py": "da767a1f8a402fbce1a3518376762963927d9e2f204fa337c14e2c5e8441a9d6",
     "site/site_purpose.py": "081183d89648d4abdd3fc2147c04f4d8398e17463f992237d18a8b1579d888db",
     "site/site_refs.py": "9edefdc0f445b8f701e8ba3a379ef4005b0e01dab5a8d3ba5790cf0c661137a2",
-    "site/site_render.py": "0d4ac0d96266dbedf48cdd048c21c20ee7641c46e9ddda85608b1d21c97c6ad3"
+    "site/site_render.py": "0d4ac0d96266dbedf48cdd048c21c20ee7641c46e9ddda85608b1d21c97c6ad3",
+    "site/smoke_render_receipts.py": "3a19210b626b866d602b97c836389fde60b0d0fbcd1ef014726879dd242cde3f"
   }
 }
