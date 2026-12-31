@@ -126,18 +126,20 @@ PASSING = {("true", "false", "success", "skipped", "skipped", "skipped"),
 
 def test_the_required_check_passes_only_when_every_job_did_its_part():
     text = job("tests")
-    assert "    needs: [scope, unit, sweep, heavy]\n    if: always()\n" in text
+    assert "    needs: [scope, unit, sweep, heavy, site-smoke]\n    if: always()\n" in text
     script = "\n".join(line[10:] for line in text.split("        run: |\n", 1)[1].splitlines())
     cases = [(d, t, s, u, w, h) for d in ("true", "false", "") for t in ("true", "false", "")
              for s in RESULTS for u in RESULTS for w in RESULTS for h in RESULTS]
 
-    def verdict(case):
-        env = dict(zip(("DATA_ONLY", "SWEEP_NEEDED", "SCOPE", "UNIT", "SWEEP", "HEAVY"), case), PATH=os.environ["PATH"])
+    def verdict(case, site_smoke="success"):
+        env = dict(zip(("DATA_ONLY", "SWEEP_NEEDED", "SCOPE", "UNIT", "SWEEP", "HEAVY"), case),
+                   SITE_SMOKE=site_smoke, PATH=os.environ["PATH"])
         p = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
         assert (p.returncode == 0) != ("FAIL: the " in p.stdout), p.stdout + p.stderr
         return p.returncode == 0
     with ThreadPoolExecutor(4) as pool:
         assert {c for c, ok in zip(cases, pool.map(verdict, cases)) if ok} == PASSING
+    assert not verdict(("true", "false", "success", "skipped", "skipped", "skipped"), site_smoke="failure")
 
 
 def test_sweep_cost_uses_system_qubits_for_block_encoding(tmp_path):

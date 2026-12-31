@@ -2,7 +2,7 @@
   "_comment": "Pinned SHA-256 of every trusted file: the verifier, the repository checks, the workflows, the suite pins and the environment. CI (check_validator_integrity.py) fails if any of these files drifts from this pin. Re-pin deliberately with `python verify/check_validator_integrity.py --update` and get the diff reviewed.",
   "files": {
     ".github/CODEOWNERS": "c39c37aadadcdc076544857a6f9edb01f4db3d1b2558d4b73134ef8fd2470f5c",
-    "pyproject.toml": "816ab9e4c4db43c4e56bd1d5ad04a32c70017149e3159c4b156ba7d57ee19964",
+    "pyproject.toml": "6321c1abb56763754d10e0db18490ea2bbb84bb0ccc7840f98c2a6a0c440c5b7",
     "uv.lock": "20ea2004c201fe06083d14e4bf03844eee404610de31f54926f9b13bbdc7b889",
     ".python-version": "7b55f8e67b5623c4bef3fa691288da9437d79d3aba156de48d481db32ac7d16d",
     "conftest.py": "de6511b28dfa6eb1cdb369eeb96a11cacc8148e2d7748b7750cf45016dd8d1b9",
@@ -22,7 +22,7 @@
     ".github/workflows/hygiene.yml": "b890c17fa1b9dc04c5aadd2de397643c81e8ae322da031a8239aec6ed27f86aa",
     ".github/workflows/main-health.yml": "5638ad502415a93fe054f23c6e6172564f470b41aca37f727c9a08eecf4464ff",
     ".github/workflows/mirror-blob.yml": "19458811aeec9ebaa5318d4e3f7f934c893390ae6081e23a3923df45d760bb58",
-    ".github/workflows/pr-checks.yml": "f4f447796973e822ec12b739ed9037b9e1ed78e7479d5c8c06a9c6aefa5ad7b8",
+    ".github/workflows/pr-checks.yml": "7e0ee2999ad3d488b388ec0dc50e51878f63cd8f857fa8ace3dadc5e91e366a5",
     ".github/workflows/pr-diagnosis.yml": "62684de6ab4b829824f053bef1d9c4a8fd2cccb26e71afefe63c521600e28802",
     ".github/workflows/reverify.yml": "c513fc2931d1628e931c35636f298e078833a2e8b568318f900c14e3386b5c55",
     ".github/workflows/site.yml": "5cbba261e21e8031fa92b1234cac2a6212c5d9b518bef15b42e414a32771c5f5",
