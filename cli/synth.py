@@ -657,6 +657,15 @@ def merge_indexes(root, suite, order):
     return {e["submission_id"]: i for i, e in enumerate(_merge_sorted(ids, order))}
 
 
+def _rule_lookup(root, suite):
+    """Merge-position significance rule lookup matching site/site_data.py."""
+    site_dir = str(ROOT / "site")
+    if site_dir not in sys.path:
+        sys.path.insert(0, site_dir)
+    import site_data  # noqa: E402
+    return site_data.significance_rule_lookup(root, suite)
+
+
 def history(target_id, entries, merge_index, order, suite, *, root=ROOT, without=()):
     """Every entry of one task or family with its level, replayed in merge order by the board's `frontier.replay`.
 
@@ -672,7 +681,9 @@ def history(target_id, entries, merge_index, order, suite, *, root=ROOT, without
     entries = [{**e, "task_role": role} for e in entries if e["submission_id"] not in without]
     bases = sorted((e for e in entries if e["baseline"]), key=lambda e: e["submission_id"])
     subs = sorted((e for e in entries if not e["baseline"]), key=lambda e: merge_index[e["submission_id"]])
-    levels, sig_frontier = frontier.replay(*frontier.merge_sequence(entries, order), suite["significance_bar"])
+    rule_for_entry = _rule_lookup(root, suite)
+    levels, sig_frontier = frontier.replay(*frontier.merge_sequence(entries, order), suite["significance_bar"],
+                                           rule_for_entry=rule_for_entry)
     final = frontier.pareto_frontier(bases + subs)
     on_frontier = {e["submission_id"] for e in final}
     regime = {e["submission_id"]: _training_regime(root, e["submission_id"]) for e in bases + subs}

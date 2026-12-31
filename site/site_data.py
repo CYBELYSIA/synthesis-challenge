@@ -294,6 +294,39 @@ def memoize_heavy(root=ROOT, *, cache_dir, cold=False, shard=None):
     return done
 
 
+def significance_rule_lookup(root=ROOT, suite=None):
+    """Return a callable mapping a replay entry dict to its significance rule by merge position.
+
+    Reads only git history relative to `frontier.RULE_BOUNDARIES` (and never entry/envelope fields).
+    Entries present before a boundary commit keep the rule that was in force when they merged.
+    """
+    default_rule = (suite or {}).get("significance_rule")
+    if default_rule not in frontier.SIGNIFICANCE_RULES:
+        default_rule = frontier.DEFAULT_SIGNIFICANCE_RULE
+    # Each entry is (set_of_sids_before_boundary, rule_name).
+    boundaries = []
+    for commit, rule_name in frontier.RULE_BOUNDARIES:
+        try:
+            proc = subprocess.run(
+                ["git", "-C", str(root), "ls-tree", "--name-only", f"{commit}^1:submissions"],
+                check=True, capture_output=True, text=True,
+            )
+            before = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+            boundaries.append((before, rule_name))
+        except (subprocess.CalledProcessError, OSError):
+            continue
+
+    def _lookup(entry):
+        sid = entry.get("submission_id")
+        rule = frontier.DEFAULT_SIGNIFICANCE_RULE
+        for before, rule_name in boundaries:
+            if sid not in before:
+                rule = rule_name
+        return rule if boundaries else default_rule
+
+    return _lookup
+
+
 def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=False):
     """Verify every submission under `root` and replay each task's levels, in merge order.
 
@@ -399,6 +432,7 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
             entries[sid]["merged_at"] = git_times[sid]["merged_at"]
 
     bar = suite["significance_bar"]
+    rule_for_entry = significance_rule_lookup(root, suite)
 
     def judge(key, value, max_ancillas):
         """Replay the entries of one task or family, set their levels, and return the board's lists."""
@@ -414,7 +448,7 @@ def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=F
         # Merge order alone decides what each entry is measured against: a baseline judges only the entries
         # merged after it, and one with no place in git's history (outside a checkout) counts from the start.
         start, seq = frontier.merge_sequence([as_entry(e) for e in bases + subs], git_order)
-        levels, sig_frontier = frontier.replay(start, seq, bar)
+        levels, sig_frontier = frontier.replay(start, seq, bar, rule_for_entry=rule_for_entry)
         listed = [as_entry(e) for e in bases + subs if e["receipt"].get("passed")]
         on_frontier = {e["submission_id"] for e in frontier.pareto_frontier(listed)}
         for e in bases:
