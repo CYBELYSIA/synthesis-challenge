@@ -63,7 +63,7 @@ def test_replay_dispatches_rule_per_entry_by_merge_position():
     rules = {"old-be": "current_board_5", "new-be": "current_board_5_be_budget"}
     levels, _ = frontier.replay([b], [old_entry, new_entry], "0.05",
                                 rule_for_entry=lambda e: rules[e["submission_id"]])
-    assert levels["old-be"]["level"] == "valid"  # beaten by new-be, NOT significant under pre-#632 rule
+    assert levels["old-be"]["level"] == "valid"  # beaten by new-be, NOT significant under rule before PR 632
     assert levels["old-be"]["board_advancing"] is True
     assert levels["old-be"]["significance_witness"] is None
     assert levels["new-be"]["level"] == "significant_record"
@@ -83,5 +83,5 @@ def test_git_rule_lookup_keeps_pre_632_entries_on_current_board_5():
     lookup = site_data.significance_rule_lookup(ROOT)
     # h4-reto-d10-91q existed before PR #632 (341d729)
     assert lookup({"submission_id": "h4-reto-d10-91q"}) == "current_board_5"
-    # A hypothetical newly merged entry gets the post-#632 rule
+    # A hypothetical newly merged entry gets the rule after PR 632
     assert lookup({"submission_id": "hypothetical-brand-new-entry-xyz"}) == "current_board_5_be_budget"
