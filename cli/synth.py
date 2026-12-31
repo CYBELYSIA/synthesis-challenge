@@ -1705,8 +1705,18 @@ def submit_plan(root, sid, *, login, branch=None):
     prov = env.get("provenance", {})
     ai = " via ".join(x for x in (prov.get("agent_model"), prov.get("agent_harness")) if x) or "none"
     template = (root / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
+    art = env.get("artifact")
+    if env.get("family_id"):
+        kind = "`circuit.<member>.txt` (family)"
+    elif isinstance(art, dict) and art.get("kind"):
+        kind = f"`{art['kind']}`"
+    elif isinstance(art, dict) and art.get("path"):
+        kind = f"`{Path(art['path']).name}`"
+    else:
+        kind = "`circuit.txt`"
     body = pr_body(template, {
-        "Task": f"`{task}`",
+        "Task or family": f"`{task}`",
+        "Artifact kind": kind,
         "Method": f"{env['method']['name']} (tags: {', '.join(env['method']['tags']) or 'none'}; training regime: "
                   f"{env.get('training_regime') or 'not declared'})",
         "Local check": f"`make preflight AUTHOR={login}` passed, and the verifier reports {_reported(e)}.",
