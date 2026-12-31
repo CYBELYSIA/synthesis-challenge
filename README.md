@@ -11,7 +11,7 @@ Find cheaper fault-tolerant circuits for Hamiltonian evolution. A submission is 
 Can a certified circuit for the [Heisenberg ring of 100 spins](https://unitaryfoundation.github.io/synthesis-challenge/tasks/lattice-evolution.heisenberg-ring-100q-t100-eps1e-3.html) take fewer T gates than Childs, Maslov, Nam, Ross and Su could only estimate? The task, `lattice-evolution.heisenberg-ring-100q-t100-eps1e-3`, is the instance they costed ([arXiv:1711.10980](https://arxiv.org/abs/1711.10980), PNAS 2018) at n = 100, t = n and ε = 10⁻³.
 
 - **The figure to beat:** their best product formula takes 970,090,617 T (about 9.7 × 10⁸) by an empirical error estimate, and their fourth-order formula 1,352,640,988 T (about 1.35 × 10⁹).
-- **Where the board stands:** as of 2026-12-25, the best entry is the certified fourth-order baseline, [`submissions/baseline-heisenberg-ring-100q-suzuki4-11216-steps-certified/`](submissions/baseline-heisenberg-ring-100q-suzuki4-11216-steps-certified/), at 3,333,350,336 T in 11,216 steps. That is 3.44 times the first figure and 2.46 times the second. The board's home page computes this margin from the entries each time it is built, and `uv run --frozen python cli/synth.py frontier lattice-evolution.heisenberg-ring-100q-t100-eps1e-3` prints the current figures.
+- **Where the board stands:** as of 2026-12-30, the best entries are [`submissions/ring100-transported-fields/`](submissions/ring100-transported-fields/) at 345,472,996 T (T-depth 7,381,352, 50 ancillas) and [`submissions/ring100-balanced-transport/`](submissions/ring100-balanced-transport/) at 491,093,746 T (T-depth 11,569,052, 0 ancillas), both below the empirical estimates above. The board's home page computes this margin from the entries each time it is built, and `uv run --frozen python cli/synth.py frontier lattice-evolution.heisenberg-ring-100q-t100-eps1e-3` prints the current figures.
 - **The caveat:** their empirical counts are not certified. They extrapolate the error seen in simulations of small rings, and they average over random fields, where this task pins one field. An entry here comes with a proven bound on its worst-case error, for that one instance.
 - **Not the target:** their proven count for the fourth-order formula, 1,010,829,937,718 T, is already 303 times the baseline's. Most of that gap comes from the tighter bound used here, not from better compilation.
 
@@ -38,7 +38,7 @@ The commands need [uv](https://docs.astral.sh/uv/) and, once per clone, `uv sync
 
 ## Tasks
 
-Two tracks group the tasks. Tracks are never ranked or summed; each task, and each family, has its own frontier. [`TRACKS.md`](TRACKS.md) says what each one tests.
+Four tracks group the tasks. Tracks are never ranked or summed; each task, and each family, has its own frontier. [`TRACKS.md`](TRACKS.md) says what each one tests.
 
 The single tasks. Those at 36, 96 and 100 qubits are [checked by a bound](#tasks-at-application-size): the Heisenberg and Hubbard chains were added in 0.2.0, the Heisenberg ring and the Ising lattice in 0.4.0, the 10 × 5 Hubbard lattice and the Schwinger model in 0.5.0, the honeycomb Hubbard lattice in 0.6.0, the 6 × 6 Heisenberg lattice in 0.7.0, the mixed-field Ising chain in 0.14.0, and the open kagome Hubbard lattice in 0.18.0. Stretched N₂ was added in 0.3.0, stretched BeH₂ in 0.7.0 and the NMR spins of difluoroheptane in 0.18.0:
 
@@ -53,14 +53,14 @@ The single tasks. Those at 36, 96 and 100 qubits are [checked by a bound](#tasks
 | `lattice-evolution` | Fermi–Hubbard 2×2 (a 4-site ring) | 8 | 4 | 0.26 | scored |
 | `lattice-evolution` | Fermi–Hubbard 1×4 chain, controlled | 8 + 1 | 3 | 0.28 | scored |
 | `lattice-evolution` | Heisenberg chain with a disordered Z field | 10 | 0 | 0.11 | scored |
-| `lattice-evolution` | Heisenberg chain with a disordered Z field, 100 sites | 100 | 0 | 0.4 | scored, by a bound |
-| `lattice-evolution` | Fermi–Hubbard chain, 50 sites | 100 | 0 | 0.97 | scored, by a bound |
-| `lattice-evolution` | Heisenberg ring with a disordered Z field, 100 sites, as costed by Childs et al. | 100 | 0 | 100 | scored, by a bound |
-| `lattice-evolution` | transverse-field Ising model, open 10×10 lattice | 100 | 0 | 0.4 | scored, by a bound |
-| `lattice-evolution` | Fermi–Hubbard model, open 10×5 lattice, U = 4 | 100 | 0 | 0.97 | scored, by a bound |
-| `lattice-evolution` | Schwinger model, 50 spatial sites, electric interaction truncated (Farrell et al.) | 100 | 0 | 0.38 | scored, by a bound |
+| `lattice-evolution` | Heisenberg chain with a disordered Z field, 100 sites | 100 | 50 | 0.4 | scored, by a bound |
+| `lattice-evolution` | Fermi–Hubbard chain, 50 sites | 100 | 50 | 0.97 | scored, by a bound |
+| `lattice-evolution` | Heisenberg ring with a disordered Z field, 100 sites, as costed by Childs et al. | 100 | 50 | 100 | scored, by a bound |
+| `lattice-evolution` | transverse-field Ising model, open 10×10 lattice | 100 | 50 | 0.4 | scored, by a bound |
+| `lattice-evolution` | Fermi–Hubbard model, open 10×5 lattice, U = 4 | 100 | 50 | 0.97 | scored, by a bound |
+| `lattice-evolution` | Schwinger model, 50 spatial sites, electric interaction truncated (Farrell et al.) | 100 | 50 | 0.38 | scored, by a bound |
 | `lattice-evolution` | the same Schwinger model at Farrell et al.'s longest time | 100 | 50 | 14 | scored, by a bound |
-| `lattice-evolution` | Fermi–Hubbard model, open honeycomb lattice of 50 sites, U = 4 | 100 | 0 | 0.97 | scored, by a bound |
+| `lattice-evolution` | Fermi–Hubbard model, open honeycomb lattice of 50 sites, U = 4 | 100 | 50 | 0.97 | scored, by a bound |
 | `lattice-evolution` | Fermi–Hubbard model, 4×4 kagome lattice of 48 sites with open edges (the MegaQuOp benchmark lattice of Erickson et al., there periodic), U = 4 | 96 | 50 | 12.8 | scored, by a bound |
 | `lattice-evolution` | Heisenberg model with a disordered Z field, open 6×6 lattice | 36 | 0 | 0.4 | scored, by a bound |
 
