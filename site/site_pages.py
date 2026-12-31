@@ -1442,7 +1442,7 @@ def arith_task_page(board, tid):
     spec = task["spec"]
     P = _shell(task_title(task), f"tasks/{tid}.html", prose(task["description"]), status, rel,
                description=task["description"], sub=tid)
-    P.append("<section class=facts><dl class=facts>"
+    P.append("<section class=facts>" + site_pictures.figure(task) + "<dl class=facts>"
              f"<dt>Task id</dt><dd><code>{esc(tid)}</code></dd>"
              f"<dt>Function</dt><dd>{esc(spec['function'])}</dd>"
              f"<dt>Bits</dt><dd>{esc(spec['input_bits'])}\u2192{esc(spec['output_bits'])}</dd>"
@@ -1914,8 +1914,6 @@ def block_task_page(board, tid):
     P.append(block_note(rel))
     worked = cheapest_reference({"baselines": tb["baselines"], "submissions": []}, axes)
     picture = site_pictures.figure(task)
-    if not picture and (why := site_pictures.block_missing_reason(task)):
-        picture = f"<p class=hint>{esc(why)}</p>"
     P.append(site_block.block(task, best=best_so_far(tb, axes, rel), worked_entry=worked[axes[0]]["id"] if worked else None,
                               rel=rel, picture=picture, purpose=site_purpose.rows([task], rel=rel)))
     P.append(_block_details(task, tid, rel))
@@ -2474,7 +2472,12 @@ def _citation():
     """(title, author) of the board as CITATION.cff gives them."""
     text = (ROOT / "CITATION.cff").read_text(encoding="utf-8")
     title = re.search(r'^title: "(.+)"$', text, re.M)[1]
-    author = re.search(r'^authors:\n  - name: "(.+)"$', text, re.M)[1]
+    block = re.search(r"^authors:\n((?:  .*\n)+)", text, re.M)[1]
+    names = []
+    for item in re.split(r"^  - ", block, flags=re.M)[1:]:
+        fields = dict(re.findall(r'^\s*([a-z-]+): "(.+)"$', "  " + item, re.M))
+        names.append(fields.get("name") or f"{fields['given-names']} {fields['family-names']}")
+    author = names[0] if len(names) == 1 else ", ".join(names[:-1]) + (", and " if len(names) > 2 else " and ") + names[-1]
     return title, author
 
 

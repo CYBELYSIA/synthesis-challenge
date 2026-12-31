@@ -294,27 +294,77 @@ def memoize_heavy(root=ROOT, *, cache_dir, cold=False, shard=None):
     return done
 
 
+def _suite_rule_at(root, rev):
+    """Return suite.json's significance_rule at git revision `rev`, or None if absent/unreadable."""
+    proc = subprocess.run(
+        ["git", "-C", str(root), "show", f"{rev}:suite/suite.json"],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        return None
+    try:
+        rule = json.loads(proc.stdout).get("significance_rule")
+    except ValueError:
+        return None
+    return rule if rule in frontier.SIGNIFICANCE_RULES else None
+
+
+def _ls_tree_submissions(root, commit):
+    """Return the set of submission IDs present on main just before `commit`, raising if history is unavailable."""
+    proc = subprocess.run(
+        ["git", "-C", str(root), "ls-tree", "--name-only", f"{commit}^1:submissions"],
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"cannot read submissions before rule boundary {commit[:12]} in {root} "
+            f"(shallow clone or missing git history): {proc.stderr.strip()}"
+        )
+    return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
+
+
 def significance_rule_lookup(root=ROOT, suite=None):
     """Return a callable mapping a replay entry dict to its significance rule by merge position.
 
-    Reads only git history relative to `frontier.RULE_BOUNDARIES` (and never entry/envelope fields).
+    Reads only git history relative to `frontier.RULE_BOUNDARIES` and first-parent commits on
+    `main` that changed `significance_rule` in `suite/suite.json` (never entry/envelope fields).
     Entries present before a boundary commit keep the rule that was in force when they merged.
+    Raises RuntimeError when `root` is a git repository whose boundary history cannot be read.
     """
+    root = pathlib.Path(root)
     default_rule = (suite or {}).get("significance_rule")
     if default_rule not in frontier.SIGNIFICANCE_RULES:
         default_rule = frontier.DEFAULT_SIGNIFICANCE_RULE
+    if not (root / ".git").exists():
+        return lambda _entry: default_rule
+
     # Each entry is (set_of_sids_before_boundary, rule_name).
+    seen_commits = set()
     boundaries = []
     for commit, rule_name in frontier.RULE_BOUNDARIES:
-        try:
-            proc = subprocess.run(
-                ["git", "-C", str(root), "ls-tree", "--name-only", f"{commit}^1:submissions"],
-                check=True, capture_output=True, text=True,
-            )
-            before = {line.strip() for line in proc.stdout.splitlines() if line.strip()}
-            boundaries.append((before, rule_name))
-        except (subprocess.CalledProcessError, OSError):
-            continue
+        seen_commits.add(commit)
+        boundaries.append((_ls_tree_submissions(root, commit), rule_name))
+
+    # Also detect any first-parent commits that changed suite/suite.json's significance_rule so
+    # a future rule PR switches itself on automatically when merged.
+    log = subprocess.run(
+        ["git", "-C", str(root), "log", "--first-parent", "--reverse",
+         "-G", '"significance_rule"', "--format=%H", "--", "suite/suite.json"],
+        capture_output=True, text=True,
+    )
+    if log.returncode == 0:
+        prev_rule = frontier.DEFAULT_SIGNIFICANCE_RULE
+        for commit in (line.strip() for line in log.stdout.splitlines() if line.strip()):
+            if commit in seen_commits:
+                cur = _suite_rule_at(root, commit)
+                if cur is not None:
+                    prev_rule = cur
+                continue
+            cur = _suite_rule_at(root, commit)
+            if cur is not None and cur != prev_rule:
+                boundaries.append((_ls_tree_submissions(root, commit), cur))
+                seen_commits.add(commit)
+                prev_rule = cur
 
     def _lookup(entry):
         sid = entry.get("submission_id")
@@ -325,6 +375,43 @@ def significance_rule_lookup(root=ROOT, suite=None):
         return rule if boundaries else default_rule
 
     return _lookup
+
+
+def memoize_bound(root=ROOT, *, cache_dir, cold=False, shard=None, jobs=4):
+    """Verify non-heavy bound-checked formula entries missing from the memo, in parallel workers, and memoize them.
+
+    site.yml runs this in parallel matrix jobs before the board's build so bound verification scales horizontally
+    across runners and never crowds the build step's 28-minute ceiling.
+    """
+    root = pathlib.Path(root)
+    suite = verify.load_suite()
+    heavy = verify.heavy_task_ids(suite)
+    bound = {t["id"] for t in suite.get("tasks", []) if t.get("check") == "bound" and t["id"] not in heavy}
+    memo = board_memo.Memo(cache_dir, root, suite, memo_key_paths(), cold=cold)
+    dirs = [d for d in sorted((root / "submissions").glob("*/"))
+            if (d / verify.ENVELOPE_FILE).is_file() and verify.SUBMISSION_ID_RE.fullmatch(d.name)
+            and verify.entry_task_id(d) in bound]
+    if shard is not None:
+        import shards
+        import verify_changed
+        part = shards.split({d.name: verify_changed.sweep_cost(d) for d in dirs}, shard[1])[shard[0] - 1]
+        dirs = [d for d in dirs if d.name in part]
+    todo = [d for d in dirs if memo.lookup(d.name, d) is None]
+    if not todo:
+        return []
+    import worker_pool
+    done = []
+    if jobs and jobs > 1 and len(todo) > 1:
+        for d, receipt in zip(todo, worker_pool.map_verify(todo, jobs=jobs)):
+            print(f"verifying {d.name}", flush=True)
+            memo.store(d.name, receipt)
+            done.append(d.name)
+    else:
+        for d in todo:
+            print(f"verifying {d.name}", flush=True)
+            memo.store(d.name, verify.verify_submission_dir(d))
+            done.append(d.name)
+    return done
 
 
 def load_board(root=ROOT, *, cache_dir=None, jobs=None, cold=False, prune_memo=False):

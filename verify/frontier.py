@@ -262,6 +262,9 @@ def significance_verdict(candidate: dict, significance_frontier, bar: Fraction, 
         # the candidate must be <= on all three axes and cut >= 1 axis by `bar`.
         if None in new:
             return _eps_dominance_verdict(candidate, significance_frontier, bar, names, new)
+    # Preserves #632's reading of #573 for entries merged after 341d729: for block-encoding
+    # tasks, `fits_budget(new, old) or new[2] < old[2]` holds for every pair, so the qubit
+    # budget does not limit block-encoding significance under `current_board_5_be_budget`.
     allow_be_smaller_budget = (rule == "current_board_5_be_budget")
     witness, reason, best, witnesses, sizes = None, None, 0, {}, {}
     for point in significance_frontier:
