@@ -63,7 +63,7 @@ def build_report(suite=None):
         if t.get("check") != "bound":
             continue
         model = t.get("model")
-        order = EXPANSION_BY_MODEL.get(model, DEFAULT_EXPANSION)
+        order = baselines.certified_expansion(t)
         is_mixed = bool(t.get("mixtures")) or "-mixed" in t["id"]
         if is_mixed:
             ratio = None
