@@ -1196,7 +1196,7 @@ def _task_page(built, baselines_, submissions, frontier_, role="scored"):
     _, board = built
     tb = board["tasks"][SMOKE]
     tb = {**tb, "task": {**tb["task"], "role": role}, "baselines": baselines_, "submissions": submissions,
-          "frontier": frontier_, "cells": {0: frontier_}}
+          "frontier": frontier_, "general_frontier": [], "cells": {0: frontier_}}
     page = site_pages.task_page({**board, "tasks": {**board["tasks"], SMOKE: tb}}, SMOKE)
     found = re.findall(r"<p class=reference>.*?</p>", page)
     return page, (found[0] if found else "")

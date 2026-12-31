@@ -61,17 +61,12 @@ def test_training_regime_is_required_by_new_and_warned_about_by_verify(sandbox, 
     env = json.loads(p.read_text())
     del env["training_regime"]
     p.write_text(json.dumps(env, indent=1) + "\n")
-    assert synth.main(["verify", "no-regime", "--json"]) == 0
-    out, err = capsys.readouterr()
-    assert json.loads(out)["passed"] and "does not declare training_regime" in err
-    assert [w for w in json.loads(out)["warnings"] if "training_regime" in w] and "warning" not in out.split("{")[0]
-    # An entry that fails has a bigger problem, so only its reason is reported.
-    real = verify.verify_submission_dir
-    monkeypatch.setattr(verify, "verify_submission_dir",
-                        lambda d, **kw: {**real(d, **kw), "passed": False, "reason": "no"})
     assert synth.main(["verify", "no-regime", "--json"]) == 1
     out, err = capsys.readouterr()
-    assert json.loads(out)["warnings"] == [] and "training_regime" not in err
+    data = json.loads(out)
+    assert data["passed"] is False
+    assert "$.training_regime is required" in data["receipt"]["reason"]
+    assert data["warnings"] == [] and "training_regime" not in err
 
 
 def test_a_baseline_gets_no_training_regime_warning(capsys):
@@ -1384,8 +1379,9 @@ def test_submit_is_a_dry_run_unless_told_yes(submit_repo, capsys):
     out = capsys.readouterr().out
     assert calls == [] and "Dry run: nothing was changed" in out
     assert "git switch -c submit-my-entry" in out and "gh pr create" in out and "git push -u origin" in out
-    body = out[out.index("**Task:**"):out.index("Dry run")].strip() + "\n"
-    assert f"**Task:** `{SMOKE}`" in body and "a trial (tags: trotter-product; training regime: general)" in body
+    body = out[out.index("**Task or family:**"):out.index("Dry run")].strip() + "\n"
+    assert f"**Task or family:** `{SMOKE}`" in body and "a trial (tags: trotter-product; training regime: general)" in body
+    assert "**Artifact kind:** `synthesis-circuit`" in body
     assert "`make preflight AUTHOR=someone` passed, and the verifier reports T-count " in body
     assert "**AI assistance:** Claude Opus 5.5 via Claude Code" in body
     assert not any(rx.search(body) for _, rx in check_prose.SCAFFOLDING)
@@ -1402,7 +1398,7 @@ def test_submit_yes_branches_commits_checks_pushes_and_opens_in_that_order(submi
     assert calls[5] == ["git", "push", "-u", "origin", "submit-my-entry"]
     pr = calls[6]
     assert pr[pr.index("--repo") + 1] == synth.REPO and pr[pr.index("--head") + 1] == "submit-my-entry"
-    assert pr[pr.index("--base") + 1] == "main" and pr[-1].startswith("**Task:**")
+    assert pr[pr.index("--base") + 1] == "main" and pr[-1].startswith("**Task or family:**")
     assert pr[-1] == calls[4][calls[4].index("--body") + 1]  # preflight checked the very description it opens
     assert not any("--force" in c or "-f" in c for c in calls)
 
