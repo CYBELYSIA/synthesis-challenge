@@ -79,3 +79,26 @@ def test_mg24_pauli_generator_deterministic():
     assert m_pf["alpha_traceless"] == m_il["alpha_traceless"]
     assert m_pf["pauli_weight_median"] < m_il["pauli_weight_median"]
     assert m_pf["units"] == "MeV"
+
+
+def test_paulis_data_rejects_over_63_qubits(monkeypatch):
+    monkeypatch.setattr(verify, "task_data", lambda task: {})
+    task = {"id": "block-encoding.too-wide", "system_qubits": 64, "target": {"form": "paulis-data"}}
+    with pytest.raises(RuntimeError, match="at most 63 system qubits"):
+        verify.block_encoding_target(task)
+
+
+def test_block_details_handles_task_without_electrons():
+    import site_pages
+    task = {
+        "id": "block-encoding.toy-pauli",
+        "description": "Toy Pauli target",
+        "delta": 0.01,
+        "units": "MeV",
+        "qpe": {"target_accuracy": 0.01},
+        "track": "block-encoding",
+        "target": {"form": "paulis", "terms": [["ZI", 1.0]]},
+    }
+    html = site_pages._block_details(task, task["id"], "..")
+    assert "<dt>Electrons</dt>" not in html
+    assert "0.01 MeV" in html

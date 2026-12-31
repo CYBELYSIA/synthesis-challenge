@@ -1791,6 +1791,9 @@ def block_encoding_target(task: dict):
     if form == "paulis":
         return _canonical_pauli_terms(t["terms"], task["system_qubits"], task["id"])
     if form == "paulis-data":
+        n = task["system_qubits"]
+        if n > 63:
+            raise RuntimeError(f"{task['id']}: paulis-data int64 masks support at most 63 system qubits (got {n})")
         z = task_data(task)
         if not isinstance(z, dict) or not {"x_mask", "z_mask", "coeff"} <= set(z):
             raise RuntimeError(f"{task['id']}: its data file holds no x_mask, z_mask and coeff")
@@ -1799,7 +1802,6 @@ def block_encoding_target(task: dict):
         co = np.asarray(z["coeff"], dtype=float)
         if not (xm.ndim == zm.ndim == co.ndim == 1 and len(xm) == len(zm) == len(co)):
             raise RuntimeError(f"{task['id']}: paulis-data arrays must be 1D of equal length")
-        n = task["system_qubits"]
         pairs = [(_masks_to_pauli(int(x), int(z_), n), float(c)) for x, z_, c in zip(xm, zm, co)]
         return _canonical_pauli_terms(pairs, n, task["id"])
     n = t["orbitals"]
