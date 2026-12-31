@@ -416,7 +416,7 @@ def test_a_reused_receipt_equals_a_fresh_one_after_changes_it_does_not_depend_on
         assert list(reused[sid]) == list(fresh) and reused[sid]["suite_version"] == "9.9.9"
 
     # A module the exact path does not run changes.
-    append(tree / "verify" / "certified.py")
+    append(tree / "verify" / "certified.py", "\n_MEMO_SENTINEL = 1\n")
     memo = board_memo.Memo(cache, tree, verify.load_suite(), site_data.memo_key_paths())
     assert memo.lookup(BOUND, tree / "submissions" / BOUND) is None
     reused = memo.lookup(EXACT, tree / "submissions" / EXACT)
