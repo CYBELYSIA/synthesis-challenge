@@ -408,6 +408,17 @@ dl.facts .hint{{color:#666;margin-left:8px}}
 .pic .atom.el-Li{{fill:var(--ac);fill-opacity:.22}}
 .pic .atom.el-Be{{fill:var(--ac);fill-opacity:.12}}
 .pic .atom.el-N{{fill:var(--mut);fill-opacity:.35}}
+.pic .curve{{fill:none;stroke:var(--ac);stroke-width:2;stroke-linejoin:round}}
+.pic .point{{fill:var(--ac)}}
+.pic .bit{{fill:var(--bg);stroke:var(--ink);stroke-width:1}}
+.pic .bit.full{{fill:var(--soft)}}
+.pic .frame{{fill:none;stroke:var(--ln);stroke-width:1}}
+.pic .heat{{fill:none;stroke:var(--ac);stroke-width:1;shape-rendering:crispEdges}}
+.pic .h1{{stroke-opacity:.16}}
+.pic .h2{{stroke-opacity:.36}}
+.pic .h3{{stroke-opacity:.62}}
+.pic .h4{{stroke-opacity:1}}
+.pic.thumb .bit{{stroke-width:.6}}
 .pic.thumb{{float:right;width:108px;margin:0 0 6px 10px}}
 .pic.thumb .el{{font-size:9.5px}}
 .pic.thumb .bond{{stroke-width:2}}

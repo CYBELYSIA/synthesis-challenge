@@ -1470,7 +1470,7 @@ def arith_task_page(board, tid):
     bar = suite["significance_bar"]
     P = _shell(task_title(task), f"tasks/{tid}.html", prose(task["description"]), status, rel,
                description=task["description"], sub=tid)
-    P.append("<section class=facts><dl class=facts>"
+    P.append("<section class=facts>" + site_pictures.figure(task) + "<dl class=facts>"
              f"<dt>Task id</dt><dd><code>{esc(tid)}</code></dd>"
              f"<dt>Task file</dt><dd><a href='{REPO}/suite/tasks/{esc(tid)}.json'><code>suite/tasks/{esc(tid)}.json</code></a></dd>"
              f"<dt>Function</dt><dd>{esc(spec['function'])}</dd>"
@@ -1973,8 +1973,6 @@ def block_task_page(board, tid):
     P.append(block_note(rel))
     worked = cheapest_reference({"baselines": tb["baselines"], "submissions": []}, axes)
     picture = site_pictures.figure(task)
-    if not picture and (why := site_pictures.block_missing_reason(task)):
-        picture = f"<p class=hint>{esc(why)}</p>"
     P.append(site_block.block(task, best=best_so_far(tb, axes, rel), worked_entry=worked[axes[0]]["id"] if worked else None,
                               rel=rel, picture=picture, purpose=site_purpose.rows([task], rel=rel)))
     P.append(_block_details(task, tid, rel))

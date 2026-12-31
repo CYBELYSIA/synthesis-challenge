@@ -62,12 +62,12 @@ ROTATION_AXES = ("rotation_count", "rotation_depth")
 # The block-encoding track (issue 381): its ranked axes are alpha_x_t, t_depth and logical_qubits; alpha, t_per_use and
 # qpe_uses are shown and never ranked. Empty on every other row.
 BLOCK_FIELDS = ("alpha_x_t", "logical_qubits", "alpha", "t_per_use", "qpe_uses", "gradient_t_count",
-                "and_gadgets", "and_unc_gadgets", "t_per_use_meas_eq", "alpha_x_t_meas_eq")
+                "and_gadgets", "and_unc_gadgets")
+DERIVED_BLOCK_FIELDS = ("t_per_use_meas_eq", "alpha_x_t_meas_eq")
 
 
 def _block_values(res):
-    vals = {a: res.get(a) for a in ("alpha_x_t", "logical_qubits", "alpha", "t_per_use", "qpe_uses",
-                                    "gradient_t_count", "and_gadgets", "and_unc_gadgets")}
+    vals = {a: res.get(a) for a in BLOCK_FIELDS}
     meas = site_block.measurement_assisted_estimate(res) if res.get("alpha_x_t") is not None else None
     vals["t_per_use_meas_eq"] = meas["t_per_use_meas_eq"] if meas else None
     vals["alpha_x_t_meas_eq"] = meas["alpha_x_t_meas_eq"] if meas else None
@@ -92,7 +92,7 @@ def _member_rows(e, board, common):
                "achieved_error": err.get("achieved_error"), "numerical_upper_bound": err.get("numerical_upper_bound"),
                "error_target": _error_target(err), "error_kind": _error_kind(err),
                "tolerance": err.get("tolerance"),
-               **dict.fromkeys(BLOCK_FIELDS), "delta_target": None}
+               **dict.fromkeys(BLOCK_FIELDS + DERIVED_BLOCK_FIELDS), "delta_target": None}
 
 
 def leaderboard_rows(board):
