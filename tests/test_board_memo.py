@@ -125,7 +125,8 @@ def test_every_entry_is_on_the_path_it_was_picked_for(tree):
     for sid in ENTRIES:
         _, _, deps = board_memo.dependencies(tree / "submissions" / sid, sid, ctx)
         assert "whole" not in deps["verifier"], sid
-        runs[sid] = {f for f in board_memo.PATH_MODULES if isinstance(deps["verifier"][f], str)}
+        runs[sid] = {f for f in board_memo.PATH_MODULES
+                     if isinstance(deps["verifier"][f], str) or deps["verifier"][f][0] == "reachable"}
     assert runs == {EXACT: set(), EXACT_B: set(), FAMILY: set(), MIXED: {"verify/mixtures.py"},
                     BOUND: {"verify/certified.py", "verify/mixtures.py"}}
 
@@ -164,7 +165,14 @@ def test_a_change_to_a_tasks_caps_recomputes_only_its_entries(tree, tmp_path):
 def test_a_change_to_a_verifier_module_recomputes_the_entries_whose_path_runs_it(tree, tmp_path, rel, expected):
     cache = tmp_path / "memo"
     warm(tree, cache)
-    append(tree / rel)
+    if rel == "verify/frontier.py":
+        fp = tree / rel
+        fp.write_text(fp.read_text().replace('OBJECTIVES = ("t_count", "t_depth", "ancillas")',
+                                             'OBJECTIVES = ("t_count", "ancillas", "t_depth")', 1))
+    elif rel in ("verify/certified.py", "verify/mixtures.py"):
+        append(tree / rel, "\n_MEMO_SENTINEL = 1\n")
+    else:
+        append(tree / rel)
     assert build(tree, cache)[1] == expected
 
 
@@ -281,10 +289,13 @@ def test_suite_fields_a_receipt_reads_recompute_the_entries_that_read_them(tree,
 def test_the_environment_recomputes_every_entry(tree, tmp_path, monkeypatch):
     cache = tmp_path / "memo"
     warm(tree, cache)
+    # Dev-only lockfile changes do not invalidate verified receipts.
     append(tree / "uv.lock")
-    assert build(tree, cache)[1] == ALL
+    assert build(tree, cache)[1] == set()
     real = board_memo.environment
     monkeypatch.setattr(board_memo, "environment", lambda r, p: {**real(r, p), "numpy": "0.0.0"})
+    assert build(tree, cache)[1] == ALL
+    monkeypatch.setattr(board_memo, "environment", lambda r, p: {**real(r, p), "mpmath": "0.0.0"})
     assert build(tree, cache)[1] == ALL
     # A file added to memo_key_paths is in every key.
     monkeypatch.setattr(board_memo, "environment", real)
@@ -295,6 +306,34 @@ def test_the_environment_recomputes_every_entry(tree, tmp_path, monkeypatch):
     assert build(tree, cache)[1] == ALL
     extra.write_text("two\n")
     assert build(tree, cache)[1] == ALL
+
+
+def test_frontier_replay_edit_and_dead_certified_helper_keep_memo_valid(tree, tmp_path):
+    cache = tmp_path / "memo"
+    warm(tree, cache)
+    # Editing replay / adding an uncalled helper in frontier.py keeps every receipt valid.
+    append(tree / "verify" / "frontier.py", "\ndef _unused_rule_helper():\n    return 42\n")
+    assert build(tree, cache)[1] == set()
+    # Adding an uncalled helper at the end of certified.py keeps every receipt valid.
+    append(tree / "verify" / "certified.py", "\ndef _unused_certified_helper():\n    return 99\n")
+    assert build(tree, cache)[1] == set()
+    # Changing frontier.OBJECTIVES (which verify.py actually reads) invalidates every entry.
+    fp = tree / "verify" / "frontier.py"
+    src = fp.read_text()
+    old = 'OBJECTIVES = ("t_count", "t_depth", "ancillas")'
+    new = 'OBJECTIVES = ("t_count", "ancillas", "t_depth")'
+    assert old in src
+    fp.write_text(src.replace(old, new, 1))
+    assert build(tree, cache)[1] == ALL
+
+
+def test_the_names_verify_py_reads_from_frontier_are_in_always_sliced_modules():
+    tree = ast.parse((ROOT / "verify" / "verify.py").read_text())
+    used = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "frontier":
+            used.add(node.attr)
+    assert used <= set(board_memo.ALWAYS_SLICED_MODULES["verify/frontier.py"])
 
 
 def test_a_misplaced_or_stale_memo_file_is_never_served(tree, tmp_path):
@@ -344,7 +383,7 @@ def test_cold_recomputes_everything_and_prune_keeps_only_what_was_used(tree, tmp
     assert verified == ALL
     assert memo.prune() == 1
     assert len(list(cache.glob("*.json"))) == len(ENTRIES)
-    append(tree / "verify" / "certified.py")
+    append(tree / "verify" / "certified.py", "\n_MEMO_SENTINEL = 1\n")
     _, verified, memo = build(tree, cache)
     assert verified == {BOUND} and memo.prune() == 1
 
