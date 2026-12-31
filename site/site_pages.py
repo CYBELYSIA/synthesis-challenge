@@ -68,9 +68,11 @@ MODEL_NAME = {
     "ising_mixed_chain": "Mixed-field Ising chain",
     "hubbard_grid": "Hubbard lattice 10x5",
     "hubbard_honeycomb": "Hubbard honeycomb",
+    "hubbard_kagome_open": "Hubbard kagome, open",
     "schwinger_truncated": "Schwinger model",
     "schwinger_truncated_t14": "Schwinger model (t = 14)",
     "phi4_2x4": "Lattice \u03c6\u2074 (2 sites)",
+    "nmr_difluoroheptane_10spin_1t": "NMR spins of difluoroheptane, 1 T",
 }
 
 
@@ -458,7 +460,56 @@ def entry_about(board, e):
     return ""
 
 
-def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about=""):
+def pauli_layer_matches(entries):
+    """Map each board-advancing entry weakly dominated under (count, pauli_layers, ancillas) to a factual note.
+
+    Compares each entry against earlier passed entries (baselines first, then merge order). Returns
+    `{entry_id: label}` naming the measured fact against the earliest matching witness, e.g.
+    `same Pauli layers as <entry>` when Pauli layers are equal (or `no fewer Pauli layers than <entry>` when the
+    earlier entry has strictly fewer). Entries without a numeric `pauli_layers` figure are skipped.
+    """
+    notes = {}
+    earlier_canon = []
+    for e in sorted(entries, key=lambda x: (not x.get("baseline"), x.get("merge_index") if x.get("merge_index") is not None else -1, x["id"])):
+        r = e.get("receipt") or {}
+        if not r.get("passed") or e.get("family_id"):
+            continue
+        res = r.get("resources") or {}
+        pl = res.get("pauli_layers")
+        if not (isinstance(pl, int) and not isinstance(pl, bool)):
+            continue
+        axes = frontier.objectives(res)
+        if axes == frontier.BLOCK_AXES:
+            continue
+        canon = (res[axes[0]], pl, res[axes[2]])
+        if e.get("board_advancing") and not e.get("baseline"):
+            for prev_id, prev_canon in earlier_canon:
+                if frontier.weakly_dominates(prev_canon, canon):
+                    if prev_canon[1] == pl:
+                        notes[e["id"]] = f"same Pauli layers as {prev_id}"
+                    else:
+                        notes[e["id"]] = f"no fewer Pauli layers than {prev_id}"
+                    break
+        earlier_canon.append((e["id"], canon))
+    return notes
+
+
+BASELINE_CLASS_LABEL = {
+    "published_single_paper": ("published method", "published single-paper baseline construction as specified"),
+    "tuned_combination": ("tuned baseline", "maintainer-tuned combination of techniques or compiler default"),
+}
+
+
+def baseline_class_chip(e):
+    """Short provenance label for a baseline separating published single-paper methods from tuned combinations."""
+    cls = e.get("baseline_class") if e.get("baseline") else None
+    if cls not in BASELINE_CLASS_LABEL:
+        return ""
+    label, title = BASELINE_CLASS_LABEL[cls]
+    return f" <span class='srcchip {esc(cls)}' title='{esc(title)}'>{esc(label)}</span>"
+
+
+def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="", pauli_layer_note=""):
     """One entry as a table row, with `about` in small type under its name.
 
     An entry has no figure on another gate set's axes, so those cells hold a dash.
@@ -482,15 +533,23 @@ def entry_row(e, rel="", *, axes=frontier.OBJECTIVES, show_tags=False, about="")
     if r.get("track_id") == "block-encoding" and tuple(axes) != frontier.BLOCK_AXES:
         res = {}  # its figures are on other axes, shown on its task's page
     badges = badge_chips(e)
+    if pauli_layer_note:
+        flag = ("<span class=badge title='Weakly dominated under schedule-independent Pauli layers "
+                "(pulling all Cliffords to the end); does not imply gate reordering'>"
+                f"{esc(pauli_layer_note)}</span>")
+        badges = f"{badges} {flag}" if badges else flag
     lvl_cell = level_chip(e) + (f" {badges}" if badges else "")
-    tag_attr = f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'" if show_tags else ""
+    bcls = e.get("baseline_class") or ""
+    tag_attr = (f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'"
+                + (f" data-baseline-class='{esc(bcls)}'" if bcls else "")) if show_tags else ""
     tag_cell = (f"<td data-label='Method tags'><span>{''.join(f'<span class=tagpill>{esc(t)}</span>' for t in tags) or '-'}</span></td>"
                 if show_tags else "")
     return (f"<tr{tag_attr}>"
-            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}"
+            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}{baseline_class_chip(e)}"
             + (f"<span class=about>{esc(about)}</span>" if about else "") + "</td>"
             f"<td data-label=Level><span>{lvl_cell}</span></td>"
             + "".join(f"<td class=num data-label='{_axis_label(a)}'>{num(res.get(a, '-'))}</td>" for a in axes) +
+            f"<td class='num unranked' data-label='Pauli layers'>{num(res.get('pauli_layers', '-'))}</td>"
             f"<td class=num data-label='2q gates'>{num(res.get('two_qubit_count', '-'))}</td>"
             f"<td class=num data-label='2q depth'>{num(res.get('two_qubit_depth', '-'))}</td>"
             f"<td class=num data-label='Error / target'>{ratio}</td>"
@@ -503,6 +562,7 @@ def table_head(axes=frontier.OBJECTIVES, rel="", *, show_tags=False):
     """The head of a table of entry_row rows that show `axes`."""
     return (f"<table class='board entries'{' data-filterable' if show_tags else ''}><thead><tr><th>Entry</th><th>{term('level', 'Level', rel)}</th>"
             + "".join(f"<th class=num>{axis_head(a, rel)}</th>" for a in axes)
+            + "<th class='num unranked' title='commuting rotation layers (not ranked)'>Pauli layers<br><small>not ranked</small></th>"
             + "<th class=num>2q gates</th><th class=num>2q depth</th>"
             f"<th class=num>{term('error', '&epsilon;<sub>op</sub>/&epsilon;', rel)}</th>"
             + ("<th>Method tags</th>" if show_tags else "") + "<th>Authors</th></tr></thead><tbody>")
@@ -757,7 +817,9 @@ def baseline_progress(board, rel=""):
         top = leader(b, size)
         cut = None
         if base and top:
-            cut = Fraction(value(base) - value(top), value(base)) if value(base) else Fraction(0)
+            # Fraction(x) is exact for an int and for a float: alpha x T per use on the block-encoding track is a
+            # float, which Fraction(numerator, denominator) refuses.
+            cut = (Fraction(value(base)) - Fraction(value(top))) / Fraction(value(base)) if value(base) else Fraction(0)
         out.append({"title": title, "href": href, "track": track, "axis": axis, "size": size, "base": base, "top": top,
                     "base_value": value(base) if base else None, "top_value": value(top) if top else None, "cut": cut})
     return out
@@ -1390,7 +1452,7 @@ def arith_task_page(board, tid):
              f"<dt>Significance rule</dt><dd>eps-dominance ({esc(suite['significance_bar'])})</dd>"
              "</dl></section>")
     P.append("<h2 id=entries>Entries</h2>")
-    P.append(table_head(axes, rel) + "".join(entry_row(e, axes, rel) for e in all_entries) + "</tbody></table>")
+    P.append(table_head(axes, rel) + "".join(entry_row(e, rel, axes=axes) for e in all_entries) + "</tbody></table>")
     P.append(_close(rel))
     return "\n".join(P)
 
@@ -1462,7 +1524,6 @@ def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
         if not r.get("passed"):
             continue
         res = r.get("resources") or {}
-        err = r.get("error") or {}
         if "max_gates" in caps and _is_int(res.get("total_gates")):
             _record("gates", res["total_gates"], caps["max_gates"])
         if "max_dense_ops" in caps:
@@ -1473,11 +1534,15 @@ def task_cap_headroom(tb, near_threshold=CAP_NEAR_BINDING):
             if _is_int(used_dense) and _is_int(dcap):
                 _record("dense_ops", used_dense, dcap)
         if "max_terms" in caps:
-            used_terms = res.get("terms") if _is_int(res.get("terms")) else r.get("terms")
+            used_terms = res.get("terms")
+            if not _is_int(used_terms) and not res.get("blocks"):
+                rotations, steps = res.get("rotations"), res.get("steps")
+                if _is_int(rotations) and _is_int(steps) and steps > 0 and rotations % steps == 0:
+                    used_terms = rotations // steps
             if _is_int(used_terms):
                 _record("terms", used_terms, caps["max_terms"])
         if "max_work" in caps:
-            used_work = err.get("work") if _is_int(err.get("work")) else r.get("work")
+            used_work = r.get("bound_work")
             if _is_int(used_work):
                 _record("work", used_work, caps["max_work"])
 
@@ -1546,6 +1611,44 @@ def cap_headroom_html(tb, near_threshold=CAP_NEAR_BINDING):
         items = "".join(f"<li>{esc(x)}</li>" for x in info["exclusions"])
         parts.append(f"<p><b>Method exclusions from caps:</b></p><ul>{items}</ul>")
     return "".join(parts)
+
+
+BOUND_TIGHTNESS_PATH = ROOT / "calibration" / "bound_tightness.json"
+
+
+def bound_quality_html(task, path=BOUND_TIGHTNESS_PATH):
+    """Bound-tightness calibration summary for a task checked by a commutator bound (#523)."""
+    if task.get("check") != "bound":
+        return ""
+    data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    row = next((t for t in data.get("tasks", []) if t.get("task_id") == task.get("id")), None)
+    if row is None:
+        return ("<h2 id=bound-quality>Bound quality</h2>"
+                "<p class=note><b>Missing calibration:</b> this bound-checked task has no entry in "
+                "<code>calibration/bound_tightness.json</code>.</p>")
+    pw = row.get("patch_windows")
+    pw_text = f"{pw['shape']}, width {pw['width']}" if isinstance(pw, dict) else "none"
+    order = row.get("max_expansion_order")
+    order_flag = " (capped below default order 6 by max_work)" if row.get("cap_limits_expansion") else ""
+    ratio = row.get("exact_vs_bound_ratio")
+    ratio_text = (esc(ratio) if ratio else "unknown (no matched small-instance measurement)")
+    ref = row.get("reference_note")
+    src_date = row.get("ratio_source_date")
+    if ref:
+        date_html = f" ({esc(src_date)})" if src_date else ""
+        source_html = f"<a href='{REPO}/{esc(ref)}'>{esc(ref)}</a>{date_html}"
+    else:
+        source_html = "none"
+    return (
+        "<h2 id=bound-quality>Bound quality</h2>"
+        "<p>Rankings on this task use a certified commutator bound, not exact error.</p>"
+        "<dl class=facts>"
+        f"<dt>Exact vs bound ratio</dt><dd>{ratio_text}</dd>"
+        f"<dt>Ratio source</dt><dd>{source_html}</dd>"
+        f"<dt>Patch windows</dt><dd>{esc(pw_text)}</dd>"
+        f"<dt>Max expansion order</dt><dd>{esc(order)}{esc(order_flag)}</dd>"
+        "</dl>"
+    )
 
 
 STEP_CLIFF_NOTES = {
@@ -1654,15 +1757,17 @@ def task_page(board, tid):
              + f"<dt>Track</dt><dd>{esc(task['track'])}</dd>"
              + f"<dt>Task file</dt><dd><a href='{REPO}/suite/tasks/{esc(tid)}.json'>suite/tasks/{esc(tid)}.json</a>, which is "
              "binding</dd></dl>" + site_problems.term_list(task) + "</details></section>")
+    pl_notes = pauli_layer_matches(all_entries)
     P.append(f"<h2 id=frontier>{term('pareto-frontier', 'Pareto frontier', rel)}</h2><p>{lower_is_better(axes)} No listed entry is at least as good on all of "
              f"{axis_name(axes[0])}, {axis_name(axes[1])} and ancillas and better on one. Ties are co-records.</p>")
-    P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes) for s in tb["frontier"]) + "</tbody></table>")
+    P.append(table_head(axes, rel) + "".join(entry_row(ents[s], rel, axes=axes, pauli_layer_note=pl_notes.get(s, "")) for s in tb["frontier"]) + "</tbody></table>")
     if task["role"] == "scored":
         P.append(reference_comparison(tb, axes, rel))
     P.append(general_frontier_section(tb, ents, axes, rel))
     P.append(cost_scatter(all_entries, tb["frontier"], axes, rel))
     P.append(ancilla_budgets(tb, ents, axes, rel))
     P.append(cap_headroom_html(tb))
+    P.append(bound_quality_html(task))
     P.append(step_context(tb, ents, rel))
     P.append(progress(board, tb, axes))
     vocab = suite.get("method_tags") or {}
@@ -1675,7 +1780,7 @@ def task_page(board, tid):
         present_regimes = []  # nothing to tell apart
     if present_regimes:
         P.append(_filter_bar("data-regime", "self-reported regime", [(r, REGIMES[r]) for r in present_regimes]))
-    P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True) for e in all_entries) + "</tbody></table>")
+    P.append(table_head(axes, rel, show_tags=True) + "".join(entry_row(e, rel, axes=axes, show_tags=True, pauli_layer_note=pl_notes.get(e["id"], "")) for e in all_entries) + "</tbody></table>")
     if present_tags or present_regimes:
         P.append(TAG_FILTER_SCRIPT)
     P.append(_close(rel, copy_id=True))
@@ -1701,13 +1806,15 @@ def block_entry_row(e, rel="", *, show_tags=False):
     ratio = f"{bound / delta:.3f}" if _real(bound) and _real(delta) and delta else ""
     badges = badge_chips(e)
     lvl_cell = level_chip(e) + (f" {badges}" if badges else "")
-    tag_attr = f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'" if show_tags else ""
+    bcls = e.get("baseline_class") or ""
+    tag_attr = (f" data-tags='{esc(' '.join(tags))}' data-regime='{_regime(e)}'"
+                + (f" data-baseline-class='{esc(bcls)}'" if bcls else "")) if show_tags else ""
     tag_cell = (f"<td data-label='Method tags'><span>{''.join(f'<span class=tagpill>{esc(t)}</span>' for t in tags) or '-'}</span></td>"
                 if show_tags else "")
     meas = site_block.measurement_assisted_estimate(res)
     meas_val = site_block.figure("t_per_use", meas["t_per_use_meas_eq"]) if meas is not None else ""
     return (f"<tr{tag_attr}>"
-            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}</td>"
+            f"<td data-label=Entry><a href='{entry_href(e['id'], rel)}'>{esc(e['id'])}</a> {source_chip(e)}{baseline_class_chip(e)}</td>"
             f"<td data-label=Level><span>{lvl_cell}</span></td>"
             + "".join(f"<td class=num data-label='{site_block.AXIS_LABEL[a]}'>{site_block.figure(a, res.get(a))}</td>"
                       for a in frontier.BLOCK_AXES)
@@ -1773,6 +1880,18 @@ def _block_details(task, tid, rel):
             ("Track", esc(task["track"]))]
     if isinstance(source, str):
         rows.append(("Integrals", f"<a href='{REPO}/{esc(source)}'>{esc(source)}</a>, which the task file copies inline"))
+    elif isinstance(task.get("data_sha256"), str):
+        sha = task["data_sha256"]
+        blobs = json.loads((ROOT / "suite" / "blobs.json").read_text(encoding="utf-8")).get("blobs", [])
+        pin = next((b for b in blobs if b.get("sha256") == sha), None)
+        if pin and pin.get("url"):
+            size = f"{pin['size'] / 1e6:.1f} MB" if isinstance(pin.get("size"), int) else "pinned size"
+            rows.append(("Integrals", f"<a href='{esc(pin['url'])}'>pinned data blob</a> "
+                         f"(<code>{esc(sha[:12])}&hellip;</code>, {esc(size)}), listed in "
+                         f"<a href='{REPO}/suite/blobs.json'>suite/blobs.json</a>"))
+        else:
+            rows.append(("Integrals", f"pinned data blob <code>{esc(sha[:12])}&hellip;</code> in "
+                         f"<a href='{REPO}/suite/blobs.json'>suite/blobs.json</a>"))
     rows.append(("Task file", f"<a href='{REPO}/suite/tasks/{esc(tid)}.json'>suite/tasks/{esc(tid)}.json</a>, which is "
                  "binding"))
     return ("<details class=more><summary>Electrons, encoding error, the integrals and the task file</summary>"
@@ -2342,8 +2461,14 @@ def entry_strip(board, e, rel="../"):
         where += f" Merge {e['merge_index'] + 1} of {len(board['merged_order'])}."
     elif e["baseline"]:
         where += " A pinned baseline."
+    extra = ""
+    pl = mine.get("pauli_layers")
+    if isinstance(pl, int) and not isinstance(pl, bool) and not e.get("family_id"):
+        extra = f" Pauli layers: {num(pl)} (schedule-independent, not ranked)."
+        if pl_note := pauli_layer_matches(b["baselines"] + b["submissions"]).get(e["id"]):
+            extra += f" {esc(pl_note[0].upper() + pl_note[1:])} (weakly dominated under Pauli layers)."
     return ("<section class=figstrip aria-label='Ranked figures'><div class=figcells>" + "".join(cells) + "</div>"
-            f"<p>{where}</p></section>")
+            f"<p>{where}{extra}</p></section>")
 
 
 def _citation():
@@ -2508,8 +2633,9 @@ def rules_page(board):
                  f"every file against its pin before it reads it. They come to {data['assets']:,} "
                  f"file{'s' if data['assets'] != 1 else ''} and {data['bytes'] / 1e6:,.1f} MB "
                  "(<code>data_release</code> in <a href='stats.json'>stats.json</a>).</p>")
-    P.append("<h2>Scope</h2><p>Unitary, ancilla-light compilation: measurement, feed-forward, catalysis and "
-             "mixed-unitary synthesis are outside the gate set. Qubitization does not fit the "
+    P.append("<h2>Scope</h2><p>Unitary, ancilla-light compilation: measurement, feed-forward and catalysis are outside "
+             "the gate set, and mixed-unitary synthesis is admitted only on the <code>-mixed</code> tasks. "
+             "Qubitization does not fit the "
              f"{suite['max_total_qubits']} qubits that a simulated circuit may use, ancillas included"
              + (", and a task checked by a bound takes explicit product formulas only" if bound else "") + "."
              + (" The <a href='#block-encoding'>block-encoding tasks</a> rank the block encodings that qubitization is "
@@ -2736,11 +2862,28 @@ def board_health(board):
         else:
             regime_split["unspecified"] += 1
 
+    frontier_ids = set()
+    for tb in board["tasks"].values():
+        frontier_ids.update(tb.get("frontier") or ())
+    for fb in board["families"].values():
+        frontier_ids.update(fb.get("frontier") or ())
+    recipe_cov = {"recipe": 0, "declared-source": 0, "unpublished": 0}
+    frontier_missing = []
+    for sid in sorted(frontier_ids):
+        e = board["entries"].get(sid)
+        if not e or e["baseline"]:
+            continue
+        st = source_status(e)
+        recipe_cov[st] = recipe_cov.get(st, 0) + 1
+        if st == "unpublished":
+            frontier_missing.append(sid)
+
     return {
         "contributors": {"entries": len(entry_authors), "all": len(people)},
         "contributor_concentration": _concentration(author_counts),
         "method_tag_concentration": _concentration(tag_counts),
         "regime_split": regime_split,
+        "frontier_recipe_coverage": {**recipe_cov, "total": sum(recipe_cov.values()), "missing": frontier_missing},
         "tasks_without_non_baseline": sorted(tid for tid in board["tasks"] if tid not in non_baseline_tasks),
         "families_without_non_baseline": sorted(fid for fid in board["families"] if fid not in non_baseline_families),
     }
@@ -2788,6 +2931,15 @@ def _board_health_html(board):
     if board["families"]:
         gap_parts.append(f"{len(f_only)}/{len(board['families'])} families")
     rows.append(f"<dt>Baselines only</dt><dd>{' &middot; '.join(gap_parts)}</dd>")
+    rc = h["frontier_recipe_coverage"]
+    if rc["total"]:
+        rows.append(
+            f"<dt>Frontier recipe coverage</dt><dd>{rc['recipe']} recipe &middot; "
+            f"{rc['declared-source']} declared source &middot; {rc['unpublished']} unpublished "
+            f"<span class=hint>of {rc['total']} non-baseline frontier entries</span></dd>"
+        )
+    else:
+        rows.append("<dt>Frontier recipe coverage</dt><dd>none yet</dd>")
     return ("<section class=contributor id=board-health><h2>Board health</h2>"
             "<p class=fnmeta>Self-audit figures, never ranked. Exported in "
             "<a href='stats.json'>stats.json</a>.</p>"

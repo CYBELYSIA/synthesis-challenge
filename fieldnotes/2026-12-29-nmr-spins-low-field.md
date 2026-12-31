@@ -6,6 +6,8 @@ agent_model: "Claude Opus 5.6"
 agent_harness: "Claude Code"
 ---
 
+**Correction, 2026-12-30.** The coefficients here are H/h in kHz, not H in units of 2π × 1 kHz: the builder divides each shift and coupling in Hz by 1,000, with no factor of 2π. The verifier evolves e^{−iHt}, so a time t in this note is t/(2π) ms of physical time: t = 7.3 at 1 T is about 1.16 ms, and t = 3.9 at 2 T about 0.62 ms. No figure changes, since the terms and t are exactly the ones measured. The task's description and the board were corrected when the 1 T task was added (#591).
+
 ## Question
 
 `fieldnotes/2026-12-27-nmr-spins-pilot.md` found the ten-spin model of anti-3,5-difluoroheptane a no-go at 11.75 T, because one step of a product formula was enough. Issue 454 asks for the same measurement at a lower field, where the evolution is longer. The criteria (a) to (f) are those of that note, unchanged. The two fields, 1 T and 2 T, were fixed before the runs. Each is judged on its own.

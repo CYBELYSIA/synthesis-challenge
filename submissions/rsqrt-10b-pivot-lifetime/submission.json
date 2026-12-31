@@ -1,0 +1,35 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.rsqrt-10b@0.18.0"
+ ],
+ "submission_id": "rsqrt-10b-pivot-lifetime",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Signed rows with a joint product basis and early reversible cleanup",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "ae6baf414523496e2c640a11b514b683c857e809467b2d10c074c45cf3023f55",
+  "size": 27187
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-arith-rsqrt-10b-ahammad-shift-searched"
+ ]
+}

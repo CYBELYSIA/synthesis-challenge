@@ -51,3 +51,18 @@ def test_rotation_matches_dense():
         x, z = syk_dots.baselines._mask(s)
         got = syk_dots._apply_rotation(np.eye(8, dtype=complex), x, z, 0.37, n, idx)
         assert np.allclose(got, expm(-1j * 0.37 * hamiltonian_matrix(n, [(s, 1.0)])), atol=1e-12)
+
+
+def test_patched_groups_do_not_leak_between_calls():
+    # baselines.certified_groups moves the middle group in place; with a shared cached list the second call
+    # inside one patched context used another group order than the first (fieldnote on issue 456, 36 qubits).
+    tk = syk_dots.task(4, 2, 0.4)
+
+    def factors():
+        f = syk_dots.baselines.certified_formula(tk, None, order=2, grouping="halves", middle=2, steps=2,
+                                                 precision=None)
+        return [frozenset((x, z) for x, z, _, _ in g) for g in f.factors]
+
+    with syk_dots.patched(tk, "halves", 2):
+        first, second = factors(), factors()
+    assert first == second

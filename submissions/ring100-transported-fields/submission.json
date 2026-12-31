@@ -1,0 +1,38 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.heisenberg-ring-100q-t100-eps1e-3@0.18.0"
+ ],
+ "submission_id": "ring100-transported-fields",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Product formula with local Clifford+T blocks (1628 steps)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "symmetry-reduction",
+   "error-budget-allocation",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "e43657a90863f3a78aaca2a0ad38e8049aa3e87c24a13eeb1acb7a536b8054d8"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "ring100-parallel-singlets"
+ ]
+}

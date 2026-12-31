@@ -499,12 +499,13 @@ def test_a_block_entry_gets_a_receipt_with_its_ancillas():
 
 
 def test_the_suite_lets_the_100_qubit_tasks_place_blocks_with_50_ancillas():
+    """50 on the tasks of 96 and 100 qubits, the open kagome lattice with them; 0 on the 36-qubit lattice."""
     suite = verify.load_suite()
     for t in suite["tasks"]:
         if t.get("check") != "bound":
             continue
         task, _ = verify.load_task(t["id"])
-        assert task["max_ancillas"] == (50 if task["target_qubits"] == 100 else 0), t["id"]
+        assert task["max_ancillas"] == (50 if task["target_qubits"] in (96, 100) else 0), t["id"]
         assert "local blocks" in t["scenario"]
 
 

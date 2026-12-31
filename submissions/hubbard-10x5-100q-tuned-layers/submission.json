@@ -1,0 +1,39 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "lattice-evolution",
+ "task_ids": [
+  "lattice-evolution.hubbard-10x5-100q-t0.97-eps1e-3@0.18.0"
+ ],
+ "submission_id": "hubbard-10x5-100q-tuned-layers",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Product formula with local Clifford+T blocks (17 steps)",
+  "tags": [
+   "higher-order-product",
+   "commuting-groups",
+   "symmetry-reduction",
+   "hamming-weight-phasing",
+   "error-budget-allocation",
+   "search"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "4214ecf12ffeb5de1d124066e53ba8fdd785df821d10c4eb679d1ec6ff355114"
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "hubbard-10x5-100q-fitted-splitting"
+ ]
+}

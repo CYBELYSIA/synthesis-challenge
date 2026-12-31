@@ -80,6 +80,11 @@ BACKGROUND = {
     "hubbard-honeycomb": Background(
         _HUBBARD + " The honeycomb is the lattice of graphene [[castroneto2009electronic]], and "
         "[[baysmidt2025fault|Bay-Smidt et al.]] cost fault-tolerant simulations of Hubbard models on it.", band=6),
+    "hubbard-kagome": Background(
+        _HUBBARD + " On the kagome lattice, of triangles that share corners, the hopping alone has a flat band and the "
+        "spins are frustrated. [[erickson2026quantum|Erickson et al.]] made this 48-site lattice, there periodic, the "
+        "benchmark of their resource estimates for early fault-tolerant machines.",
+        time="t = {t} is the 128 steps of &delta;t = 0.1 of the circuit of [[erickson2026quantum|Erickson et al.]]."),
     "hubbard": Background(_HUBBARD),
     "heisenberg-chain": Background(_HEISENBERG),
     "heisenberg-ring": Background(
@@ -128,6 +133,12 @@ BACKGROUND = {
         "Hamiltonian whose potential is diagonal in the field basis and whose kinetic term is diagonal after a per-site "
         "quantum Fourier transform.",
         time="t = {t} is nine times the spectral rule's time (0.009), so second-order formulas take 12 steps rather than one."),
+    "nmr": Background(
+        "Liquid-state NMR measures how the nuclear spins of a molecule precess in a magnetic field and couple to one another "
+        "through its bonds. Where the couplings are comparable with the differences of the spins' frequencies, the spins are "
+        "strongly coupled and the spectrum has no simple form, so it is computed by simulating them. "
+        "[[burov2026onestep|Burov and Javerzac]] simulated the 16 spins of anti-3,5-difluoroheptane on superconducting "
+        "qubits, and this task takes the ten spins of their smaller model at 1 T."),
 }
 
 # The block-encoding track (issue 381): what a block encoding is and why alpha x T per use is what is ranked, then the
@@ -159,10 +170,11 @@ BLOCK_KINDS = (("hydrogen_chain", "hydrogen-chain"), ("femoco", "femoco"))
 KINDS = (
     ("h2_", "h2"), ("h4_chain", "h4"), ("lih_", "lih"), ("n2_", "n2"), ("beh2_", "beh2"),
     ("hubbard_2x2", "hubbard-small"), ("hubbard_1x4", "hubbard-small"), ("hubbard_chain", "hubbard-chain"),
-    ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard", "hubbard"),
+    ("hubbard_grid", "hubbard-grid"), ("hubbard_honeycomb", "hubbard-honeycomb"), ("hubbard_kagome", "hubbard-kagome"),
+    ("hubbard", "hubbard"),
     ("driven_heisenberg", "driven-heisenberg"), ("heisenberg_ring", "heisenberg-ring"), ("heisenberg_grid", "heisenberg-grid"), ("heisenberg", "heisenberg-chain"),
     ("tfim", "tfim"), ("ising_mixed", "ising-mixed"), ("schwinger_truncated_t14", "schwinger-t14"), ("schwinger", "schwinger"),
-    ("phi4", "phi4"),
+    ("phi4", "phi4"), ("nmr_", "nmr"),
 )
 
 CHEMICAL_ACCURACY = 1.6  # mHa, about 1 kcal/mol

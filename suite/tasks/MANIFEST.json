@@ -233,6 +233,19 @@
    "t": 0.97,
    "epsilon": 0.001
   },
+  "lattice-evolution.hubbard-kagome-open-96q-t12.8-eps1e-3": {
+   "sha256": "e6ae545e31095db178df62c3be62682c4687bc38f6dbc5001b4dd06d46624484",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "target_qubits": 96,
+   "max_ancillas": 50,
+   "check": "bound",
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "num_terms": 372,
+   "t": 12.8,
+   "epsilon": 0.001
+  },
   "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3": {
    "sha256": "fa52279a4caf36d005e200d4fb9de62730e2d745a3e2fcd6f62f0fa02663d7d7",
    "track": "molecular-evolution",
@@ -491,6 +504,21 @@
    "epsilon": 0.001,
    "ground_state_energy": 1.49812276,
    "identity_circuit_error": 1.994591484,
+   "expm_vs_eigh_below": 1e-12
+  },
+  "molecular-evolution.nmr-difluoroheptane-1t-10q-uncontrolled-t7.3-eps1e-3": {
+   "sha256": "f6ad38cd51b35fe022667ec7bda48db27f821c733741aa163709e1eaac2ab2ac",
+   "track": "molecular-evolution",
+   "role": "scored",
+   "target_qubits": 10,
+   "max_ancillas": 0,
+   "max_gates": 400000,
+   "max_dense_ops": 4500,
+   "num_terms": 54,
+   "t": 7.3,
+   "epsilon": 0.001,
+   "ground_state_energy": -0.2378308,
+   "identity_circuit_error": 1.4135176968,
    "expm_vs_eigh_below": 1e-12
   },
   "arithmetic.rsqrt-10b": {

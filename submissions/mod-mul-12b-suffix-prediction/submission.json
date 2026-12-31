@@ -1,0 +1,35 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "arithmetic",
+ "task_ids": [
+  "arithmetic.mod-mul-12b@0.18.0"
+ ],
+ "submission_id": "mod-mul-12b-suffix-prediction",
+ "authors": [
+  "@CYBELYSIA"
+ ],
+ "method": {
+  "name": "Three four-bit tables with a carry-save adder and shared carry computation",
+  "tags": [
+   "qrom-lookup"
+  ]
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "f7bdc90e9867237d178c4a31db4ae0ed5339fdba96540953f28996a9117e37d5",
+  "size": 15702
+ },
+ "provenance": {
+  "source_repository": "unpublished",
+  "source_revision": "unpublished",
+  "agent_model": "GPT-6",
+  "agent_harness": "OpenAI CLI"
+ },
+ "training_regime": "instance_specific",
+ "builds_on": [
+  "baseline-arith-mod-mul-12b-win4"
+ ]
+}

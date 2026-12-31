@@ -565,6 +565,23 @@
    "revised": "0.16.0"
   },
   {
+   "id": "lattice-evolution.hubbard-kagome-open-96q-t12.8-eps1e-3",
+   "track": "lattice-evolution",
+   "role": "scored",
+   "model": "hubbard_kagome_open",
+   "system_qubits": 96,
+   "controlled": false,
+   "check": "bound",
+   "max_ancillas": 50,
+   "max_terms": 20000,
+   "max_work": 120000000,
+   "caps_status": "max_work measured on this task's own terms by calibrate-caps run 52646181323 (six runs on the pinned ubuntu-24.04 runner, image 20261129.29.1, bound budget 300 s): in the slowest run the bound did 724,535 units/s, so the cap that fits 300 s with 20% to spare is 173,888,283, and the cap of 120,000,000 takes about 166 s there. The cap is kept at the 120,000,000 of the other 100-qubit tasks whose fourth-order baselines take hundreds of steps. The figures are in the run's logs: its jobs failed after timing, on a calibrate_caps bug since fixed (#586), and left no caps.json. The Suzuki 4, O4 and BM4 baselines take 47,686,960, 47,062,224 and 57,648,384 units",
+   "t": 12.8,
+   "description": "Spinful Hubbard model on an open 4 x 4 kagome lattice of 48 sites, tau = tau' = 1, U = 4: the periodic lattice of Erickson et al. (arXiv:2611.41716, Eq. 12) without the 15 bonds that cross an edge, 81 bonds in all. The boundary is open, not periodic as in the paper, so that the certified bound fits the work cap, and T-counts here are not directly comparable with the paper's periodic figure. Jordan-Wigner with sites row by row: site k = 0, 1, 2 of cell (i, j) is s = 12 i + 3 j + k, on qubits 2s (spin up) and 2s + 1 (spin down). The 372 terms are the 324 hops -(1/2)(X Z..Z X + Y Z..Z Y), in six types of disjoint bonds (the up triangle's 0-1, 1-2 and 0-2 in each cell, then the down triangles' (i, j, 1)-(i + 1, j, 0), (i, j, 2)-(i, j + 1, 0) and (i, j, 1)-(i + 1, j - 1, 2)), each type in layers of disjoint strings, then the 48 terms (U/4) Z_up Z_down, with no single Z and no identity. Uncontrolled e^{-iHt}. Checked by a provable error bound, not by simulation.",
+   "scenario": "The MegaQuOp benchmark of Erickson et al., a Hubbard model on a kagome lattice of 48 sites, at t = 12.8, the 128 steps of delta t = 0.1 of their circuit, but with open boundaries. Their lattice is periodic, and its Jordan-Wigner strings across the edges put a single fourth-order step of the bound over any work cap the pinned runner checks in time; without those bonds the longest string acts on 23 qubits. Their 30,720 rotations are counted on the periodic lattice with a heuristic Trotter error, so no figure of theirs compares directly with these. With max_work = 120,000,000, fourth-order formulas take about a thousand steps. An entry is a product formula whose factors hold one Clifford+T word per rotation or local blocks, Clifford+T circuits of at most 10 qubits with up to 50 ancillas in all, each checked densely, and its error is certified by a commutator bound.",
+   "suite_version": "0.18.0"
+  },
+  {
    "id": "molecular-evolution.beh2-stretched-10q-uncontrolled-t0.48-eps1e-3",
    "track": "molecular-evolution",
    "role": "scored",
@@ -1282,6 +1299,22 @@
    "revised": "0.17.0"
   },
   {
+   "id": "molecular-evolution.nmr-difluoroheptane-1t-10q-uncontrolled-t7.3-eps1e-3",
+   "track": "molecular-evolution",
+   "role": "scored",
+   "model": "nmr_difluoroheptane_10spin_1t",
+   "system_qubits": 10,
+   "controlled": false,
+   "max_ancillas": 0,
+   "max_gates": 400000,
+   "max_dense_ops": 4500,
+   "caps_status": "dense-op cap measured on this task's own terms by calibrate-caps run 52654097058 (six runs on the pinned ubuntu-24.04 runner, image 20261129.29.1, three on Intel Xeon and three on AMD EPYC), under the rule of issue #355 in CONTRIBUTING.md. With the 400000-gate cap and 0 ancillas, 6,126 dense ops fit 60 s in the slowest run, and the draft cap of 4,500 took 47.3 s there. The cap is kept at 4,500, the 0-ancilla cap of stretched BeH2 at the same width, which the slowest of 12 earlier runs set at 4,508. The largest baseline uses 369",
+   "t": 7.3,
+   "scenario": "One block of the free evolution behind the liquid-state NMR spectrum of anti-3,5-difluoroheptane at a low field of 1.0 T, where the proton offsets (at most 130 Hz apart) are comparable with the couplings (up to 50 Hz), so the spectrum is strongly coupled: the two outer CH2 pairs have J / delta-nu of 5.9. With t = pi / (lambda_max - lambda_min), t = 7.3, a physical time of 7.3 / (2 pi) = 1.16 ms, and the best circuits known when the task was added take three steps of a second-order formula.",
+   "description": "Ten nuclear spins of anti-3,5-difluoroheptane at B0 = 1.0 T: the two 19F and the eight 1H coupled to them, the ten-spin model of Sec. III.2 of Burov and Javerzac (arXiv:2612.24107), with the shifts and all 22 couplings among them of its Table S1 (CC BY 4.0), which follows the SPINACH example difluoroheptane.m (MIT licence). H = 2 pi [sum_i nu_i I_i^z + sum_homo J_ij I_i . I_j + sum_F-H J_ij I_i^z I_j^z] (the paper's Eq. 1), homonuclear couplings in full. Each isotope in its own rotating frame: fluorine on resonance, protons about their mean shift, gamma_p / 2 pi = 42.577478518 MHz/T (CODATA 2018). I = sigma / 2, and the coefficients are H / h in kHz (nu_i / 2 on Z, J_ij / 4 on XX, YY, ZZ), rounded to 9 decimals, so the task's t is 2 pi x 1 kHz times the physical time. SPINACH atoms 8, 9, 10, 11, 12, 13, 17, 18, 19, 20 on qubits 0 to 9 (10 and 18 are the fluorines). Uncontrolled e^{-iHt}.",
+   "suite_version": "0.18.0"
+  },
+  {
    "id": "arithmetic.rsqrt-10b",
    "track": "arithmetic",
    "role": "scored",
@@ -1375,7 +1408,7 @@
   }
  ],
  "dense_op_caps_status": "set at the v0.1 freeze from calibrate_caps.py on the pinned ubuntu-24.04 runner (image 20261129.29.1, calibrate-caps run 50767059930): with the 400000-gate cap, a worst-case circuit at full width verifies within 60 s; each cap is about 20% below the measured value and rounded down",
- "tasks_manifest_sha256": "000cead996343c9fa95ce1157e629519b15823d44dc3218ec006ebbd670e6722",
+ "tasks_manifest_sha256": "f6fd4cba75a21831616554acdb325b113c2e05e39c430550cb298dddead60dff",
  "baselines": [
   "baseline-beh2-stretched-10q-layered",
   "baseline-beh2-stretched-10q-layered-1-ancilla",
@@ -1429,6 +1462,9 @@
   "baseline-hubbard-chain-suzuki4-even-odd-hopping-parallel",
   "baseline-hubbard-honeycomb-100q-bm4-certified",
   "baseline-hubbard-honeycomb-100q-suzuki4-certified",
+  "baseline-hubbard-kagome-open-96q-bm4-certified",
+  "baseline-hubbard-kagome-open-96q-o4-certified",
+  "baseline-hubbard-kagome-open-96q-suzuki4-certified",
   "baseline-ising-mixed-chain-100q-bm4-certified",
   "baseline-ising-mixed-chain-100q-suzuki4-certified",
   "baseline-lih-8q-ancilla-fanout",
@@ -1437,6 +1473,9 @@
   "baseline-n2-stretched-10q-layered-1-ancilla",
   "baseline-n2-stretched-10q-layered-pairs",
   "baseline-n2-stretched-10q-layered-pairs-1-ancilla",
+  "baseline-nmr-difluoroheptane-1t-10q-layered-one-rate",
+  "baseline-nmr-difluoroheptane-1t-10q-layered-pairs-one-rate",
+  "baseline-nmr-difluoroheptane-1t-10q-term-ordered",
   "baseline-phi4-2x4-8q-commuting-groups",
   "baseline-phi4-2x4-8q-split-operator",
   "baseline-schwinger-truncated-100q-bm4-certified",

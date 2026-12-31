@@ -298,6 +298,24 @@ def test_the_groupings_of_the_honeycomb_lattice():
         baselines.split_terms([(p, c) for p, c in lattice["terms"] if set(p) != {"I"}], "honeycomb-colours")
 
 
+KAGOME_OPEN = "lattice-evolution.hubbard-kagome-open-96q-t12.8-eps1e-3"
+
+
+def test_the_groupings_of_the_open_kagome_lattice():
+    """Six types of disjoint bonds and the on-site terms, in the file's order; a hop that is no kagome bond is refused."""
+    kagome, _ = verify.load_task(KAGOME_OPEN)
+    terms = [(p, c) for p, c in kagome["terms"] if set(p) != {"I"}]
+    types = baselines.split_terms(terms, baselines.CERTIFIED_GROUPING[kagome["model"]])
+    assert [len(g) for g in types] == [64, 64, 64, 48, 48, 36, 48]  # 16, 16, 16, 12, 12 and 9 bonds of 4 hops, 48 sites
+    assert [p for g in types for p, _ in g] == [p for p, _ in terms]  # the file lists the hops type by type
+    for group in types[:6]:  # the bonds of a type share no site
+        sites = [q // 2 for p, _ in group if "X" in p for q in (p.index("X"), p.rindex("X")) if q % 2 == 0]
+        assert len(sites) == len(set(sites))
+    assert all(set(p) == {"I", "Z"} and p.count("Z") == 2 for p, _ in types[6])
+    with pytest.raises(ValueError, match="kagome lattice"):  # sites 0 and 3 of 48: site 0 of cells (0, 0) and (0, 1)
+        baselines.split_terms([("XZZZZZX" + "I" * 89, -0.5)], "kagome-bond-types")
+
+
 def test_the_grouping_of_the_heisenberg_lattice():
     """XX, YY, and ZZ with the field, each in file order; the terms list the bonds in four colours of disjoint ones."""
     lattice, _ = verify.load_task(HEISENBERG_GRID)
@@ -315,7 +333,8 @@ def test_the_grouping_of_the_heisenberg_lattice():
 
 def test_the_bound_is_expanded_to_order_four_only_where_six_does_not_fit():
     """Models whose bound does not fit at 6 take 4 or 5; every other task keeps 6, so its committed baselines rebuild."""
-    four = {"hubbard_grid", "schwinger_truncated", "hubbard_honeycomb", "heisenberg_grid", "heisenberg_grid_10x10"}
+    four = {"hubbard_grid", "schwinger_truncated", "hubbard_honeycomb", "heisenberg_grid", "heisenberg_grid_10x10",
+            "hubbard_kagome_open"}
     five = {"schwinger_truncated_t14"}
     for entry in verify.load_suite()["tasks"]:
         if entry.get("check") == "bound":
@@ -359,6 +378,17 @@ def test_the_t14_baselines_cite_what_the_generator_cites(sid):
     refs = baselines.certified_references(task, env["recipe"]["order"])
     assert env["provenance"]["references"] == refs
     assert refs[0] == "farrell2024quantum" and refs[-1] == "ross2016optimal"
+
+
+@pytest.mark.parametrize("sid", [f"baseline-hubbard-kagome-open-96q-{f}-certified" for f in ("suzuki4", "o4", "bm4")])
+def test_the_kagome_baselines_cite_the_benchmark_they_open(sid):
+    """The open kagome lattice is not the paper's, but its baselines cite the benchmark it comes from, as generated."""
+    env = json.loads((baselines.SUBMISSIONS / sid / verify.ENVELOPE_FILE).read_text())
+    task, _ = verify.load_task(env["task_ids"][0].partition("@")[0])
+    refs = baselines.certified_references(task, env["recipe"]["order"])
+    assert env["provenance"]["references"] == refs
+    assert refs[0] == "erickson2026quantum" and refs[-1] == "ross2016optimal"
+    assert env["recipe"]["grouping"] == "kagome-bond-types" and baselines.certified_expansion(task) == 4
 
 
 @pytest.mark.parametrize("order", ["4", "bm4", "o4"])

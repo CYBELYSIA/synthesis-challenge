@@ -521,6 +521,65 @@ def _honeycomb_50(task):
     return hubbard_honeycomb(10, 5, t_hop=1.0, U=HUBBARD_HONEYCOMB_U)
 
 
+KAGOME_U = 4.0  # Erickson et al., arXiv:2611.41716, Sec. IV: tau = tau' = 1, U = 4
+
+
+def hubbard_kagome(size=4, periodic=True, U=KAGOME_U):
+    """The spinful Hubbard model of Erickson et al. (arXiv:2611.41716, Eq. 12) on a size x size kagome lattice.
+
+    Sites (i, j, k), k in {0, 1, 2}, numbered row by row, s = 3 size i + 3 j + k, qubit 2 s + spin. The bonds come in
+    six types of disjoint bonds: the up triangle of each cell (0-1, 1-2, 0-2), then the down triangles
+    (i, j, 1)-(i + 1, j, 0), (i, j, 2)-(i, j + 1, 0) and (i, j, 1)-(i + 1, j - 1, 2), indices mod size, or with
+    periodic=False the open lattice without the bonds that cross an edge. Each bond and spin gives
+    -1/2 (X Z..Z X + Y Z..Z Y), a type's strings in greedy layers of disjoint supports; then (U / 4) Z_up Z_down on
+    every site, no single-qubit Z and no identity. The same terms in the same order as spikes/kagome_hubbard.py
+    in its row-major order, which tests/test_kagome_hubbard.py checks.
+    """
+    n = 6 * size * size
+
+    def s(i, j, k):
+        return 3 * size * i + 3 * j + k
+
+    def pauli(letters):
+        return "".join(letters.get(q, "I") for q in range(n))
+
+    types = [[] for _ in range(6)]
+    for i in range(size):
+        for j in range(size):
+            types[0].append((s(i, j, 0), s(i, j, 1)))
+            types[1].append((s(i, j, 1), s(i, j, 2)))
+            types[2].append((s(i, j, 0), s(i, j, 2)))
+            for k, a, (i2, j2, c) in ((3, s(i, j, 1), (i + 1, j, 0)), (4, s(i, j, 2), (i, j + 1, 0)),
+                                      (5, s(i, j, 1), (i + 1, j - 1, 2))):
+                if periodic or (0 <= i2 < size and 0 <= j2 < size):
+                    types[k].append((a, s(i2 % size, j2 % size, c)))
+    terms = []
+    for bonds in types:
+        layers = []
+        for x, y in bonds:
+            for spin in (0, 1):
+                a, b = sorted((2 * x + spin, 2 * y + spin))
+                support = set(range(a, b + 1))
+                for g in "XY":
+                    p = pauli({a: g, b: g, **{q: "Z" for q in range(a + 1, b)}})
+                    for used, layer in layers:
+                        if not used & support:
+                            used |= support
+                            layer.append((p, -0.5))
+                            break
+                    else:
+                        layers.append((set(support), [(p, -0.5)]))
+        terms += [t for _, layer in layers for t in layer]
+    terms += [(pauli({2 * q: "Z", 2 * q + 1: "Z"}), U / 4) for q in range(n // 2)]
+    return terms
+
+
+def _kagome_48(task, periodic=True):
+    if task["system_qubits"] != 96:
+        raise ValueError("hubbard_kagome is the 4 x 4 lattice of 48 sites")
+    return hubbard_kagome(4, periodic)
+
+
 def _heisenberg_6x6(task):
     if task["system_qubits"] != 36:
         raise ValueError("heisenberg_grid is the 6 x 6 lattice")
@@ -560,6 +619,9 @@ BOUND_BUILDERS = {
     "schwinger_truncated": _schwinger_50,
     "schwinger_truncated_t14": _schwinger_50,
     "ising_mixed_chain": _ising_mixed_100,
+    # The open lattice only: the source's periodic lattice is not a task (issue 423), and hubbard_kagome builds it
+    # for tests/test_kagome_hubbard.py alone.
+    "hubbard_kagome_open": lambda task: _kagome_48(task, periodic=False),
 }
 
 
@@ -667,12 +729,61 @@ def bosonic_phi4(sites=2, nq=4, m=1.0, lam=1.0, drop=1e-12):
     return [(s, c) for s, c in rounded if c != 0.0]
 
 
+
+# --- liquid-state NMR: ten spins of anti-3,5-difluoroheptane (fieldnotes/2026-12-27-nmr-spins-pilot.md) ---
+
+NMR_GAMMA_H = 42.577478518e6  # gamma_p / 2 pi in Hz/T (CODATA 2018)
+NMR_UNIT = 1000.0  # H / h in kHz: the task's t = 2 pi x 1 kHz x the physical time, so t = 7.3 is 7.3 / (2 pi) ms
+NMR_DECIMALS = 9
+# SPINACH atom number -> (isotope, shift in ppm), Table S1 of the Supplemental Material of Burov and Javerzac,
+# arXiv:2612.24107 (CC BY 4.0), which follows the SPINACH example examples/extremes/difluoroheptane.m (MIT licence).
+# The ten spins of the paper's Sec. III.2, on qubits 0 to 9 in increasing atom number; atoms 10 and 18 are fluorine.
+NMR_SPINS = {8: ("1H", 1.7970), 9: ("1H", 1.7970), 10: ("19F", -184.1865), 11: ("1H", 4.6834), 12: ("1H", 1.6370),
+             13: ("1H", 1.6942), 17: ("1H", 4.6834), 18: ("19F", -184.1865), 19: ("1H", 1.6370), 20: ("1H", 1.6942)}
+# Every coupling of Table S1 between two of the ten spins, in Hz.
+NMR_COUPLINGS = {(10, 18): 1.2295,
+                 (10, 11): 49.6307, (17, 18): 49.6307,
+                 (8, 10): 14.0478, (9, 18): 14.0478, (8, 18): 38.0147, (9, 10): 38.0147,
+                 (10, 12): 27.7945, (18, 19): 27.7945, (10, 13): 18.4317, (18, 20): 18.4317,
+                 (8, 11): 10.0564, (9, 17): 10.0564, (8, 17): 2.1802, (9, 11): 2.1802,
+                 (11, 12): 4.5308, (17, 19): 4.5308, (11, 13): 7.5739, (17, 20): 7.5739,
+                 (8, 9): -15.1172, (12, 13): -14.4404, (19, 20): -14.4404}
+
+
+def nmr_difluoroheptane(b0):
+    """The ten-spin NMR Hamiltonian of anti-3,5-difluoroheptane at the field b0 (in T), as spikes/nmr_spins.py builds it.
+
+    H = 2 pi sum_i nu_i I_i^z + 2 pi sum_homo J_ij I_i . I_j + 2 pi sum_hetero J_ij I_i^z I_j^z (Eq. 1 of
+    arXiv:2612.24107), with I = sigma / 2, divided by h x 1 kHz (H / 2 pi in angular units of 1 kHz), so the
+    coefficients are frequencies in kHz. Each isotope is in its own rotating frame: fluorine
+    on resonance (both fluorine offsets are 0), protons about their mean shift. The proton offsets first, in atom order,
+    then the couplings in the order of NMR_COUPLINGS, as XX, YY, ZZ for a homonuclear pair and ZZ for F-H.
+    """
+    atoms = sorted(NMR_SPINS)
+    mean_h = float(np.mean([d for iso, d in NMR_SPINS.values() if iso == "1H"]))
+    nu_h = NMR_GAMMA_H * b0 * 1e-6
+    offsets = {a: 0.0 if iso == "19F" else (d - mean_h) * nu_h for a, (iso, d) in NMR_SPINS.items()}
+
+    def string(*letters):
+        s = ["I"] * len(atoms)
+        for a, p in letters:
+            s[atoms.index(a)] = p
+        return "".join(s)
+
+    terms = [(string((a, "Z")), round(nu / NMR_UNIT / 2, NMR_DECIMALS)) for a, nu in offsets.items() if nu]
+    for (a, c), j in NMR_COUPLINGS.items():
+        for p in ("XYZ" if NMR_SPINS[a][0] == NMR_SPINS[c][0] else "Z"):
+            terms.append((string((a, p), (c, p)), round(j / NMR_UNIT / 4, NMR_DECIMALS)))
+    return terms
+
+
 BUILDERS = {
     "h2_sto3g_jw": lambda: h2_sto3g_jw(),
     "hubbard_2x2_jw": lambda: fermi_hubbard_jw(4, [(0, 1), (1, 2), (2, 3), (3, 0)], t_hop=1.0, U=2.0),
     "hubbard_1x4_jw": lambda: fermi_hubbard_jw(4, [(0, 1), (1, 2), (2, 3)], t_hop=1.0, U=2.0),
     "heisenberg_10q_obc_disordered": lambda: heisenberg_1d(10, J=1.0),
     "phi4_2x4": lambda: bosonic_phi4(2, 4, m=1.0, lam=1.0),
+    "nmr_difluoroheptane_10spin_1t": lambda: nmr_difluoroheptane(1.0),
 }
 
 # Physical sector of each model's ground state: (electrons, 2*Sz) on the
@@ -688,6 +799,7 @@ GROUND_SECTOR = {
     "hubbard_1x4_jw": (4, 0),  # half filling
     "heisenberg_10q_obc_disordered": None,
     "phi4_2x4": None,
+    "nmr_difluoroheptane_10spin_1t": None,
 }
 
 # Models with the last orbital's two qubits tapered away: the conserved parities (0 or 1) of the spin-up and the

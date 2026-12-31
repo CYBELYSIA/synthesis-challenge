@@ -1,0 +1,50 @@
+{
+ "schema_version": "0.1.0",
+ "challenge_id": "ft.block-synthesis",
+ "challenge_version": "0.18.0",
+ "track_id": "molecular-evolution",
+ "task_ids": [
+  "molecular-evolution.nmr-difluoroheptane-1t-10q-uncontrolled-t7.3-eps1e-3@0.18.0"
+ ],
+ "submission_id": "baseline-nmr-difluoroheptane-1t-10q-term-ordered",
+ "authors": [
+  "@mathysrennela"
+ ],
+ "baseline": true,
+ "method": {
+  "name": "second-order Trotter + gridsynth (Ross-Selinger)",
+  "tags": [
+   "trotter-product"
+  ]
+ },
+ "recipe": {
+  "script": "baselines/baselines.py",
+  "variant": "trotter2-gridsynth",
+  "steps": 3,
+  "rotation_precision": 1.5330166615576913e-05,
+  "conserved_terms_once": false,
+  "pygridsynth": "2.0.0",
+  "max_error_over_epsilon": 0.98
+ },
+ "self_reported": {
+  "rotations": 319,
+  "identity_rotations": 0,
+  "identity_term_fraction": 0.0,
+  "achieved_over_epsilon": 0.9718642390136819
+ },
+ "artifact": {
+  "kind": "synthesis-circuit",
+  "path": "circuit.txt",
+  "sha256": "63a5b1d1ce037f156407b02fc1825d5fafb257d6acea14b86a39c69334f2e89c"
+ },
+ "provenance": {
+  "source_repository": "https://github.com/unitaryfoundation/synthesis-challenge",
+  "source_revision": "ac6bc6ca765e2f07ec79e70d88abcc5004fabbd3",
+  "references": [
+   "burov2026onestep",
+   "suzuki1991general",
+   "ross2016optimal"
+  ]
+ },
+ "training_regime": "general"
+}

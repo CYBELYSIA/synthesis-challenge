@@ -406,6 +406,9 @@ def _neighbours(graph, n, a, b):
         return b == a + 1 or (a, b) == (0, n - 1)
     if graph.layout == "row":
         return b == a + 1
+    if graph.layout == "kagome":  # one bond apart where the drawing places them, and in cells that exist
+        (xa, ya), (xb, yb) = (site_pictures._places(graph, n)[k] for k in (a, b))
+        return math.isclose(math.hypot(xb - xa, yb - ya), 1.0) and n == 3 * graph.shape[0] * graph.shape[1]
     columns = graph.shape[1]
     (ra, ca), (rb, cb) = divmod(a, columns), divmod(b, columns)
     across, down = ra == rb and cb == ca + 1, ca == cb and rb == ra + 1
@@ -427,7 +430,7 @@ def test_a_graph_is_the_one_the_task_file_holds():
         for members in groups.values():
             sites = [s for bond in members for s in bond]
             assert len(sites) == len(set(sites)), i  # no two bonds of a group share a site
-        if graph.layout in ("grid", "brick"):
+        if graph.layout in ("grid", "brick", "kagome"):
             # The task file lists the bonds colour by colour: each group is one run of the file's order.
             runs = [k for k, _ in itertools.groupby(site_pictures.group(graph, a, b) for a, b in _file_bonds(task, graph))]
             assert sorted(runs) == sorted(groups) and len(runs) == len(set(runs)), i
@@ -491,7 +494,11 @@ def test_the_hubbard_lattices_name_their_strengths_and_strings():
         figure = site_pictures.figure(task)
         assert f"It hops with strength {hop:g}, and two electrons on one site repel with energy U = {repulsion:g}." in figure, i
         assert f"U = {repulsion:g}" in task["description"].replace("U = ", "U = "), i
-        if graph.layout != "row":
+        if graph.layout == "kagome":  # strings of several lengths: the picture and the task name the longest
+            longest = max(b - a for a, b in site_pictures.graph_bonds(task, graph)[0])
+            assert f"Z on up to the {2 * longest - 1} qubits between its ends" in figure, i
+            assert f"the longest string acts on {2 * longest + 1} qubits" in task["scenario"], i
+        elif graph.layout != "row":
             assert f"Z on the {2 * graph.shape[1] - 1} qubits between its ends" in figure, i
             assert f"Jordan-Wigner string of {2 * graph.shape[1] - 1} Z" in task["description"], i
 

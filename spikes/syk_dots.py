@@ -145,7 +145,10 @@ def patched(tk, grouping, expansion=EXPANSION):
         key = (g, len(terms))
         if key not in cache:
             cache[key] = groups_of(terms, g, tk["p"])
-        return cache[key]
+        # A fresh list each call: baselines.certified_groups moves the middle group in place, so handing out the
+        # cached list let one call's order leak into the next and the formula written out differ from the one
+        # whose bound was judged.
+        return list(cache[key])
     with contextlib.ExitStack() as stack:
         stack.enter_context(mock.patch.object(baselines, "split_terms", split_terms))
         stack.enter_context(mock.patch.object(baselines, "CERTIFIED_EXPANSION", expansion))

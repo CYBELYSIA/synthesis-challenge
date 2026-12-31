@@ -2,6 +2,8 @@
 
 import pathlib
 
+import pytest
+
 import check_submission_tree as T
 import check_upstream_drift as D
 import pr_diagnosis_comment as P
@@ -191,6 +193,34 @@ def test_every_copied_file_in_this_tree_has_a_parsable_header():
             continue
         if p.read_text(errors="replace").startswith("# Provenance: copied from"):
             assert p.relative_to(root).as_posix() in found, p
+
+
+@pytest.mark.parametrize("bad_path", ["../secret.py", "verify/../x.py", "/etc/passwd", "verify\\x.py", "verify/"])
+def test_drift_check_rejects_unsafe_paths(tmp_path, bad_path):
+    f = tmp_path / "verify" / "copied.py"
+    f.parent.mkdir(exist_ok=True)
+    f.write_text("# Provenance: copied from unitaryfoundation/qldpc-challenge\n"
+                 f"#   path: {bad_path}\n"
+                 "#   commit: " + "1" * 40 + "\n")
+    assert list(D.copied_files(tmp_path)) == []
+    with pytest.raises(ValueError, match="unsafe upstream path"):
+        D.fetch("unitaryfoundation/qldpc-challenge", "1" * 40, bad_path)
+
+
+def test_mirror_blob_asset_exists_filters_json_in_python(monkeypatch):
+    import json
+    import mirror_blob as M
+
+    seen = []
+
+    def fake_run(cmd, *, cwd=None):
+        seen.append(cmd)
+        return json.dumps({"assets": [{"name": "a.txt"}, {"name": "b.txt.gz"}]})
+
+    monkeypatch.setattr(M, "_run", fake_run)
+    assert M.asset_exists("owner/repo", "data", "a.txt") is True
+    assert M.asset_exists("owner/repo", "data", 'x" or true or "') is False
+    assert all("--jq" not in cmd for cmd in seen)
 
 
 # --- the comment on a passing run (issue 312) ---
