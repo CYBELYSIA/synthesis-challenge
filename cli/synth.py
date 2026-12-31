@@ -1778,6 +1778,79 @@ def cmd_hooks(args):
     return 0
 
 
+def package_blob(sub_dir, *, url, out_dir, tag=None, circuit_file=None, remove_circuit_file=False):
+    """Deterministically gzip a submission's circuit and update submission.json with a validated blob envelope."""
+    import gzip
+    import hashlib
+
+    sub_dir = pathlib.Path(sub_dir)
+    env_path = sub_dir / "submission.json"
+    src_path = pathlib.Path(circuit_file) if circuit_file else (sub_dir / "circuit.txt")
+    data = src_path.read_bytes()
+    uncompressed_sha = hashlib.sha256(data).hexdigest()
+    uncompressed_size = len(data)
+    gz_bytes = gzip.compress(data, compresslevel=9, mtime=0)
+    compressed_sha = hashlib.sha256(gz_bytes).hexdigest()
+    compressed_size = len(gz_bytes)
+
+    out_dir_path = pathlib.Path(out_dir)
+    out_dir_path.mkdir(parents=True, exist_ok=True)
+    gz_name = f"{uncompressed_sha}.txt.gz"
+    gz_path = out_dir_path / gz_name
+    gz_path.write_bytes(gz_bytes)
+
+    env = json.loads(env_path.read_text(encoding="utf-8"))
+    art = dict(env.get("artifact") or {})
+    art.update({
+        "blob": True,
+        "encoding": "gzip",
+        "sha256": uncompressed_sha,
+        "size": uncompressed_size,
+        "compressed_sha256": compressed_sha,
+        "compressed_size": compressed_size,
+        "url": url,
+    })
+    if tag:
+        art["tag"] = tag
+    release = verify.blobs.default_release(ROOT / "suite" / "blobs.json")
+    verify.blobs.artifact_pin(
+        art, release,
+        max_uncompressed=verify.MAX_RECIPE_BYTES,
+        min_uncompressed=verify.blobs.MIN_CONTRIBUTOR_BLOB_BYTES,
+    )
+    env["artifact"] = art
+    env_path.write_text(json.dumps(env, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if remove_circuit_file and src_path.is_file() and src_path.parent.resolve() == sub_dir.resolve():
+        src_path.unlink()
+    return gz_path, env
+
+
+def cmd_blob(args):
+    sub_dir = ROOT / "submissions" / args.id
+    if not (sub_dir / "submission.json").is_file():
+        print(f"error: {sub_dir / 'submission.json'} not found", file=sys.stderr)
+        return 1
+    try:
+        gz_path, env = package_blob(
+            sub_dir,
+            url=args.url,
+            out_dir=args.out_dir,
+            tag=args.tag,
+            circuit_file=args.file,
+            remove_circuit_file=args.remove_circuit_file,
+        )
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    art = env["artifact"]
+    print(f"wrote {gz_path} ({art['compressed_size']:,} bytes gz, {art['size']:,} bytes raw)")
+    print(f"updated {sub_dir / 'submission.json'}")
+    upload_tag = args.tag or "<release-tag>"
+    print(f"next: gh release upload {upload_tag} {gz_path}")
+    print("note: mirror-before-merge applies; once pushed in a PR, mirroring is handled by repository infrastructure.")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="synth", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1906,6 +1979,16 @@ def main(argv=None):
 
     p = sub.add_parser("hooks", help="install the git hooks (.githooks/pre-commit and pre-push)")
     p.set_defaults(fn=cmd_hooks)
+
+    p = sub.add_parser("blob", help="compress a circuit deterministically and update submission.json for blob: true")
+    p.add_argument("id", help="submission id under submissions/<id>/")
+    p.add_argument("--url", required=True, help="public GitHub release asset URL hosting the uploaded .txt.gz file")
+    p.add_argument("--tag", default=None, help="optional release tag to record in artifact.tag")
+    p.add_argument("--file", default=None, help="optional circuit file path (default: submissions/<id>/circuit.txt)")
+    p.add_argument("--out-dir", default=".", help="directory to write deterministic <sha256>.txt.gz (default: .)")
+    p.add_argument("--remove-circuit-file", action="store_true",
+                   help="remove submissions/<id>/circuit.txt after writing and validating the blob envelope")
+    p.set_defaults(fn=cmd_blob)
 
     args = ap.parse_args(argv)
     if args.cmd == "preflight" and not args.offline and not args.author:
