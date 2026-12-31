@@ -38,7 +38,10 @@ jobs:
         with:
           ref: main
           sparse-checkout: |
-            verify
+            verify/mirror_blob.py
+            verify/blobs.py
+            verify/envelope_schema.py
+            verify/layout.py
             schemas
             suite/blobs.json
           persist-credentials: false
