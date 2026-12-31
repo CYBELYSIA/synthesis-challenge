@@ -597,3 +597,22 @@ def test_the_keys_the_memo_narrows_are_read_where_it_says():
         "heavy_task_ids": {"tasks"},                     # which CI step verifies an entry, never its receipt
         "verify_circuit": {"version"},
     }
+
+
+def test_reachable_roots_cover_all_verifier_reads():
+    """Every certified.<name> and mixtures.<name> read across verify/*.py must be in REACHABLE_ROOTS."""
+    vdir = ROOT / "verify"
+    for mod in ("certified", "mixtures"):
+        reads = set()
+        for p in sorted(vdir.glob("*.py")):
+            if p.name == f"{mod}.py":
+                continue
+            tree = ast.parse(p.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == mod:
+                    reads.add(node.attr)
+                if isinstance(node, ast.ImportFrom) and node.module == mod:
+                    for alias in node.names:
+                        reads.add(alias.name)
+        missing = reads - set(board_memo.REACHABLE_ROOTS[f"verify/{mod}.py"])
+        assert not missing, f"REACHABLE_ROOTS['verify/{mod}.py'] is missing: {sorted(missing)}"

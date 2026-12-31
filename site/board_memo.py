@@ -79,12 +79,12 @@ PATH_MODULES = {
 ALWAYS_SLICED_MODULES = {
     "verify/frontier.py": ("OBJECTIVES", "AXES", "ARITHMETIC_AXES", "BLOCK_AXES", "AXIS_NAME", "objectives"),
 }
-# Root entrypoints verify/verify.py calls when a path does run certified.py or mixtures.py.
+# Root entrypoints verifier modules read when a path does run certified.py or mixtures.py.
 REACHABLE_ROOTS = {
-    "verify/certified.py": ("MAGIC", "MAGICS", "KIND", "Formula", "certify", "has_mixtures", "parse",
-                            "resources", "structure", "WorkCap"),
-    "verify/mixtures.py": ("Mixture", "aligned", "delta", "dumps", "from_pairs", "matrix", "parse",
-                           "RUN_TOKEN_RE", "slack"),
+    "verify/certified.py": ("Formula", "KIND", "MAGIC", "MAGICS", "WorkCap", "_OneThread", "_window_matrix",
+                            "certify", "has_mixtures", "parse", "resources", "structure"),
+    "verify/mixtures.py": ("Mixture", "RUN_TOKEN_RE", "aligned", "delta", "dumps", "from_pairs", "matrix",
+                           "parse", "rotation", "slack"),
 }
 
 # Top-level keys of suite.json that no verifier module reads: they describe the suite to people and to the board.
