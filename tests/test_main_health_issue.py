@@ -231,20 +231,21 @@ def test_reverify_auto_dispatches_once_per_new_main_sha(github):
         ("POST", f"repos/{REPO}/actions/workflows/reverify.yml/dispatches"),
         ("POST", f"repos/{REPO}/issues"),
     ]
-    assert f"<!-- reverify-auto-dispatch: {new_sha} -->" in fake.writes[1][3]
+    assert f"<!-- reverify-auto-dispatch: {new_sha} " in fake.writes[1][3]
 
     # Running again with the marker present does not dispatch a second time.
     fake2 = github(reverify_red, issues=[issue(body=fake.writes[1][3])], main_sha=new_sha)
     assert M.main([]) == 0
     assert [(m, p) for m, p, _, _ in fake2.writes] == [("PATCH", f"repos/{REPO}/issues/7")]
-    assert f"<!-- reverify-auto-dispatch: {new_sha} -->" in fake2.writes[0][3]
+    assert f"<!-- reverify-auto-dispatch: {new_sha} " in fake2.writes[0][3]
 
 
 def test_reverify_does_not_dispatch_when_already_running_or_on_head(github):
     reverify_red = {**GREEN, "reverify": [run(2, "failure")]}
     new_sha = f"{42:040x}"
-    # Already queued/running on new_sha.
-    fake = github(reverify_red, main_sha=new_sha, reverify_runs=[{"head_sha": new_sha, "status": "in_progress"}])
+    other_sha = f"{99:040x}"
+    # Already queued/running on another SHA still blocks dispatch.
+    fake = github(reverify_red, main_sha=new_sha, reverify_runs=[{"head_sha": other_sha, "status": "in_progress"}])
     assert M.main([]) == 0
     assert all("dispatches" not in p for _, p, _, _ in fake.writes)
 
@@ -252,6 +253,26 @@ def test_reverify_does_not_dispatch_when_already_running_or_on_head(github):
     fake2 = github(reverify_red, main_sha=f"{2:040x}")
     assert M.main([]) == 0
     assert all("dispatches" not in p for _, p, _, _ in fake2.writes)
+
+
+def test_reverify_respects_dispatch_cooldown(github):
+    import datetime as dt
+    reverify_red = {**GREEN, "reverify": [run(2, "failure")]}
+    old_sha = f"{10:040x}"
+    new_sha = f"{42:040x}"
+    recent = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body = f"{M.MARKER}\n<!-- reverify-auto-dispatch: {old_sha} {recent} -->"
+    fake = github(reverify_red, issues=[issue(body=body)], main_sha=new_sha)
+    assert M.main([]) == 0
+    assert all("dispatches" not in p for _, p, _, _ in fake.writes)
+    assert f"<!-- reverify-auto-dispatch: {old_sha} {recent} -->" in fake.writes[0][3]
+
+    stale = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body2 = f"{M.MARKER}\n<!-- reverify-auto-dispatch: {old_sha} {stale} -->"
+    fake2 = github(reverify_red, issues=[issue(body=body2)], main_sha=new_sha)
+    assert M.main([]) == 0
+    assert any("dispatches" in p for _, p, _, _ in fake2.writes)
+    assert f"<!-- reverify-auto-dispatch: {new_sha} " in fake2.writes[1][3]
 
 
 def test_reverify_dry_run_does_not_dispatch(github):

@@ -31,6 +31,7 @@ Environment: GH_TOKEN, REPO. With --dry-run it prints what it would do.
 """
 
 import argparse
+import datetime as dt
 import json
 import os
 import pathlib
@@ -42,7 +43,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pr_diagnosis_comment as diagnosis  # noqa: E402  the log summary and its neutraliser
 
 MARKER = "<!-- synthesis-main-health -->"
-REVERIFY_DISPATCH_RE = re.compile(r"<!-- reverify-auto-dispatch: ([0-9a-f]{40}) -->")
+REVERIFY_DISPATCH_RE = re.compile(
+    r"<!-- reverify-auto-dispatch: ([0-9a-f]{40})(?:\s+(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z))? -->"
+)
+REVERIFY_DISPATCH_COOLDOWN = dt.timedelta(hours=6)
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 TITLE = "main is failing its checks"
 BOT = "github-actions[bot]"
@@ -107,15 +111,29 @@ def log_lines(repo, run_id):
     return [line for line in lines if not line.startswith("ok ")][-MAX_LOG_LINES:]
 
 
+def dispatched_info(body):
+    """Return (sha, timestamp_str_or_None) from the last auto-dispatch marker, or (None, None)."""
+    m = REVERIFY_DISPATCH_RE.search(body or "")
+    if not m:
+        return None, None
+    return m.group(1), m.group(2)
+
+
 def dispatched_sha(body):
     """Return the last auto-dispatched reverify SHA recorded in the issue body, or None."""
-    m = REVERIFY_DISPATCH_RE.search(body or "")
-    return m.group(1) if m else None
+    return dispatched_info(body)[0]
 
 
-def maybe_dispatch_reverify(repo, latest_run, existing_body, dry_run=False):
-    """Auto-dispatch reverify at most once per main HEAD SHA when failing on an older SHA."""
-    prior = dispatched_sha(existing_body)
+def _format_dispatch_marker(info):
+    sha, ts = info
+    return f"<!-- reverify-auto-dispatch: {sha} {ts} -->" if ts else f"<!-- reverify-auto-dispatch: {sha} -->"
+
+
+def maybe_dispatch_reverify(repo, latest_run, existing_body, dry_run=False, now=None):
+    """Auto-dispatch reverify when failing on an older SHA, at most once per SHA and cooldown gap."""
+    prior_sha, prior_ts = dispatched_info(existing_body)
+    prior = (prior_sha, prior_ts) if prior_sha else None
+    now = now or dt.datetime.now(dt.timezone.utc)
     try:
         main_sha = json.loads(gh("api", f"repos/{repo}/commits/main"))["sha"]
     except (subprocess.CalledProcessError, OSError, ValueError, KeyError) as e:
@@ -123,14 +141,21 @@ def maybe_dispatch_reverify(repo, latest_run, existing_body, dry_run=False):
         return prior
     if latest_run["head_sha"] == main_sha:
         return prior
-    if prior == main_sha:
+    if prior_sha == main_sha:
         return prior
+    if prior_ts:
+        try:
+            last = dt.datetime.strptime(prior_ts, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+            if now - last < REVERIFY_DISPATCH_COOLDOWN:
+                return prior
+        except ValueError:
+            pass
     try:
         recent = json.loads(gh("api", f"repos/{repo}/actions/workflows/reverify.yml/runs?branch=main&per_page=10"))
     except (subprocess.CalledProcessError, OSError, ValueError) as e:
         print(f"could not check active reverify runs: {e}")
         return prior
-    if any(r.get("head_sha") == main_sha and r.get("status") in ACTIVE_STATUSES for r in recent.get("workflow_runs", [])):
+    if any(r.get("status") in ACTIVE_STATUSES for r in recent.get("workflow_runs", [])):
         return prior
     print(f"auto-dispatching reverify on main ({main_sha[:7]}) after failure on {latest_run['head_sha'][:7]}")
     if not dry_run:
@@ -139,14 +164,16 @@ def maybe_dispatch_reverify(repo, latest_run, existing_body, dry_run=False):
         except (subprocess.CalledProcessError, OSError) as e:
             print(f"could not dispatch reverify: {e}")
             return prior
-    return main_sha
+    return main_sha, now.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def render(repo, failing, logs, reverify_dispatched=None):
     """The issue body. `failing` maps a workflow to its (latest, first) failing runs."""
     out = [MARKER]
     if reverify_dispatched:
-        out.append(f"<!-- reverify-auto-dispatch: {reverify_dispatched} -->")
+        if isinstance(reverify_dispatched, str):
+            reverify_dispatched = (reverify_dispatched, None)
+        out.append(_format_dispatch_marker(reverify_dispatched))
     out += ["The latest run of each workflow below failed on `main`. This issue is kept up to date by "
             "`.github/workflows/main-health.yml`, and closes itself once they all pass.", ""]
     for workflow, (latest, first) in failing.items():
