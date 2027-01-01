@@ -652,3 +652,26 @@ def test_an_edit_to_mixtures_rotation_changes_the_key_of_a_mixed_bound_entry(tre
     after = keys()
     assert after[BOUND_MIXED] != before[BOUND_MIXED]
     assert after[EXACT] == before[EXACT]  # a path that never runs mixtures.py holds only its interface
+
+
+def test_the_bound_shards_verify_in_the_worker_pool_and_memoize_what_they_verify(tree, tmp_path, monkeypatch):
+    """site.yml's bound jobs run memoize_bound with jobs > 1: it must hand verify_submission_dir to the pool.
+
+    The pool is replaced by a serial stand-in, so no entry is verified for real, but the call is the one site.yml
+    makes. A call to a pool function that does not exist once broke every bound shard on main.
+    """
+    import worker_pool
+    other = "baseline-heisenberg-6x6-36q-bm4-certified"
+    shutil.copytree(ROOT / "submissions" / other, tree / "submissions" / other)
+    calls = []
+
+    def serial(fn, items, jobs, check=None):
+        calls.append((fn, [pathlib.Path(d).name for d in items], jobs))
+        return (fake_receipt(d) for d in items)
+
+    monkeypatch.setattr(worker_pool, "map_in_processes", serial)
+    cache = tmp_path / "memo"
+    done = site_data.memoize_bound(tree, cache_dir=cache, jobs=2)
+    assert sorted(done) == sorted([BOUND, other])
+    assert calls == [(verify.verify_submission_dir, sorted([BOUND, other]), 2)]
+    assert site_data.memoize_bound(tree, cache_dir=cache, jobs=2) == []  # the second run finds both in the memo
