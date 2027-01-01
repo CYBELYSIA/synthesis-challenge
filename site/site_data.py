@@ -422,7 +422,7 @@ def memoize_bound(root=ROOT, *, cache_dir, cold=False, shard=None, jobs=4):
     import worker_pool
     done = []
     if jobs and jobs > 1 and len(todo) > 1:
-        for d, receipt in zip(todo, worker_pool.map_verify(todo, jobs=jobs)):
+        for d, receipt in zip(todo, worker_pool.map_in_processes(verify.verify_submission_dir, todo, jobs)):
             print(f"verifying {d.name}", flush=True)
             memo.store(d.name, receipt)
             done.append(d.name)
