@@ -558,3 +558,12 @@ def test_the_keys_the_memo_narrows_are_read_where_it_says():
         "heavy_task_ids": {"tasks"},                     # which CI step verifies an entry, never its receipt
         "verify_circuit": {"version"},
     }
+
+
+def test_adding_unused_method_tag_keeps_memo_keys(tree, tmp_path):
+    cache = tmp_path / "memo"
+    warm(tree, cache)
+    edit_suite(tree, lambda s: s["method_tags"].update({"unused-new-tag-for-test": "never used by existing entries"}))
+    _, verified, _ = build(tree, cache)
+    assert verified == set()
+
