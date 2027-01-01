@@ -21,7 +21,8 @@ path (`dependencies`):
     hash and the data file of each of its tasks (verify/blobs.py);
   - verify/certified.py and verify/mixtures.py (PATH_MODULES), on a path that never runs them: only the names the
     other paths read from them. certified.py runs for a task checked by a bound and for a formula file; mixtures.py
-    for those, for a task with mixtures and for a circuit file with a "{" in it.
+    for those, for a task with mixtures and for a circuit file with a "{" in it. On a path that runs one, the
+    top-level code reachable from every name any other verifier file reads from it (`verifier_reads`).
 
 An entry that cannot be read that far (an unreadable envelope, an unknown family, a circuit without its task
 line) depends on every verifier file whole, as every entry did before.
@@ -79,13 +80,9 @@ PATH_MODULES = {
 ALWAYS_SLICED_MODULES = {
     "verify/frontier.py": ("OBJECTIVES", "AXES", "ARITHMETIC_AXES", "BLOCK_AXES", "AXIS_NAME", "objectives"),
 }
-# Root entrypoints verifier modules read when a path does run certified.py or mixtures.py.
-REACHABLE_ROOTS = {
-    "verify/certified.py": ("Formula", "KIND", "MAGIC", "MAGICS", "WorkCap", "_OneThread", "_window_matrix",
-                            "certify", "has_mixtures", "parse", "resources", "structure"),
-    "verify/mixtures.py": ("Mixture", "RUN_TOKEN_RE", "aligned", "delta", "dumps", "from_pairs", "matrix",
-                           "parse", "rotation", "slack"),
-}
+# Modules held, on a path that runs them, by the top-level code reachable from the names the other verifier files
+# read from them (`verifier_reads`), so an edit to a helper nothing calls keeps every key.
+REACHABLE_MODULES = ("verify/certified.py", "verify/mixtures.py")
 
 # Top-level keys of suite.json that no verifier module reads: they describe the suite to people and to the board.
 # A key not listed here, a new one included, is in every key whole.
@@ -183,6 +180,46 @@ def _named_ast_digest(source: str, names) -> str | None:
                     queue.append(sub.id)
     ordered = [ast.dump(n, include_attributes=False) for n in tree.body if id(n) in picked_ids]
     return _digest(ordered)
+
+
+def verifier_reads(rel, root=None):
+    """The names the other verifier files read from the module `rel`, or None when the scan cannot tell.
+
+    A read is `<module>.<name>` or `from <module> import <name>`, in any verifier file but the module itself (its own
+    calls are followed by `reachable_source_digest`). The scan gives up, and the module is then in every key whole,
+    when a verifier file does not parse, imports the module under another name or with `*`, or uses the module
+    object other than to read a name from it (passed to getattr, bound to another name, ...).
+    """
+    root = pathlib.Path(root or verify.ROOT)
+    stem = pathlib.Path(rel).stem
+    reads = set()
+    for other in verify.VERIFIER_FILES:
+        if other == rel or not other.endswith(".py"):
+            continue
+        try:
+            tree = ast.parse((root / other).read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError):
+            return None
+        attr_values = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == stem:
+                attr_values.add(id(node.value))
+                reads.add(node.attr)
+            elif isinstance(node, ast.Import):
+                if any(a.name == stem and a.asname not in (None, stem) for a in node.names):
+                    return None
+            elif isinstance(node, ast.ImportFrom):
+                if node.module == stem and not node.level:
+                    for a in node.names:
+                        if a.name == "*":
+                            return None
+                        reads.add(a.name)
+                elif any(a.name == stem and a.asname not in (None, stem) for a in node.names):
+                    return None
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id == stem and id(node) not in attr_values:
+                return None
+    return tuple(sorted(reads))
 
 
 def environment(root, key_paths) -> dict:
@@ -303,8 +340,9 @@ class Context:
                 if digest is not None:
                     self.always_slices[rel] = digest
         self.reachable_digests = {}
-        for rel, roots in REACHABLE_ROOTS.items():
-            if rel not in verify.VERIFIER_FILES:
+        for rel in REACHABLE_MODULES:
+            roots = verifier_reads(rel) if rel in verify.VERIFIER_FILES else None
+            if roots is None:
                 continue
             source = (verify.ROOT / rel).read_text(encoding="utf-8")
             digest = reachable_source_digest(source, roots)

@@ -599,20 +599,56 @@ def test_the_keys_the_memo_narrows_are_read_where_it_says():
     }
 
 
-def test_reachable_roots_cover_all_verifier_reads():
-    """Every certified.<name> and mixtures.<name> read across verify/*.py must be in REACHABLE_ROOTS."""
-    vdir = ROOT / "verify"
-    for mod in ("certified", "mixtures"):
-        reads = set()
-        for p in sorted(vdir.glob("*.py")):
-            if p.name == f"{mod}.py":
-                continue
-            tree = ast.parse(p.read_text(encoding="utf-8"))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == mod:
-                    reads.add(node.attr)
-                if isinstance(node, ast.ImportFrom) and node.module == mod:
-                    for alias in node.names:
-                        reads.add(alias.name)
-        missing = reads - set(board_memo.REACHABLE_ROOTS[f"verify/{mod}.py"])
-        assert not missing, f"REACHABLE_ROOTS['verify/{mod}.py'] is missing: {sorted(missing)}"
+def test_adding_unused_method_tag_keeps_memo_keys(tree, tmp_path):
+    cache = tmp_path / "memo"
+    warm(tree, cache)
+    edit_suite(tree, lambda s: s["method_tags"].update({"unused-new-tag-for-test": "never used by existing entries"}))
+    _, verified, _ = build(tree, cache)
+    assert verified == set()
+
+
+
+def test_the_reachable_roots_are_every_name_a_verifier_file_reads():
+    """The roots of certified.py and mixtures.py are scanned from every verifier file, not only verify.py: the scan
+    finds the names read today, and gives up (the module then in every key whole) on a read it cannot follow."""
+    reads = {rel: board_memo.verifier_reads(rel) for rel in board_memo.REACHABLE_MODULES}
+    assert None not in reads.values(), "a verifier file reaches a path module in a way the scan cannot follow"
+    assert "rotation" in reads["verify/mixtures.py"]            # certified.py, for a mixture term's error
+    assert "_window_matrix" in reads["verify/certified.py"]     # local_blocks.py
+    for rel in VERIFIER_MODULES:
+        for node in ast.walk(ast.parse((ROOT / rel).read_text())):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in (
+                    "certified", "mixtures") and f"verify/{node.value.id}.py" != rel:
+                assert node.attr in reads[f"verify/{node.value.id}.py"], (rel, node.attr)
+
+
+@pytest.mark.parametrize("line", ["import mixtures as mx\n", "from mixtures import *\n",
+                                  "def _f():\n    return getattr(mixtures, 'rotation')\n"])
+def test_a_read_the_scan_cannot_follow_puts_the_module_in_every_key_whole(tree, line):
+    append(tree / "verify" / "verify.py", "\n" + line)
+    assert board_memo.verifier_reads("verify/mixtures.py") is None
+    ctx = board_memo.Context(tree, verify.load_suite(), site_data.memo_key_paths())
+    assert "verify/mixtures.py" not in ctx.reachable_digests
+    _, _, deps = board_memo.dependencies(tree / "submissions" / BOUND, BOUND, ctx)
+    assert deps["verifier"]["verify/mixtures.py"] == ctx.vhashes["verify/mixtures.py"]
+
+
+BOUND_MIXED = "baseline-tfim-10x10-100q-suzuki4-certified-mixed"  # a formula with mixtures, checked by a bound
+
+
+def test_an_edit_to_mixtures_rotation_changes_the_key_of_a_mixed_bound_entry(tree):
+    shutil.copytree(ROOT / "submissions" / BOUND_MIXED, tree / "submissions" / BOUND_MIXED)
+
+    def keys():
+        ctx = board_memo.Context(tree, verify.load_suite(), site_data.memo_key_paths())
+        return {sid: board_memo.dependencies(tree / "submissions" / sid, sid, ctx)[0] for sid in (BOUND_MIXED, EXACT)}
+
+    before = keys()
+    path = tree / "verify" / "mixtures.py"
+    src = path.read_text()
+    old = "return complex(math.cos(c), -math.sin(c)), 0j, 0j, complex(math.cos(c), math.sin(c))"
+    assert old in src
+    path.write_text(src.replace(old, "return complex(math.cos(c), math.sin(c)), 0j, 0j, complex(math.cos(c), -math.sin(c))"))
+    after = keys()
+    assert after[BOUND_MIXED] != before[BOUND_MIXED]
+    assert after[EXACT] == before[EXACT]  # a path that never runs mixtures.py holds only its interface
