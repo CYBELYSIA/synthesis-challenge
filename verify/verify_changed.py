@@ -261,7 +261,8 @@ def _unmirrored_reason(directory):
     if verify.blobs.check_mirror_exists(entry):
         return None
     return (f"artifact {entry['name']} passed verification from its source URL and is queued for repository "
-            f"mirroring to {entry['url']}; PR checks will re-run automatically once mirrored (no author action needed)")
+            f"mirroring to {entry['url']}; a maintainer runs the mirror-blob workflow, which re-runs these checks "
+            "once it is mirrored (no author action needed)")
 
 
 def main(argv=None):

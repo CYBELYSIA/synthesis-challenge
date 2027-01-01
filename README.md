@@ -243,6 +243,6 @@ It then verifies each added submission with the base branch's verifier and suite
 
 Cite the challenge as [`CITATION.cff`](CITATION.cff) gives, and name the commit or date you read the board at, since the board changes with every merged pull request. Cite an entry by its `submissions/<id>/` path.
 
-Using the board in your own research, software or teaching? [Tell us](https://github.com/unitaryfoundation/synthesis-challenge/issues/new?template=use-report.yml), so the project can record who uses it. Naming your team is voluntary.
+Using the board in your own research, software or teaching? [Tell us](https://github.com/unitaryfoundation/synthesis-challenge/issues/new?template=use-report.yml), so the project can record who uses it. Naming your team is voluntary. Filed reports carry the [`use-report` label](https://github.com/unitaryfoundation/synthesis-challenge/issues?q=is%3Aissue+label%3Ause-report).
 
 Licensed under the [Apache License 2.0](LICENSE).
