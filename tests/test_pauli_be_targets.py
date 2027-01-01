@@ -102,3 +102,45 @@ def test_block_details_handles_task_without_electrons():
     html = site_pages._block_details(task, task["id"], "..")
     assert "<dt>Electrons</dt>" not in html
     assert "0.01 MeV" in html
+
+
+def test_a_pauli_target_verifies_end_to_end_through_check_entry():
+    """A small Pauli-target task: its "paulis" target, read by `block_encoding_target`, checks a Pauli-LCU
+    circuit through `block_encoding.check_entry` in the Majorana form, and a wrong sign or coefficient fails."""
+    sys.path.insert(0, str(ROOT / "spikes"))
+    import double_factorization as df
+
+    terms = [("ZZI", -1.0), ("IXX", 0.5), ("XIZ", 0.25), ("IZI", 0.125)]
+    n = 3
+    c, alpha, _ = df.encode(df.pauli_groups(terms), n, 8, measure=False)
+    c = {**c, "ops": [tuple(tuple(x) if isinstance(x, list) else x for x in op) for op in c["ops"]]}
+    tid = "block-encoding.toy-pauli-3q"
+    text = block_encoding.dumps(tid, c, {"alpha": alpha, "family": "pauli-lcu", "parameters": {"coin_bits": 8}})
+
+    def task(terms):
+        return {"id": tid, "system_qubits": n, "max_qubits": 1000, "delta": 0.01 * alpha, "units": "",
+                "target": {"form": "paulis", "terms": [[p, c] for p, c in terms]}}
+
+    good = task(terms)
+    target = verify.block_encoding_target(good)
+    assert isinstance(target, list) and not isinstance(target, block_encoding.Integrals)
+    r = block_encoding.check_entry(text, good, target)
+    assert r["passed"], r["reason"]
+    assert r["error"]["bound"] <= good["delta"]
+
+    wrong_sign = task([("ZZI", 1.0), *terms[1:]])
+    assert not block_encoding.check_entry(text, wrong_sign, verify.block_encoding_target(wrong_sign))["passed"]
+    wrong_coeff = task([*terms[:-1], ("IZI", 0.5)])
+    assert not block_encoding.check_entry(text, wrong_coeff, verify.block_encoding_target(wrong_coeff))["passed"]
+
+
+def test_problem_text_carries_the_task_units():
+    ha_task = {"delta": 0.01, "system_qubits": 4}
+    mev_task = {"delta": 0.01, "units": "MeV", "system_qubits": 4}
+    assert site_block.with_units(0.01, ha_task) == "0.01 Ha"
+    assert site_block.with_units(0.01, mev_task) == "0.01 MeV"
+    assert site_block.with_units(0.01, {"units": ""}) == "0.01"
+    assert "0.01 Ha" in site_block.pass_condition(ha_task) and "0.01 Ha" in site_block.ask(ha_task)
+    assert "0.01 MeV" in site_block.pass_condition(mev_task) and "0.01 MeV" in site_block.ask(mev_task)
+    assert "Ha" not in site_block.pass_condition(mev_task)
+    assert "no number of electrons" in site_block.shift_text(mev_task)

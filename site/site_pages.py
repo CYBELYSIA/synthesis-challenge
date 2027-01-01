@@ -1949,7 +1949,7 @@ def block_task_page(board, tid):
     P.append(f"<h2 id=frontier>{term('pareto-frontier', 'Pareto frontier', rel)}</h2><p>{lower_is_better(axes)} No listed "
              "entry is at least as good on all three and better on one. Ties are co-records. &alpha;, T per use and the "
              "uses of U that phase estimation needs, &pi; &alpha; / (2 &epsilon;<sub>QPE</sub>) with the task's target "
-             f"accuracy &epsilon;<sub>QPE</sub> = {esc(task['qpe']['target_accuracy'])} Ha, are shown in grey and are not ranked. "
+             f"accuracy &epsilon;<sub>QPE</sub> = {esc(site_block.with_units(task['qpe']['target_accuracy'], task))}, are shown in grey and are not ranked. "
              "The error is the certified upper bound on &#8214;&alpha; B &minus; A&#8214;, over &delta;: the circuit may be "
              "better than it says, and the bound is never ranked.</p>")
     P.append(block_table_head(rel) + "".join(block_entry_row(ents[s], rel) for s in tb["frontier"]) + "</tbody></table>")

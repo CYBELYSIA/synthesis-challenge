@@ -142,6 +142,13 @@ def units(task):
     return task.get("units", "Ha")
 
 
+def with_units(value, task):
+    """An energy with the task's units and no conversion, such as "0.01 Ha" or "0.01 MeV"; a bare number when the
+    task has none."""
+    u = units(task)
+    return f"{value} {u}" if u else f"{value}"
+
+
 def format_energy(value, task):
     """Format an energy value with the task's units, adding mHa only for Hartree tasks."""
     u = units(task)
@@ -206,7 +213,7 @@ QUBITS = ("System qubit 2p + &sigma; is orbital p with spin &sigma;, by the Jord
 
 
 def pass_condition(task):
-    return (f"<span class=eq>&#8214;&alpha; B &minus; A&#8214; &le; &delta; = {task['delta']} Ha</span>, where B = "
+    return (f"<span class=eq>&#8214;&alpha; B &minus; A&#8214; &le; &delta; = {with_units(task['delta'], task)}</span>, where B = "
             "&#10216;0|U|0&#10217; is the block of your circuit U with every qubit outside the system in |0&#10217;, in and "
             "out, &alpha; is the normalisation you declare, A is H plus the shift you declare, and &#8214;&middot;&#8214; is "
             f"the spectral norm on all 2<sup>{task['system_qubits']}</sup> states of the system. The leakage out of the "
@@ -217,6 +224,8 @@ def pass_condition(task):
 def shift_text(task):
     """The electron-number shifts the task allows, in words."""
     allowed = task.get("shift") or {}
+    if "electrons" not in task:
+        return "The task fixes no number of electrons and allows no shift: A is H."
     n0 = task["electrons"]
     parts = []
     if allowed.get("polynomial"):
@@ -246,7 +255,7 @@ def ranked_text(rel="../"):
 
 def ask(task):
     return ("Build a Clifford+T circuit U, and declare a normalisation &alpha;, such that &alpha; times the block of U is "
-            f"the Hamiltonian below to within &delta; = {task['delta']} Ha. Make &alpha; &times; T per use, T-depth and "
+            f"the Hamiltonian below to within &delta; = {with_units(task['delta'], task)}. Make &alpha; &times; T per use, T-depth and "
             "logical qubits as small as you can.")
 
 
