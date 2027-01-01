@@ -85,3 +85,66 @@ def test_git_rule_lookup_keeps_pre_632_entries_on_current_board_5():
     assert lookup({"submission_id": "h4-reto-d10-91q"}) == "current_board_5"
     # A hypothetical newly merged entry gets the rule after PR 632
     assert lookup({"submission_id": "hypothetical-brand-new-entry-xyz"}) == "current_board_5_be_budget"
+
+
+def _git_repo(tmp_path):
+    """A repository with two merges on main: `a` before the commit returned, `b` in it."""
+    import os
+    import subprocess
+    root = tmp_path / "repo"
+    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.org", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@example.org", "HOME": str(tmp_path), "PATH": os.environ["PATH"]}
+
+    def git(*a):
+        return subprocess.run(["git", "-C", str(root), *a], check=True, capture_output=True, text=True,
+                              env=env).stdout.strip()
+    root.mkdir()
+    git("init", "-q", "-b", "main")
+    for sid in ("a", "b"):
+        (root / "submissions" / sid).mkdir(parents=True)
+        (root / "submissions" / sid / "submission.json").write_text("{}\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", sid)
+    return root, git("rev-parse", "HEAD"), git
+
+
+def test_a_boundary_in_history_splits_entries_by_merge_position(tmp_path, monkeypatch):
+    root, boundary, _ = _git_repo(tmp_path)
+    monkeypatch.setattr(frontier, "RULE_BOUNDARIES", ((boundary, "current_board_5_be_budget"),))
+    rule = site_data.significance_rule_lookup(root, {})
+    assert rule({"submission_id": "a"}) == "current_board_5"
+    assert rule({"submission_id": "b"}) == "current_board_5_be_budget"
+    assert rule({"submission_id": "a-later-entry"}) == "current_board_5_be_budget"
+
+
+def test_a_boundary_missing_from_a_full_history_has_no_entry_before_it(tmp_path, recwarn):
+    root, _, _ = _git_repo(tmp_path)  # the real boundary commit is not part of this repository
+    rule = site_data.significance_rule_lookup(root, {})
+    assert rule({"submission_id": "a"}) == frontier.RULE_BOUNDARIES[-1][1]
+    assert not [w for w in recwarn if "rule boundary" in str(w.message)]
+
+
+def test_a_shallow_clone_cut_after_the_boundary_warns_and_uses_the_newest_rule(tmp_path, monkeypatch):
+    import subprocess
+    root, boundary, _ = _git_repo(tmp_path)
+    clone = tmp_path / "shallow"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", root.resolve().as_uri(), str(clone)], check=True)
+    monkeypatch.setattr(frontier, "RULE_BOUNDARIES", ((boundary, "current_board_5_be_budget"),))
+    with pytest.warns(UserWarning, match="shallow clone lacks the history before rule boundary"):
+        rule = site_data.significance_rule_lookup(clone, {})
+    assert rule({"submission_id": "a"}) == "current_board_5_be_budget"
+    # The full clone still keeps `a` on the rule it merged under.
+    assert site_data.significance_rule_lookup(root, {})({"submission_id": "a"}) == "current_board_5"
+
+
+def test_a_boundary_present_but_unreadable_fails_the_build(tmp_path, monkeypatch):
+    root, boundary, git = _git_repo(tmp_path)
+    git("rm", "-q", "-r", "submissions")
+    git("commit", "-q", "-m", "empty")
+    (root / "x").write_text("x\n")
+    git("add", "x")
+    git("commit", "-q", "-m", "x")
+    # The parent of this boundary has no submissions directory to list.
+    monkeypatch.setattr(frontier, "RULE_BOUNDARIES", ((git("rev-parse", "HEAD"), "current_board_5_be_budget"),))
+    with pytest.raises(RuntimeError, match="cannot read submissions before rule boundary"):
+        site_data.significance_rule_lookup(root, {})

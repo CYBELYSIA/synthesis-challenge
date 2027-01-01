@@ -309,16 +309,33 @@ def _suite_rule_at(root, rev):
     return rule if rule in frontier.SIGNIFICANCE_RULES else None
 
 
-def _ls_tree_submissions(root, commit):
-    """Return the set of submission IDs present on main just before `commit`, raising if history is unavailable."""
+def _ls_tree_submissions(root, commit, shallow):
+    """Return the set of submission ids on main just before the rule boundary `commit`.
+
+    A boundary this history does not hold has no entry before it: in a full clone it is not part of
+    this repository's history at all (a test repository, say), so every entry here merged after it and
+    is judged by the rule it switched on. A shallow clone that was cut at or after the boundary cannot
+    tell which entries predate it, so it does the same, with a warning: its levels may then differ from
+    the board's, which site.yml builds from a full clone. A boundary whose parent is present but whose
+    submissions cannot be listed is a broken checkout, and fails the build.
+    """
+    have = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--quiet", f"{commit}^1^{{commit}}"],
+        capture_output=True, text=True,
+    )
+    if have.returncode != 0:
+        if shallow:
+            warnings.warn(f"this shallow clone lacks the history before rule boundary {commit[:12]}, so every entry "
+                          "is judged by the rule it switched on and levels may differ from the board's; "
+                          "`git fetch --unshallow` gets the full history")
+        return set()
     proc = subprocess.run(
         ["git", "-C", str(root), "ls-tree", "--name-only", f"{commit}^1:submissions"],
         capture_output=True, text=True,
     )
     if proc.returncode != 0:
         raise RuntimeError(
-            f"cannot read submissions before rule boundary {commit[:12]} in {root} "
-            f"(shallow clone or missing git history): {proc.stderr.strip()}"
+            f"cannot read submissions before rule boundary {commit[:12]} in {root}: {proc.stderr.strip()}"
         )
     return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
 
@@ -329,7 +346,9 @@ def significance_rule_lookup(root=ROOT, suite=None):
     Reads only git history relative to `frontier.RULE_BOUNDARIES` and first-parent commits on
     `main` that changed `significance_rule` in `suite/suite.json` (never entry/envelope fields).
     Entries present before a boundary commit keep the rule that was in force when they merged.
-    Raises RuntimeError when `root` is a git repository whose boundary history cannot be read.
+    A boundary missing from this history (a test repository, or a shallow clone cut after it) has no
+    entry before it (see `_ls_tree_submissions`); a boundary that is present but unreadable raises
+    RuntimeError.
     """
     root = pathlib.Path(root)
     default_rule = (suite or {}).get("significance_rule")
@@ -338,12 +357,13 @@ def significance_rule_lookup(root=ROOT, suite=None):
     if not (root / ".git").exists():
         return lambda _entry: default_rule
 
+    shallow = _git_is_shallow(root)
     # Each entry is (set_of_sids_before_boundary, rule_name).
     seen_commits = set()
     boundaries = []
     for commit, rule_name in frontier.RULE_BOUNDARIES:
         seen_commits.add(commit)
-        boundaries.append((_ls_tree_submissions(root, commit), rule_name))
+        boundaries.append((_ls_tree_submissions(root, commit, shallow), rule_name))
 
     # Also detect any first-parent commits that changed suite/suite.json's significance_rule so
     # a future rule PR switches itself on automatically when merged.
@@ -362,7 +382,7 @@ def significance_rule_lookup(root=ROOT, suite=None):
                 continue
             cur = _suite_rule_at(root, commit)
             if cur is not None and cur != prev_rule:
-                boundaries.append((_ls_tree_submissions(root, commit), cur))
+                boundaries.append((_ls_tree_submissions(root, commit, shallow), cur))
                 seen_commits.add(commit)
                 prev_rule = cur
 
