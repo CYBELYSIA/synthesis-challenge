@@ -1409,6 +1409,12 @@ def _envelope_problem(env, sub_id, suite, task_ids, task_ids_are, meta, artifact
         return "artifact.files must give the SHA-256 of each member's circuit file, and nothing else"
     if art.get("sha256") != artifact["sha256"]:
         return "artifact.sha256 does not match " + ("the circuit files" if "files" in artifact else CIRCUIT_FILE)
+    # A rule for new entries only, like the version floor: committed entries are immutable.
+    if new_entry and env.get("baseline") is not True and "training_regime" not in env:
+        return ("training_regime is required: \"general\" when what was chosen using this task's own unitary or error "
+                "sets only the circuit's accuracy (steps, precisions, bit widths, truncation) or picks a method from a "
+                "list named in advance, \"instance_specific\" when its structure was searched or fitted to this "
+                "instance (see SUBMIT.md, section 3)")
     return None
 
 
@@ -1577,7 +1583,9 @@ def read_entry_circuit(path, raw_env: bytes, *, allow_upstream: bool = False):
                 "given by hash must include artifact.url pointing to a GitHub release asset (issue #484)")
     release = blobs.default_release(SUITE_DIR / "blobs.json")
     try:
-        entry, upstream = blobs.artifact_pin(art, release, max_uncompressed=MAX_RECIPE_BYTES)
+        entry, upstream = blobs.artifact_pin(
+            art, release, max_uncompressed=MAX_RECIPE_BYTES, min_uncompressed=blobs.MIN_CONTRIBUTOR_BLOB_BYTES,
+        )
     except ValueError as e:
         return str(e)
     try:

@@ -657,6 +657,15 @@ def merge_indexes(root, suite, order):
     return {e["submission_id"]: i for i, e in enumerate(_merge_sorted(ids, order))}
 
 
+def _rule_lookup(root, suite):
+    """Merge-position significance rule lookup matching site/site_data.py."""
+    site_dir = str(ROOT / "site")
+    if site_dir not in sys.path:
+        sys.path.insert(0, site_dir)
+    import site_data  # noqa: E402
+    return site_data.significance_rule_lookup(root, suite)
+
+
 def history(target_id, entries, merge_index, order, suite, *, root=ROOT, without=()):
     """Every entry of one task or family with its level, replayed in merge order by the board's `frontier.replay`.
 
@@ -672,7 +681,9 @@ def history(target_id, entries, merge_index, order, suite, *, root=ROOT, without
     entries = [{**e, "task_role": role} for e in entries if e["submission_id"] not in without]
     bases = sorted((e for e in entries if e["baseline"]), key=lambda e: e["submission_id"])
     subs = sorted((e for e in entries if not e["baseline"]), key=lambda e: merge_index[e["submission_id"]])
-    levels, sig_frontier = frontier.replay(*frontier.merge_sequence(entries, order), suite["significance_bar"])
+    rule_for_entry = _rule_lookup(root, suite)
+    levels, sig_frontier = frontier.replay(*frontier.merge_sequence(entries, order), suite["significance_bar"],
+                                           rule_for_entry=rule_for_entry)
     final = frontier.pareto_frontier(bases + subs)
     on_frontier = {e["submission_id"] for e in final}
     regime = {e["submission_id"]: _training_regime(root, e["submission_id"]) for e in bases + subs}
@@ -1778,6 +1789,79 @@ def cmd_hooks(args):
     return 0
 
 
+def package_blob(sub_dir, *, url, out_dir, tag=None, circuit_file=None, remove_circuit_file=False):
+    """Deterministically gzip a submission's circuit and update submission.json with a validated blob envelope."""
+    import gzip
+    import hashlib
+
+    sub_dir = pathlib.Path(sub_dir)
+    env_path = sub_dir / "submission.json"
+    src_path = pathlib.Path(circuit_file) if circuit_file else (sub_dir / "circuit.txt")
+    data = src_path.read_bytes()
+    uncompressed_sha = hashlib.sha256(data).hexdigest()
+    uncompressed_size = len(data)
+    gz_bytes = gzip.compress(data, compresslevel=9, mtime=0)
+    compressed_sha = hashlib.sha256(gz_bytes).hexdigest()
+    compressed_size = len(gz_bytes)
+
+    out_dir_path = pathlib.Path(out_dir)
+    out_dir_path.mkdir(parents=True, exist_ok=True)
+    gz_name = f"{uncompressed_sha}.txt.gz"
+    gz_path = out_dir_path / gz_name
+    gz_path.write_bytes(gz_bytes)
+
+    env = json.loads(env_path.read_text(encoding="utf-8"))
+    art = dict(env.get("artifact") or {})
+    art.update({
+        "blob": True,
+        "encoding": "gzip",
+        "sha256": uncompressed_sha,
+        "size": uncompressed_size,
+        "compressed_sha256": compressed_sha,
+        "compressed_size": compressed_size,
+        "url": url,
+    })
+    if tag:
+        art["tag"] = tag
+    release = verify.blobs.default_release(ROOT / "suite" / "blobs.json")
+    verify.blobs.artifact_pin(
+        art, release,
+        max_uncompressed=verify.MAX_RECIPE_BYTES,
+        min_uncompressed=verify.blobs.MIN_CONTRIBUTOR_BLOB_BYTES,
+    )
+    env["artifact"] = art
+    env_path.write_text(json.dumps(env, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if remove_circuit_file and src_path.is_file() and src_path.parent.resolve() == sub_dir.resolve():
+        src_path.unlink()
+    return gz_path, env
+
+
+def cmd_blob(args):
+    sub_dir = ROOT / "submissions" / args.id
+    if not (sub_dir / "submission.json").is_file():
+        print(f"error: {sub_dir / 'submission.json'} not found", file=sys.stderr)
+        return 1
+    try:
+        gz_path, env = package_blob(
+            sub_dir,
+            url=args.url,
+            out_dir=args.out_dir,
+            tag=args.tag,
+            circuit_file=args.file,
+            remove_circuit_file=args.remove_circuit_file,
+        )
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    art = env["artifact"]
+    print(f"wrote {gz_path} ({art['compressed_size']:,} bytes gz, {art['size']:,} bytes raw)")
+    print(f"updated {sub_dir / 'submission.json'}")
+    upload_tag = args.tag or "<release-tag>"
+    print(f"next: gh release upload {upload_tag} {gz_path}")
+    print("note: mirror-before-merge applies; once pushed in a PR, mirroring is handled by repository infrastructure.")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="synth", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1907,12 +1991,121 @@ def main(argv=None):
     p = sub.add_parser("hooks", help="install the git hooks (.githooks/pre-commit and pre-push)")
     p.set_defaults(fn=cmd_hooks)
 
+    p = sub.add_parser("blob", help="compress a circuit deterministically and update submission.json for blob: true")
+    p.add_argument("id", help="submission id under submissions/<id>/")
+    p.add_argument("--url", required=True, help="public GitHub release asset URL hosting the uploaded .txt.gz file")
+    p.add_argument("--tag", default=None, help="optional release tag to record in artifact.tag")
+    p.add_argument("--file", default=None, help="optional circuit file path (default: submissions/<id>/circuit.txt)")
+    p.add_argument("--out-dir", default=".", help="directory to write deterministic <sha256>.txt.gz (default: .)")
+    p.add_argument("--remove-circuit-file", action="store_true",
+                   help="remove submissions/<id>/circuit.txt after writing and validating the blob envelope")
+    p.set_defaults(fn=cmd_blob)
+
+    p = sub.add_parser("confirm-tag", help="record maintainer-confirmed method tag(s) in site/confirmed_tags.json")
+    p.add_argument("id", help="merged non-baseline submission id")
+    p.add_argument("tags", nargs="+", help="method tag(s) declared in submissions/<id>/submission.json")
+    p.set_defaults(fn=cmd_confirm_tag)
+
+    p = sub.add_parser("recipe-init", help="scaffold recipes/<id>.py for a merged entry")
+    p.add_argument("id", help="merged submission id")
+    p.add_argument("--params", help="optional JSON file of final parameters to embed in the recipe")
+    p.add_argument("--verify", action="store_true", help="run recipes/rebuild.py <id> after writing")
+    p.set_defaults(fn=cmd_recipe_init)
+
     args = ap.parse_args(argv)
     if args.cmd == "preflight" and not args.offline and not args.author:
         ap.error("preflight needs --author <github login>, or --offline")
     if args.cmd == "preflight" and args.pr_number is not None and args.pr_number < 0:
         ap.error("--pr-number must be non-negative")
     return args.fn(args)
+
+
+def cmd_confirm_tag(args):
+    """Add maintainer-confirmed method tags for a merged non-baseline entry to site/confirmed_tags.json."""
+    return confirm_tags(args.id, args.tags, ROOT)
+
+
+def confirm_tags(sid, tags, root=ROOT):
+    """Validate and record confirmed tags for `sid` in `<root>/site/confirmed_tags.json`."""
+    root = pathlib.Path(root)
+    env_path = root / "submissions" / sid / "submission.json"
+    if not env_path.is_file():
+        print(f"error: {env_path} does not exist", file=sys.stderr)
+        return 1
+    env = json.loads(env_path.read_text(encoding="utf-8"))
+    if env.get("baseline"):
+        print(f"error: {sid!r} is a baseline; baselines cannot have confirmed tags", file=sys.stderr)
+        return 1
+    declared = set((env.get("method") or {}).get("tags") or [])
+    unknown = [t for t in tags if t not in declared]
+    if unknown:
+        print(f"error: {sid!r} does not declare tag(s) {unknown}; declared: {sorted(declared)}", file=sys.stderr)
+        return 1
+    ct_path = root / "site" / "confirmed_tags.json"
+    data = json.loads(ct_path.read_text(encoding="utf-8")) if ct_path.is_file() else {
+        "about": (
+            "Method tags a maintainer has confirmed that a merged entry uses, as {entry id: [tags]}. "
+            "Each tag must be one the entry's submission.json declares. On each task or family, the board "
+            "marks the first valid entry in merge order with each confirmed tag. Read by site/site_data.py; "
+            "see Credit in CONTRIBUTING.md."
+        ),
+        "confirmed": {},
+    }
+    confirmed = data.setdefault("confirmed", {})
+    existing = list(confirmed.get(sid, []))
+    for t in tags:
+        if t not in existing:
+            existing.append(t)
+    confirmed[sid] = existing
+    data["confirmed"] = dict(sorted(confirmed.items()))
+    ct_path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"confirmed {tags} for {sid} -> {ct_path.relative_to(root)}")
+    print("re-pin manifest with: uv run --frozen python verify/check_validator_integrity.py --update")
+    return 0
+
+
+def recipe_init(sid, params_path=None, root=ROOT):
+    """Write a self-contained recipes/<sid>.py scaffold and return its path."""
+    root = pathlib.Path(root)
+    env_path = root / "submissions" / sid / "submission.json"
+    if not env_path.is_file():
+        raise FileNotFoundError(f"{env_path} does not exist")
+    env = json.loads(env_path.read_text(encoding="utf-8"))
+    task_id = (env.get("task_ids") or [None])[0]
+    if not task_id:
+        raise ValueError(f"{sid!r} has no task_ids[0]")
+    task_id = task_id.partition("@")[0]
+    params_repr = "{}"
+    if params_path:
+        params_data = json.loads(pathlib.Path(params_path).read_text(encoding="utf-8"))
+        params_repr = repr(params_data)
+    out_path = root / "recipes" / f"{sid}.py"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        f'"""Deterministic rebuild recipe for submissions/{sid}/."""\n\n'
+        f'TASK = {task_id!r}\n'
+        f'PARAMS = {params_repr}\n\n\n'
+        'def build(task, baselines, synth):\n'
+        '    """Return (n_qubits, gates), a Formula, ("arithmetic", ...), ("block-encoding", ...), ("be-recipe", ...), or canonical str."""\n'
+        '    raise NotImplementedError("replace with deterministic build logic using PARAMS")\n',
+        encoding="utf-8",
+    )
+    return out_path
+
+
+def cmd_recipe_init(args):
+    try:
+        out_path = recipe_init(args.id, args.params, ROOT)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(f"wrote {out_path.relative_to(ROOT)}")
+    print("Note: recipes/ lands in a separate follow-up PR after the submission merges (not inside a submission PR).")
+    print(f"Verify locally with: uv run --frozen --group dev python recipes/rebuild.py {args.id}")
+    if args.verify:
+        import subprocess
+        return subprocess.call([sys.executable, str(ROOT / "recipes" / "rebuild.py"), args.id])
+    return 0
 
 
 if __name__ == "__main__":
