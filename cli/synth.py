@@ -657,6 +657,15 @@ def merge_indexes(root, suite, order):
     return {e["submission_id"]: i for i, e in enumerate(_merge_sorted(ids, order))}
 
 
+def _rule_lookup(root, suite):
+    """Merge-position significance rule lookup matching site/site_data.py."""
+    site_dir = str(ROOT / "site")
+    if site_dir not in sys.path:
+        sys.path.insert(0, site_dir)
+    import site_data  # noqa: E402
+    return site_data.significance_rule_lookup(root, suite)
+
+
 def history(target_id, entries, merge_index, order, suite, *, root=ROOT, without=()):
     """Every entry of one task or family with its level, replayed in merge order by the board's `frontier.replay`.
 
@@ -672,7 +681,9 @@ def history(target_id, entries, merge_index, order, suite, *, root=ROOT, without
     entries = [{**e, "task_role": role} for e in entries if e["submission_id"] not in without]
     bases = sorted((e for e in entries if e["baseline"]), key=lambda e: e["submission_id"])
     subs = sorted((e for e in entries if not e["baseline"]), key=lambda e: merge_index[e["submission_id"]])
-    levels, sig_frontier = frontier.replay(*frontier.merge_sequence(entries, order), suite["significance_bar"])
+    rule_for_entry = _rule_lookup(root, suite)
+    levels, sig_frontier = frontier.replay(*frontier.merge_sequence(entries, order), suite["significance_bar"],
+                                           rule_for_entry=rule_for_entry)
     final = frontier.pareto_frontier(bases + subs)
     on_frontier = {e["submission_id"] for e in final}
     regime = {e["submission_id"]: _training_regime(root, e["submission_id"]) for e in bases + subs}
@@ -1990,6 +2001,11 @@ def main(argv=None):
                    help="remove submissions/<id>/circuit.txt after writing and validating the blob envelope")
     p.set_defaults(fn=cmd_blob)
 
+    p = sub.add_parser("confirm-tag", help="record maintainer-confirmed method tag(s) in site/confirmed_tags.json")
+    p.add_argument("id", help="merged non-baseline submission id")
+    p.add_argument("tags", nargs="+", help="method tag(s) declared in submissions/<id>/submission.json")
+    p.set_defaults(fn=cmd_confirm_tag)
+
     p = sub.add_parser("recipe-init", help="scaffold recipes/<id>.py for a merged entry")
     p.add_argument("id", help="merged submission id")
     p.add_argument("--params", help="optional JSON file of final parameters to embed in the recipe")
@@ -2002,6 +2018,50 @@ def main(argv=None):
     if args.cmd == "preflight" and args.pr_number is not None and args.pr_number < 0:
         ap.error("--pr-number must be non-negative")
     return args.fn(args)
+
+
+def cmd_confirm_tag(args):
+    """Add maintainer-confirmed method tags for a merged non-baseline entry to site/confirmed_tags.json."""
+    return confirm_tags(args.id, args.tags, ROOT)
+
+
+def confirm_tags(sid, tags, root=ROOT):
+    """Validate and record confirmed tags for `sid` in `<root>/site/confirmed_tags.json`."""
+    root = pathlib.Path(root)
+    env_path = root / "submissions" / sid / "submission.json"
+    if not env_path.is_file():
+        print(f"error: {env_path} does not exist", file=sys.stderr)
+        return 1
+    env = json.loads(env_path.read_text(encoding="utf-8"))
+    if env.get("baseline"):
+        print(f"error: {sid!r} is a baseline; baselines cannot have confirmed tags", file=sys.stderr)
+        return 1
+    declared = set((env.get("method") or {}).get("tags") or [])
+    unknown = [t for t in tags if t not in declared]
+    if unknown:
+        print(f"error: {sid!r} does not declare tag(s) {unknown}; declared: {sorted(declared)}", file=sys.stderr)
+        return 1
+    ct_path = root / "site" / "confirmed_tags.json"
+    data = json.loads(ct_path.read_text(encoding="utf-8")) if ct_path.is_file() else {
+        "about": (
+            "Method tags a maintainer has confirmed that a merged entry uses, as {entry id: [tags]}. "
+            "Each tag must be one the entry's submission.json declares. On each task or family, the board "
+            "marks the first valid entry in merge order with each confirmed tag. Read by site/site_data.py; "
+            "see Credit in CONTRIBUTING.md."
+        ),
+        "confirmed": {},
+    }
+    confirmed = data.setdefault("confirmed", {})
+    existing = list(confirmed.get(sid, []))
+    for t in tags:
+        if t not in existing:
+            existing.append(t)
+    confirmed[sid] = existing
+    data["confirmed"] = dict(sorted(confirmed.items()))
+    ct_path.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"confirmed {tags} for {sid} -> {ct_path.relative_to(root)}")
+    print("re-pin manifest with: uv run --frozen python verify/check_validator_integrity.py --update")
+    return 0
 
 
 def recipe_init(sid, params_path=None, root=ROOT):
