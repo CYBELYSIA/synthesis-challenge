@@ -13,16 +13,31 @@ import site_pages  # noqa: E402
 
 
 def test_bound_tightness_json_matches_generator():
-    """Fail when bound_tightness.json drifts from the generator, including certified_py_sha256.
+    """bound_tightness.json matches build_report() on everything the suite and baselines determine.
 
-    Any PR that edits verify/certified.py must regenerate calibration/bound_tightness.json
-    so the recorded bound tightness figures stay in sync with the verifier.
+    The recorded verify/certified.py hash is left out here, so an edit to certified.py does not
+    fail this test; test_bound_tightness_ratios_not_stale covers that.
     """
     path = ROOT / "calibration" / "bound_tightness.json"
     assert path.is_file()
     current = json.loads(path.read_text(encoding="utf-8"))
     expected = bound_tightness.build_report()
-    assert current == expected
+    assert bound_tightness.without_hash(current) == bound_tightness.without_hash(expected)
+
+
+def test_bound_tightness_ratios_not_stale():
+    """Staleness check: the bound/exact ratios were confirmed against the current verify/certified.py.
+
+    It protects the ratios shown under "Bound quality" on task pages, which were measured against one
+    version of the certified bound. When certified.py changes, re-check KNOWN_RATIOS in
+    calibration/bound_tightness.py against the new bound, then run
+    `calibration/bound_tightness.py --write` to record the new hash.
+    """
+    current = json.loads((ROOT / "calibration" / "bound_tightness.json").read_text(encoding="utf-8"))
+    assert not bound_tightness.ratios_stale(current), (
+        "verify/certified.py changed since the bound/exact ratios were confirmed; re-check "
+        "KNOWN_RATIOS, then run calibration/bound_tightness.py --write"
+    )
 
 
 def test_expansion_map_uses_baselines():

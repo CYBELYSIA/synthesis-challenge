@@ -78,7 +78,8 @@ def test_cap_headroom_covers_be_and_arithmetic_receipts():
     assert ar_info["max_utilization"] == round(46533 / 50000, 4)
 
 
-def test_deliberate_zero_ancillas_is_design_note_not_exclusion():
+def test_zero_ancilla_cap_is_design_note_not_exclusion():
+    """A zero ancilla cap is stated as what it rules out, not listed as a cap-driven method exclusion."""
     tb = {
         "task": {"id": "nmr-evolution.test", "max_ancillas": 0, "max_gates": 100},
         "baselines": [],

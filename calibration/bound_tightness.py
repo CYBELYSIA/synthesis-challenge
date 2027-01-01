@@ -6,6 +6,7 @@ Usage:
 """
 
 import argparse
+import hashlib
 import json
 import pathlib
 import sys
@@ -19,8 +20,6 @@ import baselines  # noqa: E402
 
 DEFAULT_EXPANSION = baselines.CERTIFIED_EXPANSION
 EXPANSION_BY_MODEL = baselines.CERTIFIED_EXPANSION_BY_MODEL
-
-import hashlib
 
 CERTIFIED_PATH = ROOT / "verify" / "certified.py"
 
@@ -53,6 +52,23 @@ KNOWN_RATIOS = {
 
 def certified_sha256():
     return hashlib.sha256(CERTIFIED_PATH.read_bytes()).hexdigest()
+
+
+HASH_KEY = "certified_py_sha256"
+
+
+def without_hash(report):
+    """The report minus the recorded verify/certified.py hash: the part the generator fully determines."""
+    return {k: v for k, v in report.items() if k != HASH_KEY}
+
+
+def ratios_stale(recorded):
+    """True when verify/certified.py changed since the ratios in KNOWN_RATIOS were last confirmed.
+
+    The ratios were measured against one version of the certified bound. A change to that file
+    can make them wrong without changing anything else in the report, so it is flagged on its own.
+    """
+    return recorded.get(HASH_KEY) != certified_sha256()
 
 
 def build_report(suite=None):
@@ -111,8 +127,12 @@ def main():
         print(f"Missing {OUT_PATH.relative_to(ROOT)}; run with --write", file=sys.stderr)
         return 1
     current = json.loads(OUT_PATH.read_text(encoding="utf-8"))
-    if current != report:
+    if without_hash(current) != without_hash(report):
         print(f"{OUT_PATH.relative_to(ROOT)} is out of date; run with --write", file=sys.stderr)
+        return 1
+    if ratios_stale(current):
+        print("verify/certified.py changed since the bound/exact ratios were confirmed; re-check "
+              "KNOWN_RATIOS against the new bound, then run with --write", file=sys.stderr)
         return 1
     print(f"ok: {len(report['tasks'])} bound-checked tasks match {OUT_PATH.relative_to(ROOT)}")
     return 0
