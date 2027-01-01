@@ -65,5 +65,18 @@
       },
       "additionalProperties": true
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {"challenge_id": {"const": "ft.block-synthesis"}},
+        "required": ["challenge_id"],
+        "not": {"properties": {"baseline": {"const": true}}, "required": ["baseline"]}
+      },
+      "then": {
+        "required": ["training_regime"],
+        "properties": {"artifact": {"properties": {"oci_image": false}}}
+      }
+    }
+  ]
 }
