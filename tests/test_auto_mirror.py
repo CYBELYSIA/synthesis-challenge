@@ -111,7 +111,7 @@ def test_unmirrored_reason_mentions_auto_mirror(monkeypatch, tmp_path):
     monkeypatch.setattr(verify_changed.verify.layout, "blob_artifact", lambda raw: {"sha256": "abc"})
     monkeypatch.setattr(verify_changed.verify, "blob_pins", lambda: {})
     monkeypatch.setattr(verify_changed.verify.blobs, "default_release", lambda path: {"repo": "o/r", "tag": "data"})
-    monkeypatch.setattr(verify_changed.verify.blobs, "artifact_pin", lambda art, rel, max_uncompressed=None: (entry, "https://u"))
+    monkeypatch.setattr(verify_changed.verify.blobs, "artifact_pin", lambda art, rel, **kw: (entry, "https://u"))
     monkeypatch.setattr(verify_changed.verify.blobs, "check_mirror_exists", lambda e: False)
     reason = verify_changed._unmirrored_reason(d)
     assert "queued for repository mirroring" in reason
